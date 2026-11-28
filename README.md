@@ -1,10 +1,12 @@
 # Nephren
 
-当前预览版：**0.2.0-preview.11**。新增统一恢复中心、完整工作区备份与还原、保留源记录的旧格式迁移，以及跨重启的撤销/重做。保留已有版本的独立测试包。[快速开始与排障](docs/getting-started.md) · [本轮验收](docs/preview11-validation.md) · [可追溯构建](docs/release-baseline.md)
+当前预览版：**0.2.0-preview.12**。新增配置备份与恢复、版本化迁移、损坏和较新格式保护，并提供公开发布与更新回退材料。保留已有版本的独立测试包。[下载预览版](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/preview12-validation.md)
 
 Nephren 是《要塞：十字军东征决定版》的 Windows AI 编辑器。可以离线编辑领主行为和城堡蓝图、制作头像、导入和导出领主。连接自己的游戏安装后，可读取默认模板和原版素材。已验证的兼容性基线为游戏 V2.8.2（Steam Build 24816905）和官方编辑器 V1.11（Steam Build 24595650）。
 
 Nephren 使用 C#、.NET 10 和 WPF。它从游戏安装目录读取内置模板，直接编辑 `.lordjson` 领主行为和 `.aivjson` 城堡蓝图，并按游戏的目录规则部署。 [领主配置字段对照](docs/lord-config-reference.md) · [城堡工具与格式对照](docs/castle-reference.md)
+
+项目源码采用 [MIT](LICENSE)；第三方组件与资源遵循各自许可，见 [第三方声明](THIRD-PARTY-NOTICES.md)。[更新记录](CHANGELOG.md) · [公开候选版验收清单](docs/public-release-checklist.md)
 
 ## 运行与使用
 
@@ -15,6 +17,8 @@ Nephren 使用 C#、.NET 10 和 WPF。它从游戏安装目录读取内置模板
 首次使用可在总览点击「从离线示例开始」，创建可编辑的独立工作副本。按 F1 或点击底栏「帮助 F1」打开新手流程、环境检查、快捷键、关于及诊断导出。底栏的游戏状态也可进入环境检查；设置中的诊断入口针对尚未保存的输入检查，修复按钮会返回相应字段。
 
 底栏「恢复中心」集中查看工作区草稿、完整历史、删除归档、备份还原及中断事务。选中当前作品可导出 `.nephren-backup`，保存文件、媒体、未知附件、原始输入、保存基准及已记录的撤销/重做；这是供自行保管的完整备份。恢复默认创建新工作副本，主动保存后才安装。格式 3 需要 preview.11 或更新版本，格式 1/2 可迁移并保留源记录。[恢复与迁移验收](docs/preview11-validation.md)
+
+底栏「配置备份」可导出已保存的目录、偏好、文件选择和素材绑定，并核对、恢复或重置配置。preview.12 默认使用独立 `settings-v1.json`，迁移时保留旧 `settings.json`；写入前保留原始备份。损坏及较新格式会显示保护提示，恢复后重启应用，当前作品仍可保存。配置备份不含作品和素材原文件。[安装、更新与回退](docs/updating-and-recovery.md)
 
 ```powershell
 dotnet restore Nephren.slnx --locked-mode
@@ -152,8 +156,8 @@ pwsh -NoProfile -File scripts/Build-Release.ps1
 | 迁移与分享 | 版本 200 `.aiv` 导入、自定义领主克隆、头像、语音和字幕管理及 ZIP 交换已实现。WebM 通过系统关联程序预览。 |
 | 游戏内验收 | 用户反馈核心游戏使用闭环已实测通过；多人和 Extreme 按独立场景证据记录。 |
 | 已完成的工作区批次 | preview.1～5 完成统一保存、文件与媒体管理、独立蓝图窗口和界面修复；preview.6～8 完成可追溯发布、增量编辑、后台输出及存储治理。旧 UI 审查表保留修复前证据。 |
-| 当前编辑与支持能力 | preview.9 完成蓝图复制粘贴；preview.10 增加新手与排障支持；preview.11 完成恢复中心、工作区备份还原、旧格式迁移与持久撤销。 |
-| 后续开发与验收 | 优先完善公开发行渠道与稳定版验收；干净 Windows、跨屏 DPI、多人和 Extreme 按独立证据记录。旋转/镜像、施工资源估算和经典社区 AIC 迁移后续安排。 |
+| 当前编辑与支持能力 | preview.9 完成蓝图复制粘贴；preview.10 增加新手与排障支持；preview.11 完成恢复与工作区备份；preview.12 完成配置保护及 GitHub 预发布准备。 |
+| 后续开发与验收 | 优先完成公开候选版目标环境验收；干净 Windows、跨屏 DPI、多人和 Extreme 按独立证据记录，达到支持范围后进入 rc.1。安装器、自动更新、旋转/镜像、施工资源估算和经典社区 AIC 迁移后续安排。 |
 
 程序从游戏本体的托管 `AIVLoader` 获取 376 套城堡。游戏默认行为由独立进程读取本体原生模块，当前支持 Steam Build 24816905 的模块指纹。其他游戏版本可继续编辑已有的 JSON 文件。原版编辑器的 JSON 模板适合作为比对文件。原版 PNG 在运行时从游戏安装读取，发布包提供渲染代码和示意符号。
 

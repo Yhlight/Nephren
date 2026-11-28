@@ -1,0 +1,17 @@
+name: 功能建议
+description: 描述制作过程中的需求和预期行为。
+title: "[Feature] "
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景与当前困难
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 希望达到的结果
+      description: 可附示意图、样例以及目前的替代办法。
+    validations:
+      required: true

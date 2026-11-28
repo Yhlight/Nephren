@@ -63,6 +63,8 @@ internal sealed class SupportWindow : EditorDialog
         Note(help,"游戏路径或版本改变","游戏安装用于读取模板和素材，作品输出目录用于保存领主。二者应分别选择。环境检查根据模块指纹判断默认行为模板适配，不把安装存在等同于全部功能已验证。未适配版本仍可编辑已有 JSON 与离线示例。");
         Note(help,"恢复与历史","恢复中心汇集未保存工作区、完整历史、删除归档和备份还原；恢复后主动保存才安装到目标目录。设置 → 存储空间可查看缓存、优化旧历史或删除选中历史。格式 2 需要 preview.9 或更新版本；格式 3 需要 preview.11 或更新版本，旧版会跳过较新格式。");
         Button(help,"打开恢复中心",()=>Choose("recovery"),allowStart);
+        Button(help,"配置备份与恢复",()=>Choose("configuration"),allowStart);
+        Note(help,"更新与回退","preview.12 使用独立 settings-v1.json，旧 settings.json 只读取迁移并保留。配置备份含目录、偏好和素材绑定；作品及草稿请另做工作区备份。恢复配置后先保存作品，再重启。旧程序不应读取新版本配置文件；版本回退请保留各自的配置与工作区格式。");
         Note(help,"完整备份与迁移","恢复中心可备份当前工作区的完整内容和已记录的撤销/重做。格式 3 的记录需要 preview.11 或更新版本；迁移旧记录会创建新副本并保留源记录。备份先校验再还原，保存全部后才写入作品目录。");
         Note(help,"音频与访问失败","标准 PCM WAV 可直接导入，其他音频格式需要 FFmpeg。无法保存时先检查输出目录、文件是否被占用，以及是否存在外部修改；保留工作副本再处理冲突。环境检查中的临时读写通过不代表每个现有文件都可覆盖。");
 
@@ -86,7 +88,9 @@ internal sealed class SupportWindow : EditorDialog
         var about = Tab("关于","about");
         Note(about,"Nephren",context.Version);
         Note(about,"用途与支持范围","《要塞：十字军东征决定版》的 Windows x64 领主行为与城堡蓝图编辑器。可离线使用，自包含包带 .NET 桌面运行时。游戏规则与原生模板适配基线：游戏 V2.8.2 / Steam Build 24816905。用户已反馈核心游戏使用闭环实测通过；该反馈不自动扩大多人与 Extreme 的支持声明。");
-        Note(about,"更新与反馈","当前为预览版。查看包内 README 和各批验收说明；更新时保留已有版本目录与作品备份。公开下载、在线反馈渠道及自动更新尚未配置，诊断包由你自行提供给维护者。");
+        Note(about,"更新与反馈","当前为预览版。GitHub：Yhlight/Nephren；下载选择对应版本的完整 ZIP，更新时保留旧版本目录及配置/作品备份。问题可在 GitHub Issues 使用模板反馈，诊断包需先自行检查。应用不自动上传诊断，也不自动下载或安装更新。");
+        Button(about,"GitHub 发布与下载",()=>OpenUrl("https://github.com/Yhlight/Nephren/releases"));
+        Button(about,"提交问题",()=>OpenUrl("https://github.com/Yhlight/Nephren/issues/new/choose"));
         Note(about,"第三方组件与日志","运行时和第三方组件许可位于包内 licenses 与 THIRD-PARTY-NOTICES.md。日志在设置文件旁轮转保存。诊断和日志均保存在本机。");
         Button(about,"打开日志目录",()=>OpenFolder(context.LogDirectory));
         status = AddNote();
@@ -192,4 +196,5 @@ internal sealed class SupportWindow : EditorDialog
         Process.Start(new ProcessStartInfo(existing) { UseShellExecute = true });
         status.Text = string.Equals(existing,Path.GetFullPath(directory),StringComparison.OrdinalIgnoreCase) ? "已打开目录。" : "目标目录尚未创建，已打开上级目录："+existing;
     }
+    private static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute=true });
 }

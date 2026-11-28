@@ -381,6 +381,11 @@ internal sealed class CloneWindow : EditorDialog
 
 internal sealed class SettingsWindow : EditorDialog
 {
+    internal Action<Window>? ConfigurationRequested { get; set; }
+    private readonly Button saveSettings;
+    private readonly TextBlock configurationNote;
+    internal void SetConfigurationStatus(string message,bool canSave)
+    { configurationNote.Text=message; saveSettings.IsEnabled=canSave; }
     internal Action<Window>? SupportRequested { get; set; }
     internal void FocusSection(string? section)
     {
@@ -455,6 +460,9 @@ internal sealed class SettingsWindow : EditorDialog
         var environment = new Button { Content = "检查环境与排障…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0,5,0,5) };
         environment.Click += (_,_) => SupportRequested?.Invoke(this);
         Panel.Children.Add(environment);
+        var configuration=new Button { Content="配置备份与恢复…",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,5,0,5) };
+        configuration.Click+=(_,_)=>ConfigurationRequested?.Invoke(this); Panel.Children.Add(configuration);
+        configurationNote=AddNote();
         if (manageStorage is not null)
         {
             var storage = new Button { Content = "存储空间…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 5, 0, 5) };
@@ -464,7 +472,7 @@ internal sealed class SettingsWindow : EditorDialog
         error.Style = (Style)FindResource("MutedLabel");
         error.Margin = new Thickness(0, 6, 0, 0);
         Panel.Children.Add(error);
-        AddActions("保存设置", Accept);
+        saveSettings=AddActions("保存设置", Accept);
         FitToWorkArea();
     }
 

@@ -8,7 +8,7 @@
     <AssemblyName>Nephren</AssemblyName>
     <RootNamespace>Nephren.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.2.0-preview.11</Version>
+    <Version>0.2.0-preview.12</Version>
     <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
     <Product>Nephren</Product>
     <Description>Stronghold Crusader: Definitive Edition AI editor</Description>
@@ -22,6 +22,8 @@
     <PackageReference Include="Microsoft.Bcl.Memory" Version="9.0.14" />
     <EmbeddedResource Include="Data/unity-types.tpk" />
     <None Include="../../README.md" Link="README.md" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../CHANGELOG.md" Link="CHANGELOG.md" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../docs/*.md" Link="docs/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../tests/Nephren.Regression/Samples/IndustryDemo.*" Link="samples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

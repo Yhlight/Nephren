@@ -110,6 +110,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="58" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="32" />
         </Grid.RowDefinitions>
@@ -133,7 +134,13 @@
             </DockPanel>
         </Border>
 
-        <Grid x:Name="Workspace" Grid.Row="1" Background="Transparent">
+        <Border x:Name="ConfigurationNotice" Grid.Row="1" Background="{StaticResource Surface}" Padding="12,6" Visibility="Collapsed">
+            <DockPanel>
+                <Button Content="配置备份与恢复…" DockPanel.Dock="Right" Click="ConfigurationClick" Margin="8,0,0,0" />
+                <TextBlock x:Name="ConfigurationNoticeText" TextWrapping="Wrap" Foreground="{StaticResource Error}" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+        <Grid x:Name="Workspace" Grid.Row="2" Background="Transparent">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LibraryColumn" Width="286" MinWidth="228" />
                 <ColumnDefinition x:Name="LibrarySplitterColumn" Width="7" />
@@ -337,7 +344,7 @@
             </Grid>
         </Grid>
 
-        <Border Grid.Row="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="3" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0">
             <DockPanel Margin="14,0">
                 <Button x:Name="GameStatus" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
                         Click="EnvironmentClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" />
@@ -345,6 +352,7 @@
                         Click="SupportClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="开始使用、环境检查、快捷键、关于和诊断导出。" />
                 <Button x:Name="RecoveryCenterButton" Content="恢复中心" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
                         Click="RecoveryClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="工作区备份、草稿恢复、历史、已删除领主和版本迁移。" />
+                <Button x:Name="ConfigurationButton" Content="配置备份" DockPanel.Dock="Right" Click="ConfigurationClick" VerticalAlignment="Center" Style="{StaticResource QuietButton}" Padding="6,2" MinHeight="24" Margin="8,0,0,0" />
                 <TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="就绪" />
             </DockPanel>
         </Border>

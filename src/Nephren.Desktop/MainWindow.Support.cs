@@ -35,6 +35,7 @@ public partial class MainWindow
                 }
                 if (dialog.Command == "sample") await RunAsync(OpenDemoWorkspace);
                 else if (dialog.Command == "recovery") await ShowRecoveryAsync();
+                else if (dialog.Command == "configuration") ShowConfiguration(DialogOwner);
                 else if (dialog.Command == "open") await RunAsync(OpenDialog);
                 else if (dialog.Command == "new-lord") NewLordClick(this,EventArgs.Empty);
                 return;

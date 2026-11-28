@@ -51,13 +51,14 @@ public partial class MainWindow : Window
     }
     private sealed record LibraryFile(string Label, string Note, string? Path = null, CastleTemplate? Template = null, LordIdentity? Behavior = null);
 
-    public MainWindow(string? startupPath) : this(startupPath,
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nephren", "settings.json")) { }
+    public MainWindow(string? startupPath) : this(startupPath,DefaultConfigurationPath,LegacyConfigurationPath) { }
 
-    internal MainWindow(string? startupPath, string settingsPath)
+    internal MainWindow(string? startupPath,string settingsPath) : this(startupPath,settingsPath,null) { }
+    private MainWindow(string? startupPath, string settingsPath,string? legacySettingsPath)
     {
         this.startupPath = startupPath;
         this.settingsPath = settingsPath;
+        configurationStore=new ConfigurationStore(settingsPath,legacySettingsPath,ValidateSettingsValues);
         DiagnosticLog.Initialize(settingsPath);
         var settings = LoadSettings();
         configuredGamePath = settings.GamePath;
@@ -91,6 +92,7 @@ public partial class MainWindow : Window
         LordPane.ConfigureVoiceConverter(ffmpegPath);
         AssetsPane.BindingChanged += ArtworkBindingChanged;
         UpdateGameStatus();
+        UpdateConfigurationStatus();
         UpdateCompactLayout(new Size(Width, Height));
         Loaded += Start;
     }
@@ -115,34 +117,6 @@ public partial class MainWindow : Window
         string path = startupPath;
         startupPath = null;
         await RunAsync(() => OpenPaths([path]));
-    }
-
-    private Settings LoadSettings()
-    {
-        try
-        {
-            return File.Exists(settingsPath) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(settingsPath)) ?? new(null, null) : new(null, null);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        {
-            DiagnosticLog.Error("读取设置", error);
-            return new(null, null);
-        }
-    }
-
-    private void SaveSettings(string? install, string dataDirectory, Dictionary<int, GameAssetRef> bindings, string? converter, bool offline)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-        string temporary = $"{settingsPath}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new Settings(install, dataDirectory, bindings, converter, offline,
-                RestoreBounds.Width > 0 ? RestoreBounds.Width : Width, RestoreBounds.Height > 0 ? RestoreBounds.Height : Height,
-                LibraryColumn.ActualWidth >= 228 ? LibraryColumn.ActualWidth : null, LibraryFilesHeight.ActualHeight >= 100 ? LibraryFilesHeight.ActualHeight : null,
-                ReviewPane.Visibility == Visibility.Visible, workspaceSelections, WorkspaceInfo.Visibility == Visibility.Collapsed)));
-            File.Move(temporary, settingsPath, overwrite: true);
-        }
-        finally { File.Delete(temporary); }
     }
 
     private void ConfigureGameAssets()
@@ -183,6 +157,7 @@ public partial class MainWindow : Window
 
     private void ArtworkBindingChanged(object? sender, AssetBindingChange change) => Run(() =>
     {
+        RequireConfigurationWritable();
         if (castleArtwork is not { } artwork)
             return;
         var updated = new Dictionary<int, GameAssetRef>(artworkBindings);
@@ -976,9 +951,15 @@ public partial class MainWindow : Window
         Run(() => e.Cancel = workspace is not null ? !ConfirmWorkspaceLeave() : !ConfirmDiscard(lord) || !ConfirmDiscard(castle));
         if (!e.Cancel)
         {
+            try { SaveSettings(configuredGamePath, deployment.DataDirectory, artworkBindings, ffmpegPath, workOffline); }
+            catch(Exception error) when(error is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                DiagnosticLog.Error("退出时保存配置",error);
+                if(WorkspaceMessageBox.Show(DialogOwner,"配置未能保存，原文件已保留。\n"+error.Message+"\n仍要退出吗？","配置保存失败",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) != MessageBoxResult.Yes)
+                { e.Cancel=true; return; }
+            }
             closingMainWindow = true;
             blueprintWindow?.Close();
-            SaveSettings(configuredGamePath, deployment.DataDirectory, artworkBindings, ffmpegPath, workOffline);
             draftTimer?.Stop();
             workspace?.Dispose();
             templates?.Dispose();
@@ -1022,10 +1003,13 @@ public partial class MainWindow : Window
         Run(() =>
         {
             var dialog = new SettingsWindow(gamePath ?? configuredGamePath, deployment.DataDirectory, ffmpegPath, workOffline,
-                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace) { Owner = owner }.ShowDialog()) { Owner = DialogOwner, SupportRequested = SettingsSupport };
+                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace) { Owner = owner }.ShowDialog()) { SupportRequested = SettingsSupport,ConfigurationRequested=SettingsConfiguration };
+            if(DialogOwner.IsVisible) dialog.Owner=DialogOwner;
+            dialog.SetConfigurationStatus(configurationRestartRequired ? "配置已恢复，重启后再修改设置。" : configurationState.Message,configurationState.CanWrite && !configurationRestartRequired);
             dialog.FocusSection(focus);
             if (dialog.ShowDialog() != true)
                 return;
+            RequireConfigurationWritable();
             string? selectedGame = dialog.WorkOffline ? null : GameLibrary.FindInstallation(dialog.GamePath);
             var updated = new LordDeployment(dialog.DataDirectory);
             bool dataChanged = !string.Equals(deployment.DataDirectory, updated.DataDirectory, StringComparison.OrdinalIgnoreCase);

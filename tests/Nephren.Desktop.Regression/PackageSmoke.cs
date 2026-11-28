@@ -16,9 +16,9 @@ internal static class PackageSmoke
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        foreach (string? scenario in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery" })
+        foreach (string? scenario in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration" })
         {
-            string? sample = scenario is "support" or "recovery" ? null : scenario;
+            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -26,6 +26,8 @@ internal static class PackageSmoke
                 string settings = Path.Combine(root, "settings.json");
                 string data = Path.Combine(root, "data");
                 File.WriteAllText(settings, JsonSerializer.Serialize(new { WorkOffline = true, DataDirectory = data }));
+                if(scenario == "protected-configuration") File.WriteAllText(settings,"{\"corrupt\":");
+                string originalSettings=Hash(settings);
                 string? samplePath = sample is null ? null : Path.Combine(directory, "samples", sample);
                 string? originalHash = samplePath is null ? null : Hash(samplePath);
                 var start = new ProcessStartInfo(executable)
@@ -38,13 +40,14 @@ internal static class PackageSmoke
                 if (samplePath is not null) start.ArgumentList.Add(samplePath);
                 process = Process.Start(start) ?? throw new IOException("Cannot start packaged Nephren.");
                 nint window = WaitForWindow(process, samplePath is null ? null : "IndustryDemo");
-                if (scenario is "support" or "recovery")
+                if (scenario is "support" or "recovery" or "configuration")
                 {
                     var rootElement = AutomationElement.FromHandle(window);
-                    var button = rootElement.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,scenario == "support" ? "SupportButton" : "RecoveryCenterButton"))
+                    var button = rootElement.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,scenario switch { "support"=>"SupportButton","recovery"=>"RecoveryCenterButton",_=>"ConfigurationButton" }))
                         ?? throw new IOException("Packaged public entry is missing: "+scenario);
                     ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-                    nint help = WaitForPublicDialog(process,scenario == "support" ? "Nephren 帮助与环境" : "Nephren 恢复中心",scenario == "support" ? "环境检查" : "还原备份与版本");
+                    nint help = WaitForPublicDialog(process,scenario switch { "support"=>"Nephren 帮助与环境","recovery"=>"Nephren 恢复中心",_=>"Nephren 配置备份与恢复" },
+                        scenario switch { "support"=>"环境检查","recovery"=>"还原备份与版本",_=>null });
                     if (!PostMessage(help,0x0010,0,0)) throw new IOException("Cannot close packaged help.");
                 }
                 if (!PostMessage(window, 0x0010, 0, 0)) throw new IOException("Cannot close packaged Nephren.");
@@ -52,6 +55,7 @@ internal static class PackageSmoke
                 if (process.ExitCode != 0) throw new IOException($"Packaged Nephren exited with code {process.ExitCode}.");
                 if (samplePath is not null && Hash(samplePath) != originalHash)
                     throw new IOException("Opening a packaged sample modified its contents.");
+                if(scenario == "protected-configuration" && Hash(settings) != originalSettings) throw new IOException("Packaged exit overwrote a corrupt protected configuration.");
                 if (Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
                     throw new IOException("Offline package smoke unexpectedly installed game data.");
                 Console.WriteLine("PASS Packaged offline " + (scenario ?? "first startup"));
@@ -70,7 +74,7 @@ internal static class PackageSmoke
         }
     }
 
-    private static nint WaitForPublicDialog(Process process,string expectedTitle,string expectedTab)
+    private static nint WaitForPublicDialog(Process process,string expectedTitle,string? expectedTab)
     {
         var timeout = Stopwatch.StartNew();
         while (timeout.Elapsed < TimeSpan.FromSeconds(15))
@@ -89,8 +93,9 @@ internal static class PackageSmoke
                 try
                 {
                     var help = AutomationElement.FromHandle(found);
-                    if (help.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem),
-                        new PropertyCondition(AutomationElement.NameProperty,expectedTab))) is not null && help.Current.IsEnabled) return found;
+                    bool ready=expectedTab is null ? help.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"配置原始备份")) is not null :
+                        help.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem),new PropertyCondition(AutomationElement.NameProperty,expectedTab))) is not null;
+                    if(ready && help.Current.IsEnabled) return found;
                 }
                 catch (ElementNotAvailableException) { }
             }

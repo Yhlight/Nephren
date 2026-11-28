@@ -6,7 +6,11 @@ namespace Nephren.Desktop;
 
 internal enum GameAssetKind { Image, Avatar, Voice, Music, Video, Map, Help, Text, Sprite, Texture, Sound, Package, UnityData, Other }
 
-internal sealed record GameAssetRef(string RelativePath, string Name, long? ObjectId = null);
+internal sealed record GameAssetRef(string RelativePath, string Name, long? ObjectId = null)
+{
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string,System.Text.Json.JsonElement>? AdditionalData { get; init; }
+}
 
 internal sealed record GameAsset(GameAssetRef Source, GameAssetKind Kind, string? PackedType = null)
 {

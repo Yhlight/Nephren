@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 下载与版本说明
+    url: https://github.com/Yhlight/Nephren/releases
+    about: 下载完整 Windows x64 ZIP，阅读已知问题和更新说明。

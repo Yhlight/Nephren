@@ -72,7 +72,12 @@ internal static partial class DesktopRegression
                    ("Backup preview rejects stale targets and stages a restore request", RecoveryBackupPreview),
                    ("Historical document restore refreshes cached files and preserves unrelated inputs", RecoveryHistoricalDocument),
                    ("Imported backups bind raw drafts and preserve unreadable editor buffers", RecoveryImportedDrafts),
-                   ("Recovery routes, peer restoration and compact controls remain reachable", RecoveryRoutingLayout) })
+                   ("Recovery routes, peer restoration and compact controls remain reachable", RecoveryRoutingLayout),
+                   ("Typed configuration migration preserves old files and unknown binding values", ConfigurationMigration),
+                   ("Corrupt and future configurations remain visible and protected on exit", ConfigurationProtection),
+                   ("Configuration backup and preview preserve raw field and blueprint drafts", ConfigurationDrafts),
+                   ("Configuration recovery waits for restart and leaves project saving available", ConfigurationRestore),
+                   ("Configuration routes and compact recovery controls remain reachable", ConfigurationLayout) })
         {
             string root = Directory.CreateTempSubdirectory("nephren-desktop-regression-").FullName;
             MainWindow? window = null;
@@ -365,7 +370,9 @@ internal static partial class DesktopRegression
         Layout();
         Assert(((FrameworkElement)Field(window, "CastleDock")!).ActualHeight > before + 20, "Collapsing information did not free editor space.");
         Call(window, "SaveSettings", null, session.DataDirectory, Field(window, "artworkBindings"), null, true);
-        var reopened = (MainWindow)Activator.CreateInstance(typeof(MainWindow), Hidden, null, new object?[] { null, Path.Combine(root, "settings.json") }, null)!;
+        string copiedSettings=Path.Combine(root,"settings-reopened.json");
+        File.Copy(Path.Combine(root,"settings.json"),copiedSettings);
+        var reopened = (MainWindow)Activator.CreateInstance(typeof(MainWindow), Hidden, null, new object?[] { null, copiedSettings }, null)!;
         try { Assert(((FrameworkElement)Field(reopened, "WorkspaceInfo")!).Visibility == Visibility.Collapsed, "Information collapse preference did not persist."); }
         finally { reopened.Close(); }
         Call(window, "SetWorkspaceInfoCollapsed", false);

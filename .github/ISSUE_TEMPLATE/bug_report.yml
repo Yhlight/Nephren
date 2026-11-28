@@ -1,0 +1,40 @@
+name: 问题反馈
+description: 报告可复现的编辑、保存、恢复或启动问题。
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先查看包内 README、帮助和环境检查。诊断导出前检查预览，不要上传含私人作品和路径的配置/工作区备份。
+  - type: input
+    id: version
+    attributes:
+      label: Nephren 版本与提交
+      description: 从「帮助 F1 → 关于」或 build-info.json 复制。
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows 版本、显示缩放与游戏版本
+      description: 未连接游戏时填写「离线」。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: "1. 打开……\n2. 点击……\n3. 出现……"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果与实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 错误提示与可选诊断
+      description: 可粘贴已检查的脱敏报告，或附上脱敏诊断 ZIP。说明问题是否重复出现、是否存在旧版正常样本。

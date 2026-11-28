@@ -2,6 +2,8 @@
 
 本文保留 preview.6 的工程基线与历史产物路径。当前版本见 README；通用发布脚本按项目版本生成独立目录。
 
+preview.12 起，当前源码与预览版发布于 [Yhlight/Nephren](https://github.com/Yhlight/Nephren)，采用 MIT。原过时私有仓库改名归档，当前仓库保留本地开发提交及标签。以下 preview.6 的「远程尚未配置」是历史状态。远程 CI 仍以对应提交的 [Actions](https://github.com/Yhlight/Nephren/actions) 实际结果为准，发布包中的验证结果描述该包构建所在环境。
+
 本版建立源码与发布包的对应关系。编辑器功能沿用 preview.5；媒体性能、历史容量和音频编码校验属于后续开发批次。
 
 ## Git 与版本

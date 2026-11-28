@@ -88,7 +88,8 @@ try {
         '--no-restore', '-warnaserror', '-p:DebugType=None', '-p:CopyOutputSymbolsToPublishDirectory=false', '-o', $stagedDirectory) + $buildProperties)
     Assert-LocksUnchanged
     foreach ($relative in @('Nephren.exe', 'Nephren.dll', 'Nephren.Core.dll', 'coreclr.dll', 'hostfxr.dll', 'PresentationFramework.dll',
-            'README.md', 'THIRD-PARTY-NOTICES.md', 'docs/release-validation.md', 'docs/release-baseline.md',
+            'README.md', 'LICENSE', 'CHANGELOG.md', 'THIRD-PARTY-NOTICES.md', 'docs/release-validation.md', 'docs/release-baseline.md',
+            'docs/updating-and-recovery.md', 'docs/public-release-checklist.md',
             'samples/IndustryDemo.lordjson', 'samples/IndustryDemo.aivjson',
             'licenses/Microsoft.NETCore.App/LICENSE.txt', 'licenses/Microsoft.NETCore.App/THIRD-PARTY-NOTICES.txt',
             'licenses/Microsoft.WindowsDesktop.App/LICENSE.txt')) {
@@ -103,6 +104,10 @@ try {
         schemaVersion = 1
         version = $version
         source = [ordered]@{ commit = $commit; branch = $branch; dirty = $false }
+        distribution = [ordered]@{ repository = 'https://github.com/Yhlight/Nephren'; license = 'MIT'; channel = 'GitHub prerelease'; automaticUpdates = $false
+            configurationFormat = 1; workspaceFormat = 3
+            executableSignature = [string](Get-AuthenticodeSignature -LiteralPath (Join-Path $stagedDirectory 'Nephren.exe')).Status
+            assemblySignature = [string](Get-AuthenticodeSignature -LiteralPath (Join-Path $stagedDirectory 'Nephren.dll')).Status }
         build = [ordered]@{ createdUtc = [datetime]::UtcNow.ToString('o'); sdk = $sdk; configuration = 'Release'; runtimeIdentifier = 'win-x64'; selfContained = $true; frameworks = $frameworks }
         compatibilityBaseline = [ordered]@{ gameVersion = 'V2.8.2'; gameSteamBuild = '24816905'; editorVersion = 'V1.11'; editorSteamBuild = '24595650'; revalidatedByThisRelease = $false }
         validation = [ordered]@{ steps = @($steps.ToArray()); packageContents = 'passed'; packageStartup = 'pending'; hashes = 'SHA256SUMS.txt'
@@ -129,7 +134,7 @@ try {
     Invoke-DotnetStep '07-package-smoke' @('run', '--project', 'tests/Nephren.Desktop.Regression', '-c', 'Release', '--no-build', '--no-restore',
         '--', '--package', $unpacked, $commit, $version) -RequireCases
     $info.validation.steps = @($steps.ToArray())
-    $info.validation.packageStartup = 'passed: offline first startup, behavior sample, blueprint sample, public help, recovery center'
+    $info.validation.packageStartup = 'passed: offline first startup, behavior sample, blueprint sample, public help, recovery center, configuration, protected corrupt configuration'
     Write-PackageMetadata
     # Replace only this run's temporary ZIP. Previous published packages are never overwritten.
     [IO.File]::Delete($stagedZip)
