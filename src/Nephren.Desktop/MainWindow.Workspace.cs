@@ -631,7 +631,7 @@ public partial class MainWindow
                 relative = "lord/" + name.Value + Path.GetExtension(relative);
                 if (File.Exists(workspace.Resolve(relative))) throw new IOException("恢复名称仍然存在，请使用其他名称。");
             }
-            workspace.PutFile(relative, File.ReadAllBytes(archived.ContentPath));
+            workspace.PutFile(relative, WorkspaceCommitService.ReadArchivedFile(archived));
         }
         RefreshLibrary();
     }

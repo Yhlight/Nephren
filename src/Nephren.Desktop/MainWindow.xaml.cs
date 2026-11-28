@@ -1015,7 +1015,8 @@ public partial class MainWindow : Window
     {
         Run(() =>
         {
-            var dialog = new SettingsWindow(gamePath ?? configuredGamePath, deployment.DataDirectory, ffmpegPath, workOffline) { Owner = DialogOwner };
+            var dialog = new SettingsWindow(gamePath ?? configuredGamePath, deployment.DataDirectory, ffmpegPath, workOffline,
+                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace) { Owner = owner }.ShowDialog()) { Owner = DialogOwner };
             if (dialog.ShowDialog() != true)
                 return;
             string? selectedGame = dialog.WorkOffline ? null : GameLibrary.FindInstallation(dialog.GamePath);

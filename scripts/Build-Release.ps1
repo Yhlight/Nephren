@@ -107,6 +107,7 @@ try {
         compatibilityBaseline = [ordered]@{ gameVersion = 'V2.8.2'; gameSteamBuild = '24816905'; editorVersion = 'V1.11'; editorSteamBuild = '24595650'; revalidatedByThisRelease = $false }
         validation = [ordered]@{ steps = @($steps.ToArray()); packageContents = 'passed'; packageStartup = 'pending'; hashes = 'SHA256SUMS.txt'
             notes = @(Get-Content (Join-Path $logs '04-desktop.log') | Where-Object { $_.StartsWith('INFO ') })
+            storage = @(Get-Content (Join-Path $logs '03-core.log') | Where-Object { $_.StartsWith('INFO {') } | ForEach-Object { $_.Substring(5) | ConvertFrom-Json })
             performance = @(Get-Content (Join-Path $logs '03-core.log') | Where-Object { $_.StartsWith('PERF ') } | ForEach-Object { $_.Substring(5) | ConvertFrom-Json }) }
     }
     $infoPath = Join-Path $stagedDirectory 'build-info.json'

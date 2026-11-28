@@ -373,7 +373,7 @@ public partial class LordMediaEditor : UserControl
         if (baseline is not null) workspace.RestoreFile(baseline.Id);
         else if (WorkspaceCommitService.ArchivedFiles(workspace.DataDirectory, workspace.OriginalName ?? workspace.Name)
                      .FirstOrDefault(file => file.Path.Equals(relative, StringComparison.OrdinalIgnoreCase)) is { } archived)
-            workspace.PutFile(relative, File.ReadAllBytes(archived.ContentPath));
+            workspace.PutFile(relative, WorkspaceCommitService.ReadArchivedFile(archived));
         else { SetNote("此槽位没有可恢复的已保存版本。"); return; }
         RefreshFiles();
         SetNote("已暂存恢复，保存全部后生效。");

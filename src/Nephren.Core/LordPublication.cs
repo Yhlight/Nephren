@@ -6,6 +6,19 @@ namespace Nephren.Core;
 public sealed partial class LordDeployment
 {
     internal FileStream AcquireWorkspaceLock() => BeginPublication();
+    internal FileStream AcquireStorageLock()
+    {
+        if (!Directory.Exists(DataDirectory)) throw new DirectoryNotFoundException("数据目录尚不存在。");
+        string lockPath = Path.Combine(DataDirectory, ".nephren-publish.lock");
+        WorkspaceStorageService.CheckNoLinks(lockPath);
+        var handle = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        if (Directory.Exists(PublicationStage) || Directory.Exists(Path.Combine(DataDirectory, ".nephren-workspace-pending")))
+        {
+            handle.Dispose();
+            throw new IOException("仍有写入事务需要恢复。请先重新保存作品，再整理历史。");
+        }
+        return handle;
+    }
     private sealed record PublicationTarget(string Directory, IReadOnlyDictionary<string, byte[]> Files, bool RequireNew = false);
     private sealed record PublicationDirectory(string RelativePath, bool IsNew, Dictionary<string, string> Hashes);
 

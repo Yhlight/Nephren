@@ -29,7 +29,7 @@ public sealed class WorkspaceReloadEventArgs(bool preserveDrafts) : EventArgs
 }
 
 /// <summary>A lord's editable copy. Only WorkspaceCommitService writes back to the source library.</summary>
-public sealed class LordWorkspaceSession : IDisposable
+public sealed partial class LordWorkspaceSession : IDisposable
 {
     private sealed record Checkpoint(int Version, Guid Id, string DataDirectory, string? OriginalName, bool IsCustom,
         string Name, WorkspaceFile[] Baseline, WorkspaceFile[] Files, string PendingState, bool IsNew);
@@ -70,7 +70,7 @@ public sealed class LordWorkspaceSession : IDisposable
     public LocalLord Owner => new(Name, IsCustom, WorkingDeployment.Destination(Name, IsCustom));
     public string TargetDirectory => new LordDeployment(DataDirectory).Destination(Name, IsCustom);
     public IReadOnlyList<WorkspaceFile> Baseline => baseline;
-    public LordWorkspaceSnapshot Snapshot => Current;
+    public LordWorkspaceSnapshot Snapshot => CaptureSnapshot();
     public bool CanUndo => revision > 0;
     public bool CanRedo => revision + 1 < history.Count;
     public bool IsDirty => IsNew || OriginalName is not null && Name != OriginalName || !Equivalent(Current.Files, baseline) || pendingState.Length != 0;
@@ -162,7 +162,12 @@ public sealed class LordWorkspaceSession : IDisposable
         SaveCheckpoint();
     }
 
-    public LordWorkspaceSnapshot CaptureSnapshot() => Current;
+    public LordWorkspaceSnapshot CaptureSnapshot()
+    {
+        if (issuedSnapshots.Count == 0 || !issuedSnapshots[^1].TryGetTarget(out var last) || !ReferenceEquals(last, Current))
+            issuedSnapshots.Add(new(Current));
+        return Current;
+    }
 
     public GameDocument OpenDocument(string path)
     {
@@ -332,6 +337,13 @@ public sealed class LordWorkspaceSession : IDisposable
     public async Task PutFilesAsync(IReadOnlyDictionary<string, byte[]> files, IProgress<WorkspaceOperationProgress>? progress = null)
     {
         if (files.Count == 0) return;
+        Interlocked.Increment(ref backgroundWrites);
+        try { await PutFilesCoreAsync(files, progress); }
+        finally { Interlocked.Decrement(ref backgroundWrites); }
+    }
+
+    private async Task PutFilesCoreAsync(IReadOnlyDictionary<string, byte[]> files, IProgress<WorkspaceOperationProgress>? progress)
+    {
         var originalSnapshot = Current;
         var ids = files.Keys.ToDictionary(path => path, path => fileIds.TryGetValue(path, out var id) ? id : Guid.NewGuid());
         foreach (string path in files.Keys) _ = Resolve(path);
@@ -674,25 +686,7 @@ public sealed class LordWorkspaceSession : IDisposable
     }
 
     public static void CleanupSavedCaches(string? cacheRoot = null)
-    {
-        string root = cacheRoot ?? DefaultCacheRoot;
-        if (!Directory.Exists(root)) return;
-        foreach (string directory in Directory.EnumerateDirectories(root))
-        {
-            if (!Guid.TryParseExact(System.IO.Path.GetFileName(directory), "N", out _)) continue;
-            try
-            {
-                string path = System.IO.Path.Combine(directory, "workspace.json");
-                if (!File.Exists(path) || File.GetLastWriteTimeUtc(path) > DateTime.UtcNow.AddDays(-7)) continue;
-                using var cacheLease = new FileStream(System.IO.Path.Combine(directory, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Delete);
-                var checkpoint = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllText(path));
-                if (checkpoint is not { Version: 1, IsNew: false, PendingState.Length: 0 } || checkpoint.OriginalName is not null && checkpoint.Name != checkpoint.OriginalName || !Equivalent(checkpoint.Files, checkpoint.Baseline)) continue;
-                _ = SafeFiles(directory).ToArray();
-                Directory.Delete(directory, recursive: true);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
-        }
-    }
+        => CleanCaches(cacheRoot ?? DefaultCacheRoot, savedCachesOnly: true);
 
     public static LordWorkspaceSession Recover(string directory)
     {

@@ -6,16 +6,16 @@ using System.Text.Json;
 namespace Nephren.Core;
 
 public sealed record WorkspaceWrite(string Source, string Target, string Action);
-public sealed record ArchivedWorkspaceFile(string Key, string Owner, string Path, string ContentPath, DateTime SavedUtc);
+public sealed record ArchivedWorkspaceFile(string Key, string Owner, string Path, string ContentPath, DateTime SavedUtc, string? Hash = null);
 public sealed record WorkspaceOperationProgress(string Phase, int Completed = 0, int Total = 0);
 public sealed record WorkspaceAudioIssue(WorkspaceFile File, WaveInspection Inspection);
 
 /// <summary>Recoverable directory replacement. The journal is shared by all Nephren publishers.</summary>
 public sealed class WorkspaceCommitService
 {
-    private sealed record Target(string? Source, string Destination, string Slot, Dictionary<string, string> After);
-    private sealed record Journal(int Version, string Name, string? OriginalName, bool Custom, bool Committed, Target[] Targets);
-    private sealed record ArchiveManifest(string Name, string? OriginalName, bool Custom, DateTime SavedUtc, Target[] Targets);
+    internal sealed record Target(string? Source, string Destination, string Slot, Dictionary<string, string> After);
+    private sealed record Journal(int Version, string Name, string? OriginalName, bool Custom, bool Committed, Target[] Targets,
+        string? ArchiveKey = null, DateTime? SavedUtc = null);
     private const string PendingName = ".nephren-workspace-pending";
     public Action<int>? CommitStep { get; set; }
     private sealed record CommitRequest(string DataDirectory, string? OriginalName, string Name, bool IsCustom,
@@ -128,7 +128,7 @@ public sealed class WorkspaceCommitService
                 Directory.Move(Path.Combine(pending, "after", target.Slot), destination);
                 CommitStep?.Invoke(++step);
             }
-            journal = journal with { Committed = true };
+            journal = journal with { Committed = true, ArchiveKey = Guid.NewGuid().ToString("N"), SavedUtc = DateTime.UtcNow };
             WriteJournal(pending, journal);
         }
         catch
@@ -195,11 +195,13 @@ public sealed class WorkspaceCommitService
             string before = Path.Combine(pending, "before");
             if (Directory.Exists(before))
             {
-                string archive = Path.Combine(root, ".nephren-revisions", Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(archive);
-                AtomicFile.WriteText(Path.Combine(archive, "revision.json"), JsonSerializer.Serialize(new ArchiveManifest(journal.Name,
-                    journal.OriginalName, journal.Custom, DateTime.UtcNow, journal.Targets)));
-                Directory.Move(before, Path.Combine(archive, "before"));
+                if (journal.ArchiveKey is null)
+                {
+                    journal = journal with { ArchiveKey = Guid.NewGuid().ToString("N"), SavedUtc = File.GetLastWriteTimeUtc(manifest) };
+                    WriteJournal(pending, journal);
+                }
+                WorkspaceStorageService.Archive(root, journal.ArchiveKey, journal.Name, journal.OriginalName,
+                    journal.Custom, journal.SavedUtc ?? DateTime.UtcNow, journal.Targets, before);
             }
         }
         else
@@ -303,31 +305,15 @@ public sealed class WorkspaceCommitService
     }
 
     public static IReadOnlyList<ArchivedWorkspaceFile> ArchivedFiles(string root, string owner)
+        => WorkspaceStorageService.ArchivedFiles(root, owner);
+
+    public static byte[] ReadArchivedFile(ArchivedWorkspaceFile file)
     {
-        string archiveRoot = Path.Combine(root, ".nephren-revisions");
-        if (!Directory.Exists(archiveRoot)) return [];
-        var result = new List<ArchivedWorkspaceFile>();
-        foreach (string directory in Directory.EnumerateDirectories(archiveRoot))
-        {
-            string manifest = Path.Combine(directory, "revision.json");
-            if (!File.Exists(manifest)) continue;
-            var revision = JsonSerializer.Deserialize<ArchiveManifest>(File.ReadAllText(manifest));
-            if (revision is null || revision.Name != owner && revision.OriginalName != owner) continue;
-            foreach (var target in revision.Targets)
-            {
-                string before = Path.Combine(directory, "before", target.Slot);
-                if (!Directory.Exists(before)) continue;
-                foreach (string file in LordWorkspaceSession.SafeFiles(before))
-                {
-                    string relative = Path.GetRelativePath(before, file).Replace('\\', '/');
-                    string hash;
-                    using (var input = File.OpenRead(file)) hash = Convert.ToHexString(SHA256.HashData(input));
-                    if (target.After.GetValueOrDefault(relative) == hash) continue;
-                    result.Add(new(Path.GetFileName(directory), owner, target.Slot + "/" + relative, file, revision.SavedUtc));
-                }
-            }
-        }
-        return result.OrderByDescending(item => item.SavedUtc).ToArray();
+        WorkspaceStorageService.CheckNoLinks(file.ContentPath);
+        byte[] bytes = File.ReadAllBytes(file.ContentPath);
+        if (file.Hash is not null && Convert.ToHexString(SHA256.HashData(bytes)) != file.Hash)
+            throw new InvalidDataException("历史文件已损坏，恢复已停止。请保留历史目录。");
+        return bytes;
     }
 
     public static void ValidateForPublication(LordWorkspaceSnapshot snapshot) => ValidateDocuments(snapshot, complete: true);

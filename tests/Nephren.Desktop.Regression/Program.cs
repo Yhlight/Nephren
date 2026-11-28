@@ -55,7 +55,9 @@ internal static partial class DesktopRegression
                    ("Background save keeps UI responsive and blocks both editors", BackgroundSave),
                    ("Background failure restores peers and records diagnostics", BackgroundFailure),
                    ("Standard, missing and failed audio conversion preserve source", AudioConversion),
-                   ("Standalone background save updates on its owning thread", StandaloneSave) })
+                   ("Standalone background save updates on its owning thread", StandaloneSave),
+                   ("Storage settings and cache cleanup retain editor drafts", StorageDrafts),
+                   ("Storage history selection and verified file recovery", StorageHistory) })
         {
             string root = Directory.CreateTempSubdirectory("nephren-desktop-regression-").FullName;
             MainWindow? window = null;

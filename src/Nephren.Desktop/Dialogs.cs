@@ -394,7 +394,7 @@ internal sealed class SettingsWindow : EditorDialog
     public string? FfmpegPath => string.IsNullOrWhiteSpace(converter.Text) ? null : converter.Text.Trim();
     public bool WorkOffline => offline.IsChecked == true;
 
-    public SettingsWindow(string? gameDirectory, string dataDirectory, string? ffmpegPath = null, bool workOffline = false)
+    public SettingsWindow(string? gameDirectory, string dataDirectory, string? ffmpegPath = null, bool workOffline = false, Action<Window>? manageStorage = null)
         : base("Nephren 设置", 600)
     {
         AddTitle("设置");
@@ -442,6 +442,12 @@ internal sealed class SettingsWindow : EditorDialog
             { DiagnosticLog.Error("打开日志目录", problem); ShowError(error, problem.Message); }
         };
         Panel.Children.Add(logs);
+        if (manageStorage is not null)
+        {
+            var storage = new Button { Content = "存储空间…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 5, 0, 5) };
+            storage.Click += (_, _) => manageStorage(this);
+            Panel.Children.Add(storage);
+        }
         error.Style = (Style)FindResource("MutedLabel");
         error.Margin = new Thickness(0, 6, 0, 0);
         Panel.Children.Add(error);
