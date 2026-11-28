@@ -1,6 +1,6 @@
 # Nephren
 
-当前预览版：**0.2.0-preview.5**。移除原版绿地与柔和显示，统一领主库标题行及恢复模式的间距。[本轮交互与验收](docs/library-spacing-validation.md) · [文件菜单](docs/context-ground-validation.md) · [独立蓝图窗口](docs/layout-preview-validation.md)
+当前预览版：**0.2.0-preview.6**。建立 Git 源码基线、固定 SDK 与依赖，增加统一发布脚本、构建信息、SHA-256 校验和解压启动验证。[构建与测试包说明](docs/release-baseline.md) · [领主库交互](docs/library-spacing-validation.md) · [独立蓝图窗口](docs/layout-preview-validation.md)
 
 Nephren 是《要塞：十字军东征决定版》的 Windows AI 编辑器。可以离线编辑领主行为和城堡蓝图、制作头像、导入和导出领主。连接自己的游戏安装后，可读取默认模板和原版素材。已验证的兼容性基线为游戏 V2.8.2（Steam Build 24816905）和官方编辑器 V1.11（Steam Build 24595650）。
 
@@ -8,19 +8,20 @@ Nephren 使用 C#、.NET 10 和 WPF。它从游戏安装目录读取内置模板
 
 ## 运行与使用
 
-将 Windows x64 发布包完整解压后双击 `Nephren.exe`。发布包自带 .NET 10 Desktop Runtime。首次启动可以直接打开文件，也可从设置连接自动发现或手动选择的游戏安装。从源码运行时，在装有 .NET 10 SDK 的 Windows 上执行以下命令。
+将 Windows x64 发布包完整解压后双击 `Nephren.exe`。发布包自带 .NET 10 Desktop Runtime。首次启动可以直接打开文件，也可从设置连接自动发现或手动选择的游戏安装。从源码运行需 Windows 和 `global.json` 指定的 .NET SDK **10.0.115**。
 
 包内 `samples` 提供一对可离线打开的产业示例。选中两份文件打开后，点「检查」查看预览与联动提示。 [候选版验收记录](docs/release-validation.md)
 
 ```powershell
-dotnet build Nephren.slnx -c Release
-dotnet run --project src/Nephren.Desktop -c Release
+dotnet restore Nephren.slnx --locked-mode
+dotnet build Nephren.slnx -c Release --no-restore
+dotnet run --project src/Nephren.Desktop -c Release --no-restore
 ```
 
-从源码发布同样的自包含版本。
+使用 PowerShell 7.2 或更新版本，从干净的 Git 提交生成经过回归和解压启动验证的自包含包。输出包含版本目录、ZIP、校验文件和验证日志。
 
 ```powershell
-dotnet publish src/Nephren.Desktop -c Release -r win-x64 --self-contained true -o artifacts/Nephren-win-x64
+pwsh -NoProfile -File scripts/Build-Release.ps1
 ```
 
 - 可把 `.lordjson`、`.aivjson`、旧版 `.aiv` 或领主 ZIP 拖入窗口，也可以按 Ctrl+O 选择文件。同一领主可保留多份行为和蓝图的编辑草稿。Ctrl+N 在当前工作页新建，Ctrl+F 搜索，Ctrl+0 / 1 / 2 / 3 切换总览、属性、蓝图和原版素材。

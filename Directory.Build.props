@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <RestorePackagesWithLockFile Condition="!$(MSBuildProjectName.EndsWith('_wpftmp'))">true</RestorePackagesWithLockFile>
+    <RestorePackagesWithLockFile Condition="$(MSBuildProjectName.EndsWith('_wpftmp'))">false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+</Project>

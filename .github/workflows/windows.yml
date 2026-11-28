@@ -1,13 +1,44 @@
-name: Windows build and workflow regression
+name: Windows release verification
 on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
-  regression:
+  release:
     runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-      - run: dotnet build Nephren.slnx -c Release
-      - run: dotnet run --project tests/Nephren.Regression -c Release --no-build
-      - run: dotnet run --project tests/Nephren.Desktop.Regression -c Release --no-build
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Build, regress, publish and verify extracted package
+        run: ./scripts/Build-Release.ps1
+      - name: Upload tested release
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nephren-win-x64-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            artifacts/Nephren-*-win-x64.zip
+            artifacts/Nephren-*-win-x64.zip.sha256
+            artifacts/Nephren-*-win-x64/build-info.json
+            artifacts/Nephren-*-win-x64/SHA256SUMS.txt
+      - name: Upload validation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nephren-validation-${{ github.sha }}
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 14
+          path: |
+            artifacts/Nephren-*-win-x64-validation/*.log
+            artifacts/.release-*/validation/*.log

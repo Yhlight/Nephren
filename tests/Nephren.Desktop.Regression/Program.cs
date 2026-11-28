@@ -23,8 +23,14 @@ internal static class DesktopRegression
     private static void Assert(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
 
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
+        if (args is ["--package", string directory, string commit, string version])
+        {
+            PackageSmoke.Run(directory, commit, version);
+            return;
+        }
+        if (args.Length != 0) throw new ArgumentException("Use --package <directory> <commit> <version>, or no arguments for workflow regression.");
         string theme = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestTheme.xaml")).Replace("x:Class=\"Nephren.Desktop.App\"", "");
         var app = (Application)XamlReader.Parse(theme);
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
