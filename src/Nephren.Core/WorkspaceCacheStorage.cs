@@ -15,7 +15,7 @@ public sealed partial class LordWorkspaceSession
         WorkspaceStorageService.CheckNoLinks(directory);
         string path = WorkspaceStorageService.Child(directory, "workspace.json");
         var checkpoint = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllText(path));
-        if (checkpoint is not { Version: 1 } || checkpoint.Files is null || checkpoint.Baseline is null || checkpoint.PendingState is null ||
+        if (checkpoint is not { Version: 1 or 2 } || checkpoint.Files is null || checkpoint.Baseline is null || checkpoint.PendingState is null ||
             !System.IO.Path.IsPathFullyQualified(checkpoint.DataDirectory)) throw new InvalidDataException("工作区恢复记录无效。");
         _ = new LordDeployment(checkpoint.DataDirectory).Destination(checkpoint.Name, checkpoint.IsCustom);
         return checkpoint;

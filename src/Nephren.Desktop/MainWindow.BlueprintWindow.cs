@@ -109,7 +109,7 @@ public partial class MainWindow
             case BlueprintCommand.New: NewCastleClick(this, EventArgs.Empty); break;
             case BlueprintCommand.Undo:
                 if (workspace is not null) Undo();
-                else if (CastlePane.HasBrushDraft) CastlePane.CancelWorkspaceDraft();
+                else if (CastlePane.HasPlacementDraft) CastlePane.CancelWorkspaceDraft();
                 else { CastlePane.ApplyPending(); castle?.Undo(); }
                 break;
             case BlueprintCommand.Redo:

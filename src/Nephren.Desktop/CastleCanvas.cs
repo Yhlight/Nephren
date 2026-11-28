@@ -52,6 +52,8 @@ public sealed partial class CastleCanvas : FrameworkElement
     private IReadOnlyList<CastleMarker> markers = [];
     private IReadOnlySet<int> selected = new HashSet<int>();
     private int? selectedMarker;
+    private IReadOnlySet<int> selectedMarkers = new HashSet<int>();
+    private bool pasteMode;
     private int stepIndex;
     private bool showFuture;
     private bool showMarkers;
@@ -69,6 +71,12 @@ public sealed partial class CastleCanvas : FrameworkElement
     internal Func<CastleTool, CastleGesture, CastlePlacement?>? PlanPlacement { get; set; }
     internal Func<CastleGesture, CastlePlacement?>? PlanMove { get; set; }
     internal CastleCell GetCell(Point point) => CellAt(point);
+    internal void SetPasteMode(bool value)
+    {
+        pasteMode = value;
+        if (value) ClearMarkerHover();
+        InvalidateVisual();
+    }
 
     internal void SetDropPlacement(CastlePlacement? value)
     {
@@ -132,7 +140,7 @@ public sealed partial class CastleCanvas : FrameworkElement
     }
 
     public void Show(IReadOnlyList<CastleStep> value, IReadOnlyList<CastleMarker> markerValues, int step,
-        bool future, bool markersVisible, IReadOnlySet<int> selection, int? marker)
+        bool future, bool markersVisible, IReadOnlySet<int> selection, int? marker, IReadOnlySet<int>? markerSelection = null)
     {
         if (!ReferenceEquals(steps, value) || stepIndex != step || showFuture != future)
         {
@@ -150,6 +158,7 @@ public sealed partial class CastleCanvas : FrameworkElement
         showMarkers = markersVisible;
         selected = selection;
         selectedMarker = marker;
+        selectedMarkers = markerSelection ?? new HashSet<int>();
         InvalidateVisual();
     }
 
@@ -229,7 +238,7 @@ public sealed partial class CastleCanvas : FrameworkElement
         {
             for (int index = 0; index < markers.Count; index++)
                 if (index != selectedMarker)
-                    DrawMarker(drawing, markers[index], highlight: false);
+                    DrawMarker(drawing, markers[index], highlight: selectedMarkers.Contains(index));
             if (selectedMarker is int marker && marker < markers.Count)
                 DrawMarker(drawing, markers[marker], highlight: true);
         }
@@ -334,6 +343,11 @@ public sealed partial class CastleCanvas : FrameworkElement
 
     private void DrawPreview(DrawingContext drawing)
     {
+        if (pasteMode)
+        {
+            if (stagedPlacement is { } pasted) DrawPlacement(drawing, pasted);
+            return;
+        }
         if (dropPlacement is { } drop)
         {
             DrawPlacement(drawing, drop);
@@ -397,6 +411,8 @@ public sealed partial class CastleCanvas : FrameworkElement
             drawing.DrawRectangle(SelectionFill, CursorOutline, CellRect(cell));
         foreach (CastleCell cell in placement.Conflicts)
             drawing.DrawRectangle(ConflictFill, ConflictOutline, CellRect(cell));
+        if (placement.Markers is { } previewMarkers)
+            foreach (var marker in previewMarkers) DrawMarker(drawing, marker, highlight: true);
     }
 
     private void DrawText(DrawingContext drawing, string text, Rect rect, Brush brush, double size)
@@ -441,7 +457,7 @@ public sealed partial class CastleCanvas : FrameworkElement
 
     internal bool CancelGesture()
     {
-        if (dragStart is null)
+        if (dragStart is null && !pasteMode)
             return false;
         ReleaseMouseCapture();
         return true;
@@ -543,6 +559,11 @@ public sealed partial class CastleCanvas : FrameworkElement
     private void RefreshView()
     {
         ClearMarkerHover();
+        if (pasteMode && IsMouseOver)
+        {
+            hover = CellAt(Mouse.GetPosition(this));
+            CellChanged?.Invoke(this, hover.Value.IsInterior ? hover : null);
+        }
         InvalidateVisual();
         ViewChanged?.Invoke(this, EventArgs.Empty);
     }

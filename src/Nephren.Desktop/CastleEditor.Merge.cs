@@ -29,7 +29,7 @@ public partial class CastleEditor
     {
         if (document is not { } active)
             return;
-        if (brushDraft is not null)
+        if (HasPlacementDraft)
         {
             Message?.Invoke(this, "请先提交或取消当前绘制草稿。");
             return;

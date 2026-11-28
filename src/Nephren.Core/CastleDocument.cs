@@ -109,13 +109,21 @@ public sealed partial class CastleDocument : GameDocument
 
     public void DeleteMarker(int index) => Edit(root => RequireArray(root, "miscItems").RemoveAt(index));
 
-    public void Translate(int dx, int dy, IReadOnlySet<int>? steps = null, int? marker = null)
+    public void DeleteSelection(IReadOnlySet<int> steps, IReadOnlySet<int> markers) => Edit(root =>
+    {
+        var frames = RequireArray(root, "frames");
+        var items = RequireArray(root, "miscItems");
+        foreach (int index in steps.OrderDescending()) frames.RemoveAt(index);
+        foreach (int index in markers.OrderDescending()) items.RemoveAt(index);
+    });
+
+    public void Translate(int dx, int dy, IReadOnlySet<int>? steps = null, int? marker = null, IReadOnlySet<int>? markerIndexes = null)
     {
         Edit(root =>
         {
             var frames = RequireArray(root, "frames");
             var markers = RequireArray(root, "miscItems");
-            bool all = steps is null && marker is null;
+            bool all = steps is null && marker is null && markerIndexes is null;
             for (int index = 0; index < frames.Count; index++)
             {
                 if ((all || steps?.Contains(index) == true) && frames[index]?["tilePositionOfsets"] is JsonArray tiles)
@@ -133,7 +141,7 @@ public sealed partial class CastleDocument : GameDocument
                 }
             }
             for (int index = 0; index < markers.Count; index++)
-                if ((all || marker == index) && markers[index] is JsonObject item && Integer(item["positionOfset"]) is int offset)
+                if ((all || marker == index || markerIndexes?.Contains(index) == true) && markers[index] is JsonObject item && Integer(item["positionOfset"]) is int offset)
                     item["positionOfset"] = ShiftOffset(offset, dx, dy);
         });
     }

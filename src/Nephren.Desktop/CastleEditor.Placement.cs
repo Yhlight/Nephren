@@ -6,7 +6,7 @@ using Nephren.Core;
 namespace Nephren.Desktop;
 
 internal sealed record CastlePlacement(string Label, IReadOnlyList<CastleCell> Cells, IReadOnlyList<CastleCell> Conflicts,
-    string? Problem = null, IReadOnlyList<CastleStep>? Steps = null, IReadOnlySet<int>? Replaced = null);
+    string? Problem = null, IReadOnlyList<CastleStep>? Steps = null, IReadOnlySet<int>? Replaced = null, IReadOnlyList<CastleMarker>? Markers = null);
 
 public partial class CastleEditor
 {
@@ -128,7 +128,10 @@ public partial class CastleEditor
         var preview = BrushPreview(draft, conflicts, problem);
         PlacementStatus.Text = $"{preview.Label} · 已暂存 {preview.Cells.Count} 格 · 可继续绘制";
         PlacementProblem.Text = problem ?? "";
+        PlacementProblem.Foreground = (System.Windows.Media.Brush)FindResource("Error");
         PlacementProblem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+        PlacementCommit.Content = "提交草稿";
+        PlacementCommit.IsEnabled = true;
         PlacementBar.Visibility = Visibility.Visible;
         Map.SetStagedPlacement(preview);
         PendingChanged?.Invoke(this, EventArgs.Empty);
@@ -138,9 +141,13 @@ public partial class CastleEditor
 
     private void CancelPlacement()
     {
-        if (brushDraft is null)
+        if (!HasPlacementDraft)
             return;
         brushDraft = null;
+        pasteDraft = null;
+        pasteFragment = null;
+        pastePreview = null;
+        Map.SetPasteMode(false);
         PlacementBar.Visibility = Visibility.Collapsed;
         Map.SetStagedPlacement(null);
         PendingChanged?.Invoke(this, EventArgs.Empty);
@@ -148,7 +155,7 @@ public partial class CastleEditor
 
     private void ConfirmPlacement()
     {
-        if (brushDraft is not { } draft || Map.IsDragging)
+        if (!HasPlacementDraft || Map.IsDragging)
             return;
         Run(CommitBrushDraft);
     }
@@ -167,7 +174,7 @@ public partial class CastleEditor
 
     private void ConfirmBrushDisabled(object sender, RoutedEventArgs e)
     {
-        if (brushDraft is null)
+        if (!HasPlacementDraft)
             return;
         if (!ResolveBrushDraft()) ConfirmBrush.IsChecked = true;
     }
@@ -206,16 +213,18 @@ public partial class CastleEditor
 
     private CastlePlacement? PlanMove(CastleGesture gesture)
     {
-        if (ShowMarkers.IsChecked == true && FindMarker(gesture.Start) >= 0)
-            return PlanMarkerMove(gesture.End);
+        if (ShowMarkers.IsChecked == true && FindMarker(gesture.Start) is >= 0 and var marker)
+        {
+            var chosen = selectedMarkers.Contains(marker) ? selectedMarkers.ToHashSet() : new HashSet<int> { marker };
+            return PlanStepMove(gesture.End.X - gesture.Start.X, gesture.End.Y - gesture.Start.Y,
+                selectedMarkers.Contains(marker) ? selection.ToHashSet() : new HashSet<int>(), chosen);
+        }
         if (!TryGetShownStep(gesture.Start, out int index))
             return null;
         var selected = SelectionForDrag(index, gesture.Modifiers.HasFlag(ModifierKeys.Control));
-        return selected.Count == 0 ? null : PlanStepMove(gesture.End.X - gesture.Start.X, gesture.End.Y - gesture.Start.Y, selected);
+        return selected.Count == 0 ? null : PlanStepMove(gesture.End.X - gesture.Start.X, gesture.End.Y - gesture.Start.Y, selected,
+            selection.Contains(index) ? selectedMarkers.ToHashSet() : null);
     }
-
-    private static CastlePlacement PlanMarkerMove(CastleCell end) => new("移动驻军或器械", [end], end.IsInterior ? [] : [end],
-        end.IsInterior ? null : "标记超出可编辑区域。");
 
     private HashSet<int> SelectionForDrag(int index, bool control)
     {
@@ -225,11 +234,15 @@ public partial class CastleEditor
         return selected;
     }
 
-    private CastlePlacement PlanStepMove(int dx, int dy, IReadOnlySet<int> indexes)
+    private CastlePlacement PlanStepMove(int dx, int dy, IReadOnlySet<int> indexes, IReadOnlySet<int>? markerIndexes = null)
     {
         var stationary = OccupiedOutside(indexes);
-        var preview = indexes.SelectMany(index => MoveFootprint(steps[index], dx, dy)).Distinct().ToArray();
-        var conflicts = preview.Where(cell => !cell.IsInterior || stationary.Contains(cell)).ToArray();
+        var footprint = indexes.SelectMany(index => MoveFootprint(steps[index], dx, dy)).Distinct().ToArray();
+        var markerCells = (markerIndexes ?? new HashSet<int>()).Select(index => (Marker: markers[index], Cell: CastleCell.FromOffset(markers[index].Offset)))
+            .Select(item => (item.Marker, Cell: new CastleCell(item.Cell.X + dx, item.Cell.Y + dy))).ToArray();
+        var preview = footprint.Concat(markerCells.Select(item => item.Cell)).Distinct().ToArray();
+        var conflicts = footprint.Where(cell => !cell.IsInterior || stationary.Contains(cell)).Concat(markerCells.Where(item => !item.Cell.IsInterior ||
+            markers.Where((_, index) => markerIndexes?.Contains(index) != true).Any(marker => marker.Type == item.Marker.Type && marker.Offset == item.Cell.Offset)).Select(item => item.Cell)).Distinct().ToArray();
         var moved = indexes.Select(index =>
         {
             var step = steps[index];
@@ -238,7 +251,8 @@ public partial class CastleEditor
             return new CastleStep(step.Type, anchors, step.Pause);
         }).ToArray();
         return new($"移动 {indexes.Count} 个步骤", preview, conflicts,
-            conflicts.Length > 0 ? $"移动会使 {conflicts.Length} 格越界或与现有占地重叠。" : null, moved);
+            conflicts.Length > 0 ? $"移动会使 {conflicts.Length} 格越界或与现有占地重叠。" : null, moved,
+            Markers: markerCells.Where(item => item.Cell.IsInterior).Select(item => item.Marker with { Offset = item.Cell.Offset }).ToArray());
     }
 
     private HashSet<CastleCell> OccupiedOutside(IReadOnlySet<int> selected) =>

@@ -57,7 +57,12 @@ internal static partial class DesktopRegression
                    ("Standard, missing and failed audio conversion preserve source", AudioConversion),
                    ("Standalone background save updates on its owning thread", StandaloneSave),
                    ("Storage settings and cache cleanup retain editor drafts", StorageDrafts),
-                   ("Storage history selection and verified file recovery", StorageHistory) })
+                   ("Storage history selection and verified file recovery", StorageHistory),
+                   ("Blueprint rectangle copy and cross-file paste save as one operation", BlueprintCopyFlow),
+                   ("Blueprint collision and paste drafts survive switching and restart", BlueprintPasteDraft),
+                   ("Blueprint menus and clipboard failures preserve data and text input", BlueprintCopyMenus),
+                   ("Detached blueprint paste confirms, cancels and shares undo", BlueprintPasteDetached),
+                   ("Blueprint paste preview and toolbar fit compact layouts", BlueprintPasteLayout) })
         {
             string root = Directory.CreateTempSubdirectory("nephren-desktop-regression-").FullName;
             MainWindow? window = null;

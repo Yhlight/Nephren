@@ -1,0 +1,133 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using Nephren.Core;
+
+namespace Nephren.Desktop;
+
+internal static class CastleClipboard
+{
+    private const string Format = "Nephren.CastleFragment.v1";
+    internal static Func<string?> Read = () => Clipboard.GetData(Format) as string;
+    internal static Action<string> Write = text =>
+    {
+        var data = new DataObject();
+        data.SetData(Format, text);
+        Clipboard.SetDataObject(data, true);
+    };
+}
+
+public partial class CastleEditor
+{
+    private sealed record PasteDraft(string Fragment, int InsertIndex, CastleCell? Target);
+    private PasteDraft? pasteDraft;
+    private CastleFragment? pasteFragment;
+    private CastlePastePreview? pastePreview;
+    internal bool HasPlacementDraft => brushDraft is not null || pasteDraft is not null;
+
+    private void CopySelectionClick(object sender, RoutedEventArgs e) => Run(CopySelection);
+    private void PasteSelectionClick(object sender, RoutedEventArgs e) => Run(BeginPaste);
+    private void CopySelection()
+    {
+        if (document is null || !ResolveBrushDraft()) return;
+        var fragment = document.CopySelection(selection, selectedMarkers);
+        CastleClipboard.Write(fragment.ToJson());
+        Message?.Invoke(this, $"已复制 {fragment.StepCount} 个完整施工步骤、{fragment.MarkerCount} 个标记。可切换蓝图后粘贴。");
+    }
+    private void BeginPaste()
+    {
+        if (document is null) return;
+        string? source = CastleClipboard.Read();
+        if (source is null) { Message?.Invoke(this, "剪贴板没有蓝图选区，请先在画布或时间轴选择并复制。"); return; }
+        var fragment = CastleFragment.Parse(source);
+        if (!ResolveBrushDraft()) return;
+        SelectDefaultTool();
+        pasteFragment = fragment;
+        pasteDraft = new(source, Math.Clamp(stepIndex + 1, 0, steps.Count), hover);
+        Map.SetPasteMode(true);
+        ShowPasteDraft();
+        Map.Focus();
+    }
+    private void UpdatePasteTarget(CastleCell? cell)
+    {
+        if (pasteDraft is null) return;
+        if (cell is not null) pasteDraft = pasteDraft with { Target = cell };
+        ShowPasteDraft();
+    }
+    private void ShowPasteDraft()
+    {
+        if (pasteDraft is not { } draft || pasteFragment is not { } fragment || document is null) return;
+        Map.SetPasteMode(true);
+        pastePreview = draft.Target is { } target ? document.PreviewPaste(fragment, draft.InsertIndex, target) : null;
+        string where = draft.InsertIndex == 0 ? "插入最前" : $"插入第 {draft.InsertIndex} 步之后";
+        PlacementStatus.Text = $"粘贴 · {fragment.StepCount} 步、{fragment.MarkerCount} 个标记 · {where}";
+        string? problem = pastePreview?.Problem;
+        string hint = draft.Target is null ? "移动鼠标选择位置；点击或 Enter 放置，Esc 取消。" : "点击或 Enter 放置，Esc 取消。标记按目标空闲编号分配。";
+        if (pastePreview?.UsesTargetPauseDelay == true) hint += $" 暂停使用目标蓝图的 {document.PauseDelay} 时长。";
+        PlacementProblem.Text = problem ?? hint;
+        PlacementProblem.Foreground = (System.Windows.Media.Brush)FindResource(problem is null ? "Muted" : "Error");
+        PlacementProblem.Visibility = Visibility.Visible;
+        PlacementCommit.Content = "放置选区";
+        PlacementCommit.IsEnabled = pastePreview?.CanPaste == true;
+        PlacementBar.Visibility = Visibility.Visible;
+        Map.SetStagedPlacement(pastePreview is { } preview ? new("粘贴选区", preview.Cells,
+            preview.Problems.SelectMany(item => item.Cells).Distinct().ToArray(), problem, preview.Steps, Markers: preview.Markers) : null);
+        PendingChanged?.Invoke(this, EventArgs.Empty);
+    }
+    private void CommitPasteDraft()
+    {
+        if (pasteDraft is not { Target: { } target } draft || pasteFragment is not { } fragment || document is null)
+            throw new InvalidDataException("请先在画布中选择粘贴位置。");
+        if (Map.IsDragging) throw new InvalidOperationException("请先松开鼠标，再放置选区。");
+        try
+        {
+            var result = document.Paste(fragment, draft.InsertIndex, target);
+            CancelPlacement();
+            ClearMergeAreas();
+            markerIndex = null;
+            SelectSteps(Enumerable.Range(result.FirstStep, result.StepCount),
+                result.StepCount == 0 ? stepIndex : result.FirstStep + result.StepCount - 1,
+                Enumerable.Range(result.FirstMarker, result.MarkerCount));
+            Message?.Invoke(this, $"已粘贴 {result.StepCount} 个施工步骤、{result.MarkerCount} 个标记，可整次撤销。");
+        }
+        catch (InvalidDataException) { ShowPasteDraft(); throw; }
+    }
+    private void EditorKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!e.Handled) e.Handled = HandleSelectionKey(e.Key, Keyboard.Modifiers,
+            e.OriginalSource is TextBoxBase or PasswordBox || Keyboard.FocusedElement is TextBoxBase or PasswordBox);
+    }
+    private bool HandleSelectionKey(Key key, ModifierKeys modifiers, bool editingText)
+    {
+        if (editingText || document is null) return false;
+        if (modifiers == ModifierKeys.Control && key is Key.C or Key.V)
+        {
+            Run(key == Key.C ? CopySelection : BeginPaste);
+            return true;
+        }
+        if (pasteDraft is not null && key is Key.Escape or Key.Enter)
+        {
+            if (key == Key.Escape) { Map.CancelGesture(); CancelPlacement(); }
+            else Run(CommitPasteDraft);
+            return true;
+        }
+        if (pasteDraft is { } draft && key is Key.Left or Key.Right or Key.Up or Key.Down)
+        {
+            var origin = draft.Target ?? new CastleCell(50,50);
+            var target = key switch { Key.Left => origin with { X = origin.X - 1 }, Key.Right => origin with { X = origin.X + 1 },
+                Key.Up => origin with { Y = origin.Y + 1 }, _ => origin with { Y = origin.Y - 1 } };
+            UpdatePasteTarget(target);
+            return true;
+        }
+        return false;
+    }
+    private void AddCopyActions(ContextMenu menu)
+    {
+        ContextActions.Add(menu, "复制选区", CopySelectionClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft);
+        ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+C";
+        ContextActions.Add(menu, "粘贴选区…", PasteSelectionClick, document is not null);
+        ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+V";
+    }
+}

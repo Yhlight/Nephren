@@ -32,6 +32,13 @@ var checks = new (string Name, Action<string> Run)[]
     ("History deletion validates previews and rolls back failures", Preview8Checks.HistoryDeletion),
     ("Interrupted archive and deletion recovery retain all references", Preview8Checks.InterruptedStorage),
     ("Storage inspection is read-only and locks protect transactions", Preview8Checks.StorageProtection),
+    ("Blueprint fragment preserves metadata, order and one-step undo", Preview9Checks.RoundTrip),
+    ("Blueprint paste rejects reserved, future, boundary and stale conflicts", Preview9Checks.Collisions),
+    ("Blueprint marker allocation preserves existing numbers and limits", Preview9Checks.Markers),
+    ("Blueprint paste respects pause capacity and construction connectivity", Preview9Checks.LimitsAndConnectivity),
+    ("Blueprint clipboard rejects malformed and unsupported fragments", Preview9Checks.ClipboardValidation),
+    ("Blueprint paste stages, saves, recovers and exports through workspace", Preview9Checks.Workspace),
+    ("Blueprint paste preview is read-only at 1001 target and 200 copied steps", Preview9Checks.PreviewPerformance),
     ("Incremental editing without reading unchanged media", Preview7Checks.Incremental),
     ("Async commit rollback and retry at every transition", Preview7Checks.AsyncRollback),
     ("Atomic media batch and single-step undo", Preview7Checks.Batch),
@@ -59,7 +66,7 @@ for (int index = 0; index < args.Length; index += 2)
     if (index + 1 < args.Length && args[index] == "--baseline")
     {
         string root = Directory.CreateTempSubdirectory("nephren-baseline-").FullName;
-        try { Preview7Checks.BenchmarkAssembly(root, args[index + 1]); }
+        try { Preview7Checks.BenchmarkAssembly(root, args[index + 1]); Preview9Checks.PreviousRecoveryFormat(root, args[index + 1]); }
         finally { Directory.Delete(root, true); }
         continue;
     }

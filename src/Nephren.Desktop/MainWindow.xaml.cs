@@ -1149,9 +1149,9 @@ public partial class MainWindow : Window
 
     private void Undo()
     {
+        if (CastlePane.HasPlacementDraft && (workspace is not null || ActiveDocument is CastleDocument)) { CastlePane.CancelWorkspaceDraft(); return; }
         if (workspace is not null)
         {
-            if (CastlePane.HasBrushDraft) { CastlePane.CancelWorkspaceDraft(); return; }
             if (!PrepareWorkspaceSnapshot()) return;
             workspace.Undo();
             return;

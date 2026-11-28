@@ -660,7 +660,8 @@ public sealed partial class LordWorkspaceSession : IDisposable
     private void SaveCheckpoint(LordWorkspaceSnapshot? next = null)
     {
         if (history.Count == 0) return;
-        AtomicFile.WriteText(System.IO.Path.Combine(CacheDirectory, "workspace.json"), JsonSerializer.Serialize(new Checkpoint(1, Id, DataDirectory,
+        // v2 includes editor drafts older releases cannot interpret (for example pending fragment placement).
+        AtomicFile.WriteText(System.IO.Path.Combine(CacheDirectory, "workspace.json"), JsonSerializer.Serialize(new Checkpoint(2, Id, DataDirectory,
             OriginalName, IsCustom, Name, baseline, (next ?? Current).Files.ToArray(), pendingState, IsNew)), overwrite: true);
     }
 
@@ -677,7 +678,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
                 if (!File.Exists(path)) continue;
                 using var cacheLease = new FileStream(System.IO.Path.Combine(directory, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Delete);
                 var value = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllText(path));
-                if (value is { Version: 1 } && (value.IsNew || value.OriginalName is not null && value.Name != value.OriginalName || value.PendingState.Length != 0 || !Equivalent(value.Files, value.Baseline)))
+                if (value is { Version: 1 or 2 } && (value.IsNew || value.OriginalName is not null && value.Name != value.OriginalName || value.PendingState.Length != 0 || !Equivalent(value.Files, value.Baseline)))
                     result.Add(new(directory, value.Name, File.GetLastWriteTimeUtc(path)));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
@@ -692,7 +693,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
     {
         var checkpoint = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllText(System.IO.Path.Combine(directory, "workspace.json")))
             ?? throw new InvalidDataException("工作副本恢复记录无效。");
-        if (checkpoint.Version != 1) throw new InvalidDataException("工作副本版本尚不支持。");
+        if (checkpoint.Version is not (1 or 2)) throw new InvalidDataException("工作副本版本尚不支持。");
         var session = new LordWorkspaceSession(checkpoint.DataDirectory, checkpoint.Name, checkpoint.IsCustom, directory)
         {
             Id = checkpoint.Id, OriginalName = checkpoint.OriginalName, baseline = checkpoint.Baseline,

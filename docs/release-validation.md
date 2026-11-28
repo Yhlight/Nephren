@@ -1,6 +1,6 @@
 # 发布验收记录
 
-当前 **0.2.0-preview.8** 见 [存储治理验收](preview8-validation.md)；[preview.7 后台操作、音频与性能验收](preview7-validation.md) 保留上一批记录。构建、Git 基线和包验证见 [发布基线说明](release-baseline.md)，实际运行结果记录在包内 `build-info.json` 及包旁验证日志。[preview.5 领主库对齐与绿地移除](library-spacing-validation.md)、[preview.4](soft-ground-validation.md) 和 [preview.3](context-ground-validation.md) 保留历史记录，其中的原版绿地与柔和显示已移除。独立蓝图窗口见 [preview.2](layout-preview-validation.md)，统一工作区见 [preview.1](workspace-preview-validation.md)。下面保留 0.1.2 的历史验收，不能代替新版本验证。
+当前 **0.2.0-preview.9** 见 [蓝图复制粘贴验收](preview9-validation.md)；[preview.8 存储治理](preview8-validation.md) 和 [preview.7 后台操作、音频与性能验收](preview7-validation.md) 保留各批记录。构建、Git 基线和包验证见 [发布基线说明](release-baseline.md)，实际运行结果记录在包内 `build-info.json` 及包旁验证日志。[preview.5 领主库对齐与绿地移除](library-spacing-validation.md)、[preview.4](soft-ground-validation.md) 和 [preview.3](context-ground-validation.md) 保留历史记录，其中的原版绿地与柔和显示已移除。独立蓝图窗口见 [preview.2](layout-preview-validation.md)，统一工作区见 [preview.1](workspace-preview-validation.md)。下面保留 0.1.2 的历史验收，不能代替新版本验证。
 
 ## 0.1.2 候选版历史记录
 

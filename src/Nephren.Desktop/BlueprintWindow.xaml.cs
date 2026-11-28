@@ -61,7 +61,7 @@ public partial class BlueprintWindow : Window
     {
         ModifierKeys modifiers = Keyboard.Modifiers;
         if (e.Key == Key.F11 && modifiers == ModifierKeys.None) { SetFullscreen(!IsFullscreen); e.Handled = true; return; }
-        if (e.Key == Key.Escape && IsFullscreen) { SetFullscreen(false); e.Handled = true; return; }
+        if (e.Key == Key.Escape && IsFullscreen && EditorHost.Content is not CastleEditor { HasPlacementDraft: true }) { SetFullscreen(false); e.Handled = true; return; }
         BlueprintCommand? command = (e.Key, modifiers) switch
         {
             (Key.S, ModifierKeys.Control) => BlueprintCommand.Save,

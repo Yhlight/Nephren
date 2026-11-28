@@ -17,6 +17,7 @@ public partial class CastleEditor : UserControl
     private IReadOnlyList<CastleMarker> markers = [];
     private readonly Dictionary<CastleCell, int> occupancy = new();
     private readonly HashSet<int> selection = [];
+    private readonly HashSet<int> selectedMarkers = [];
     private readonly WorkspacePane toolsPane;
     private readonly WorkspacePane timelinePane;
     private int stepIndex = -1;
@@ -71,6 +72,7 @@ public partial class CastleEditor : UserControl
         InitializeComponent();
         Map.ContextMenu = new ContextMenu();
         Timeline.ContextMenu = new ContextMenu();
+        MarkerList.ContextMenu = new ContextMenu();
         toolsPane = new WorkspacePane(ToolsToggle, ToolsPane, ToolsSplitter, "绘图工具", ToolsColumn, ToolsDivider);
         var inspectorPane = new WorkspacePane(InspectorToggle, InspectorPane, InspectorSplitter, "属性", InspectorColumn, InspectorDivider);
         timelinePane = new WorkspacePane(TimelineToggle, TimelinePane, TimelineSplitter, "时间轴", TimelineHeight, TimelineDivider);
@@ -117,7 +119,7 @@ public partial class CastleEditor : UserControl
             updating = true;
             try { RefreshTimeline(); }
             finally { updating = false; }
-            SelectSteps(selection.ToArray(), stepIndex);
+            SelectSteps(selection.ToArray(), stepIndex, selectedMarkers.ToArray());
         }
     }
 
@@ -157,6 +159,7 @@ public partial class CastleEditor : UserControl
         EmptyPane.Visibility = value is null ? Visibility.Visible : Visibility.Collapsed;
         EditorPane.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
         selection.Clear();
+        selectedMarkers.Clear();
         markerIndex = null;
         if (value is null)
         {
@@ -181,6 +184,7 @@ public partial class CastleEditor : UserControl
         ClearMergeAreas();
         RefreshDocument();
         if (brushDraft is not null) ShowBrushDraft([], null);
+        if (pasteDraft is not null) ShowPasteDraft();
     }
 
     public void Locate(string path)
@@ -250,11 +254,12 @@ public partial class CastleEditor : UserControl
             RefreshTimeline();
             MarkerList.ItemsSource = markers.Select((item, index) => new MarkerRow(index, $"{CastleCatalog.Name(item.Type)}  {item.Number + 1}")).ToArray();
             selection.RemoveWhere(index => index >= steps.Count);
+            selectedMarkers.RemoveWhere(index => index >= markers.Count);
             markerIndex = markerIndex < markers.Count ? markerIndex : null;
             stepIndex = Math.Clamp(stepIndex, -1, steps.Count - 1);
         }
         finally { updating = false; }
-        SelectSteps(selection.ToArray(), stepIndex);
+        SelectSteps(selection.ToArray(), stepIndex, selectedMarkers.ToArray());
     }
 
     private void RefreshTimeline() => Timeline.ItemsSource = steps.Select((step, index) =>
@@ -264,7 +269,7 @@ public partial class CastleEditor : UserControl
         return new StepRow(index, (index + 1).ToString("000", CultureInfo.InvariantCulture), CastleCatalog.Name(step.Type, mosques), note);
     }).ToArray();
 
-    private void SelectSteps(IEnumerable<int> indexes, int current)
+    private void SelectSteps(IEnumerable<int> indexes, int current, IEnumerable<int>? markerIndexes = null)
     {
         updating = true;
         try
@@ -284,7 +289,12 @@ public partial class CastleEditor : UserControl
                     if (stepIndex >= 0 && stepIndex < Timeline.Items.Count)
                         Timeline.ScrollIntoView(Timeline.Items[stepIndex]);
                 }));
-            MarkerList.SelectedIndex = markerIndex ?? -1;
+            var chosenMarkers = (markerIndexes ?? (markerIndex is int marker ? new[] { marker } : [])).Where(index => index >= 0 && index < markers.Count).ToArray();
+            selectedMarkers.Clear();
+            selectedMarkers.UnionWith(chosenMarkers);
+            markerIndex = selectedMarkers.Count == 1 && selection.Count == 0 ? selectedMarkers.Single() : null;
+            MarkerList.SelectedItems.Clear();
+            foreach (int index in selectedMarkers) MarkerList.SelectedItems.Add(MarkerList.Items[index]);
             UpdateDetails();
         }
         finally { updating = false; }
@@ -292,12 +302,14 @@ public partial class CastleEditor : UserControl
 
     private void UpdateDetails()
     {
-        string summary = markerIndex is int marker
+        string summary = selectedMarkers.Count > 0 && (selection.Count > 0 || selectedMarkers.Count > 1)
+            ? $"已选 {selection.Count} 个步骤、{selectedMarkers.Count} 个标记" : markerIndex is int marker
             ? $"{CastleCatalog.Name(markers[marker].Type)} · 标记 {markers[marker].Number + 1}"
             : selection.Count > 1 ? $"已选 {selection.Count} 个步骤" : stepIndex >= 0
                 ? $"{stepIndex + 1}. {CastleCatalog.Name(steps[stepIndex].Type, mosques)}" : "选择施工步骤或标记";
         SelectionLabel.Text = summary;
-        bool canSelectPause = stepIndex >= 0 && selection.Count == 1 && markerIndex is null;
+        CopySelectionButton.IsEnabled = selection.Count + selectedMarkers.Count > 0;
+        bool canSelectPause = stepIndex >= 0 && selection.Count == 1 && selectedMarkers.Count == 0;
         bool paused = canSelectPause && steps[stepIndex].Pause;
         string? pauseBlock = canSelectPause && !paused ? PauseAdditionBlock(stepIndex) : null;
         PauseStep.IsEnabled = canSelectPause && pauseBlock is null;
@@ -311,7 +323,7 @@ public partial class CastleEditor : UserControl
     {
         Map.SetLayers(ShowArtwork.IsChecked == true, ShowGrid.IsChecked == true, ShowFootprints.IsChecked == true, ShowLabels.IsChecked == true,
             mosques);
-        Map.Show(steps, markers, stepIndex, ShowFuture.IsChecked == true, ShowMarkers.IsChecked == true, selection, markerIndex);
+        Map.Show(steps, markers, stepIndex, ShowFuture.IsChecked == true, ShowMarkers.IsChecked == true, selection, markerIndex, selectedMarkers);
         ZoomLabel.Text = $"{Map.Zoom:0.#} px";
         MapStatus.Text = hover is CastleCell cell ? $"X {cell.X:00}  ·  Y {cell.Y:00}" : "滚轮缩放 · 中键平移";
     }
@@ -345,6 +357,7 @@ public partial class CastleEditor : UserControl
     private void CellChanged(object? sender, CastleCell? cell)
     {
         hover = cell;
+        if (pasteDraft is not null) UpdatePasteTarget(cell);
         MapStatus.Text = cell is CastleCell here ? $"X {here.X:00}  ·  Y {here.Y:00}" : "滚轮缩放 · 中键平移";
     }
 
@@ -352,10 +365,10 @@ public partial class CastleEditor : UserControl
     {
         if (document is null || updating)
             return;
-        if (ReferenceEquals(sender, ShowMarkers) && ShowMarkers.IsChecked == false && markerIndex is not null)
+        if (ReferenceEquals(sender, ShowMarkers) && ShowMarkers.IsChecked == false && selectedMarkers.Count > 0)
         {
             markerIndex = null;
-            SelectSteps([stepIndex], stepIndex);
+            SelectSteps(selection.ToArray(), stepIndex);
         }
         else
             UpdateView();
@@ -369,6 +382,13 @@ public partial class CastleEditor : UserControl
 
     private void UpdateSelectedTool(ToolItem? item)
     {
+        if (pasteDraft is not null && item?.Tool.Id != Map.Tool?.Id && !ResolveBrushDraft())
+        {
+            updatingTools = true;
+            try { ToolList.SelectedItem = ToolList.Items.OfType<ToolItem>().FirstOrDefault(tool => tool.Tool.Id == Map.Tool?.Id); }
+            finally { updatingTools = false; }
+            return;
+        }
         if (brushDraft is { } draft && (item is null || CastleCatalog.BrushType(item.Tool.Id) != draft.Type))
         {
             if (!ResolveBrushDraft())
@@ -389,11 +409,12 @@ public partial class CastleEditor : UserControl
     {
         if (updating || document is null)
             return;
-        if (!ResolveBrushDraft()) { SelectSteps(selection.ToArray(), stepIndex); return; }
+        if (!ResolveBrushDraft()) { SelectSteps(selection.ToArray(), stepIndex, selectedMarkers.ToArray()); return; }
         updating = true;
         try
         {
             markerIndex = null;
+            selectedMarkers.Clear();
             MarkerList.SelectedIndex = -1;
             selection.Clear();
             selection.UnionWith(Timeline.SelectedItems.OfType<StepRow>().Select(row => row.Index));
@@ -408,12 +429,14 @@ public partial class CastleEditor : UserControl
 
     private void MarkerSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (updating || document is null || MarkerList.SelectedItem is not MarkerRow marker)
+        if (updating || document is null)
             return;
-        markerIndex = marker.Index;
-        SelectSteps([], stepIndex);
-        if (markers[marker.Index].Offset is >= 0 and <= 9999)
-            Map.CenterOn(CastleCell.FromOffset(markers[marker.Index].Offset));
+        if (!ResolveBrushDraft()) { SelectSteps(selection.ToArray(), stepIndex, selectedMarkers.ToArray()); return; }
+        var chosen = MarkerList.SelectedItems.OfType<MarkerRow>().Select(row => row.Index).ToArray();
+        markerIndex = chosen.Length == 1 ? chosen[0] : null;
+        SelectSteps([], stepIndex, chosen);
+        if (chosen.Length > 0 && markers[chosen[^1]].Offset is >= 0 and <= 9999)
+            Map.CenterOn(CastleCell.FromOffset(markers[chosen[^1]].Offset));
     }
 
     private void FirstStepClick(object sender, RoutedEventArgs e) => Navigate(0);
@@ -431,6 +454,11 @@ public partial class CastleEditor : UserControl
     {
         if (document is null || !gesture.Start.IsInterior || Map.Tool is not { } tool)
             return;
+        if (pasteDraft is not null)
+        {
+            Run(() => { UpdatePasteTarget(gesture.End); CommitPasteDraft(); });
+            return;
+        }
         Run(() =>
         {
             switch (tool.Kind)
@@ -469,8 +497,11 @@ public partial class CastleEditor : UserControl
                     .Any(tile => mergeAreas.Any(bounds => bounds.Contains(tile.Cell)))))
                 .Select(item => item.index).ToArray();
             markerIndex = null;
-            SelectSteps(range, range.Length == 0 ? stepIndex : range.Max());
-            Message?.Invoke(this, $"已框选 {mergeAreas.Count} 块区域。按 Ctrl+Shift 拖动追加，或点「快捷合并」预览。");
+            var inArea = ShowMarkers.IsChecked == true ? markers.Select((marker, index) => (marker, index))
+                .Where(item => item.marker.Offset is >= 0 and <= 9999 && mergeAreas.Any(bounds => bounds.Contains(CastleCell.FromOffset(item.marker.Offset))))
+                .Select(item => item.index).ToArray() : [];
+            SelectSteps(range, range.Length == 0 ? stepIndex : range.Max(), inArea);
+            Message?.Invoke(this, $"已框选 {range.Length} 个完整步骤、{inArea.Length} 个标记。Ctrl+C 复制；Ctrl+Shift 拖动追加区域。墙组按整步复制。");
             return;
         }
         if (!control)
@@ -478,10 +509,12 @@ public partial class CastleEditor : UserControl
         int marker = ShowMarkers.IsChecked == true ? FindMarker(start) : -1;
         if (marker >= 0)
         {
-            if (start != end)
-                document!.Translate(end.X - start.X, end.Y - start.Y, marker: marker);
-            markerIndex = marker;
-            SelectSteps([], stepIndex);
+            var chosen = selectedMarkers.Contains(marker) || control ? selectedMarkers.ToHashSet() : [];
+            if (control && start == end && !chosen.Add(marker)) chosen.Remove(marker); else chosen.Add(marker);
+            var chosenSteps = selectedMarkers.Contains(marker) || control ? selection.ToHashSet() : [];
+            if (start != end) Translate(end.X - start.X, end.Y - start.Y, chosenSteps, chosen);
+            markerIndex = chosen.Count == 1 && chosenSteps.Count == 0 ? chosen.Single() : null;
+            SelectSteps(chosenSteps, stepIndex, chosen);
             return;
         }
         if (!TryGetShownStep(start, out int index))
@@ -491,10 +524,11 @@ public partial class CastleEditor : UserControl
             return;
         }
         var selected = SelectionForDrag(index, control);
+        var withMarkers = selection.Contains(index) || control ? selectedMarkers.ToHashSet() : [];
         if (start != end && selected.Count > 0)
-            Translate(end.X - start.X, end.Y - start.Y, selected);
+            Translate(end.X - start.X, end.Y - start.Y, selected, withMarkers);
         markerIndex = null;
-        SelectSteps(selected, index);
+        SelectSteps(selected, index, withMarkers);
     }
 
     private void DeleteAt(CastleToolKind kind, CastleCell start)
@@ -680,14 +714,12 @@ public partial class CastleEditor : UserControl
     {
         if (document is null)
             return;
-        if (markerIndex is int marker)
+        if (selection.Count + selectedMarkers.Count > 0)
         {
+            var selected = selection.ToHashSet();
+            var markerSet = selectedMarkers.ToHashSet();
             markerIndex = null;
-            document.DeleteMarker(marker);
-        }
-        else if (selection.Count > 0)
-        {
-            document.DeleteSteps(selection);
+            document.DeleteSelection(selected, markerSet);
             SelectSteps([], stepIndex);
         }
     }
@@ -699,7 +731,7 @@ public partial class CastleEditor : UserControl
             Run(() => Translate(dialog.Dx, dialog.Dy));
     }
 
-    private void Translate(int dx, int dy, IReadOnlySet<int>? selected = null)
+    private void Translate(int dx, int dy, IReadOnlySet<int>? selected = null, IReadOnlySet<int>? markerSet = null)
     {
         if (selected is not null)
         {
@@ -710,14 +742,25 @@ public partial class CastleEditor : UserControl
                     throw new InvalidDataException("移动会与已有建筑或预留格重叠。");
             }
         }
-        document?.Translate(dx, dy, selected);
+        if (markerSet is not null)
+        {
+            foreach (int index in markerSet)
+            {
+                var marker = markers[index];
+                var cell = CastleCell.FromOffset(marker.Offset);
+                var next = new CastleCell(cell.X + dx, cell.Y + dy);
+                if (markers.Where((_, other) => !markerSet.Contains(other)).Any(other => other.Type == marker.Type && other.Offset == next.Offset))
+                    throw new InvalidDataException("移动后同类标记会重叠。");
+            }
+        }
+        document?.Translate(dx, dy, selected, markerIndexes: markerSet);
     }
 
     private void MapKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && brushDraft is not null)
+        if (e.Key == Key.Enter && HasPlacementDraft)
             ConfirmPlacement();
-        else if ((e.Key == Key.Escape && Map.CancelGesture()) || (brushDraft is not null && e.Key is Key.Escape or Key.Delete))
+        else if ((e.Key == Key.Escape && Map.CancelGesture()) || (HasPlacementDraft && e.Key is Key.Escape or Key.Delete))
             CancelPlacement();
         else if (e.Key == Key.Delete)
             Run(DeleteSelection);
@@ -735,10 +778,8 @@ public partial class CastleEditor : UserControl
                 return;
             Run(() =>
             {
-                if (markerIndex is int marker)
-                    document?.Translate(nudge.X, nudge.Y, marker: marker);
-                else if (selection.Count > 0)
-                    Translate(nudge.X, nudge.Y, selection);
+                if (selection.Count + selectedMarkers.Count > 0)
+                    Translate(nudge.X, nudge.Y, selection, selectedMarkers);
                 else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
                     Translate(nudge.X, nudge.Y);
             });
@@ -749,7 +790,7 @@ public partial class CastleEditor : UserControl
     private void Run(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is InvalidDataException or ArgumentException or FormatException)
+        catch (Exception error) when (error is InvalidDataException or ArgumentException or FormatException or System.Runtime.InteropServices.ExternalException)
         {
             Message?.Invoke(this, error.Message);
         }
