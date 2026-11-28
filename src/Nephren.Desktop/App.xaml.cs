@@ -33,6 +33,11 @@ public partial class App : Application
             if (e.Args[index] == "--settings" && index + 1 < e.Args.Length) settings = Path.GetFullPath(e.Args[++index]);
             else files.Add(e.Args[index]);
         }
+        DiagnosticLog.Initialize(settings ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nephren", "settings.json"));
+        DispatcherUnhandledException += (_, error) => DiagnosticLog.Error("未处理的界面异常", error.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, error) =>
+        { if (error.ExceptionObject is Exception exception) DiagnosticLog.Error("未处理的进程异常", exception); };
+        TaskScheduler.UnobservedTaskException += (_, error) => DiagnosticLog.Error("未观察的任务异常", error.Exception);
         var window = settings is null ? new MainWindow(files.FirstOrDefault()) : new MainWindow(files.FirstOrDefault(), settings);
         MainWindow = window;
         window.Show();

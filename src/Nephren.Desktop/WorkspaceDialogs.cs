@@ -77,13 +77,19 @@ internal sealed class WorkspaceOutputWindow : EditorDialog
             }
             catch (Exception problem) when (problem is InvalidDataException or IOException) { ShowError(error, problem.Message); }
         });
+        int previewRevision = 0;
         void Refresh()
         {
+            int revision = ++previewRevision;
+            accept.IsEnabled = false;
+            Dispatcher.BeginInvoke(new Action(async () =>
+            {
+            if (revision != previewRevision) return;
             try
             {
                 var deployment = new LordDeployment(dataRoot);
                 string path = deployment.Destination(TargetName, true);
-                TargetFingerprint = WorkspaceCommitService.TargetFingerprint(dataRoot, TargetName);
+                string requestedName = TargetName;
                 bool exists = Directory.Exists(path);
                 bool same = currentTarget is not null && string.Equals(path, currentTarget, StringComparison.OrdinalIgnoreCase);
                 destination.Text = "目标 · " + path + "\n媒体 · " + deployment.MediaDirectory(TargetName);
@@ -99,12 +105,18 @@ internal sealed class WorkspaceOutputWindow : EditorDialog
                                 .Where(file => !incoming.Contains(file)).Select(file => "移除 · " + file));
                 }
                 rows.ItemsSource = preview;
+                error.Text = "正在核对目标内容…";
+                string fingerprint = await Task.Run(() => WorkspaceCommitService.TargetFingerprint(dataRoot, requestedName));
+                if (revision != previewRevision) return;
+                TargetFingerprint = fingerprint;
                 error.Text = "";
                 accept.IsEnabled = true;
             }
             catch (Exception problem) when (problem is InvalidDataException or IOException or UnauthorizedAccessException)
-            { ShowError(error, problem.Message); accept.IsEnabled = false; }
+            { if (revision == previewRevision) { DiagnosticLog.Error("输出预览", problem); ShowError(error, problem.Message); accept.IsEnabled = false; } }
+            }));
         }
+        Closed += (_, _) => previewRevision++;
         name.TextChanged += (_, _) => { replacement.IsChecked = false; Refresh(); };
         Refresh();
         FitToWorkArea();

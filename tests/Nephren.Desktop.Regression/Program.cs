@@ -11,7 +11,7 @@ using System.Windows.Media.Imaging;
 using Nephren.Core;
 using Nephren.Desktop;
 
-internal static class DesktopRegression
+internal static partial class DesktopRegression
 {
     private const BindingFlags Hidden = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
     private static object? Field(object target, string name) => target.GetType().GetField(name, Hidden)!.GetValue(target);
@@ -51,7 +51,11 @@ internal static class DesktopRegression
                    ("Workspace confirmation blocks peer editing and closing", ModalPeers),
                    ("Deleted mode keeps aligned controls, spacing and active input", RecoveryCheckbox),
                    ("File context menu exposes and dispatches complete actions", FileContextMenu),
-                   ("Custom ground and schematic preview preserve document data", GroundPreview) })
+                   ("Custom ground and schematic preview preserve document data", GroundPreview),
+                   ("Background save keeps UI responsive and blocks both editors", BackgroundSave),
+                   ("Background failure restores peers and records diagnostics", BackgroundFailure),
+                   ("Standard, missing and failed audio conversion preserve source", AudioConversion),
+                   ("Standalone background save updates on its owning thread", StandaloneSave) })
         {
             string root = Directory.CreateTempSubdirectory("nephren-desktop-regression-").FullName;
             MainWindow? window = null;

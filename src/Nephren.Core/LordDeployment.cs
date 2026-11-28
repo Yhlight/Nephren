@@ -82,6 +82,21 @@ public sealed partial class LordDeployment(string dataDirectory)
         document.Save(fullPath, overwrite, backup);
     }
 
+    public async Task SaveDocumentAsync(GameDocument document, string path, bool overwrite = true)
+    {
+        var copy = document.DetachedCopy();
+        await Task.Run(() => SaveDocument(copy, path, overwrite));
+        document.AdoptSavedCopy(copy);
+    }
+
+    public async Task<string> SaveNewBlueprintAsync(LocalLord owner, CastleDocument document)
+    {
+        var copy = (CastleDocument)document.DetachedCopy();
+        string path = await Task.Run(() => SaveNewBlueprint(owner, copy));
+        document.AdoptSavedCopy(copy);
+        return path;
+    }
+
     public string SaveNewBlueprint(LocalLord owner, CastleDocument document)
     {
         string directory = Destination(owner.Name, owner.IsCustom);

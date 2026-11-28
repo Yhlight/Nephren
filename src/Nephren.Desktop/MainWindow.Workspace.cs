@@ -71,6 +71,12 @@ public partial class MainWindow
         }
     }
 
+    internal void CheckpointBeforeOperation()
+    {
+        draftTimer?.Stop();
+        StoreEditorDrafts();
+    }
+
     private bool ConfirmWorkspaceLeave()
     {
         if (workspace is null) return true;
@@ -204,7 +210,7 @@ public partial class MainWindow
     {
         if (workspace is null || !workspace.Owns(path)) throw new InvalidOperationException("请先打开文件所属的领主工作区。");
         LordPane.SaveMediaText();
-        workspace.Capture("称号与字幕");
+        workspace.CaptureFiles(["media/text.txt"]);
         StoreEditorDrafts();
         var file = workspace.Snapshot.Files.First(item => item.Path.Equals(workspace.RelativePath(path), StringComparison.OrdinalIgnoreCase));
         bindingWorkspace = true;
@@ -282,7 +288,7 @@ public partial class MainWindow
         LordPane.SaveMediaText();
         if (!CastlePane.ResolveBrushDraft()) return false;
         CastlePane.ApplyPending();
-        workspace.Capture("作品编辑");
+        workspace.CaptureFiles(["media/text.txt"]);
         editorDrafts.Clear();
         workspace.SetPendingState("");
         activeLordFile = savedLord;
@@ -296,7 +302,7 @@ public partial class MainWindow
         if (workspace is null) return Save(ActiveDocument);
         if (!PrepareWorkspaceSnapshot()) return false;
         LordPane.StopMediaPreview();
-        workspaceCommit.Commit(workspace);
+        OperationWindow.Run(DialogOwner, "保存全部", progress => workspaceCommit.CommitAsync(workspace, progress: progress));
         foreach (var file in workspace.Snapshot.Files.Where(file => file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase)))
             if (!comparisons.TryGetValue(file.Id, out var state) || !state.Custom)
                 comparisons[file.Id] = (LordDocument.Parse(workspace.Snapshot.ReadText(file)), "上次保存的值", false);
@@ -314,9 +320,9 @@ public partial class MainWindow
         if (document is null || !PrepareWorkspaceSnapshot()) return false;
         string extension = document is LordDocument ? ".lordjson" : ".aivjson";
         var picker = new SaveFileDialog { Title = "另存当前文件副本", Filter = "游戏文件|*" + extension, DefaultExt = extension, FileName = document.Title };
-        if (picker.ShowDialog(DialogOwner) != true) return false;
+        if (WorkspaceMessageBox.ShowDialog(picker, DialogOwner) != true) return false;
         GameDocument copy = document is LordDocument ? LordDocument.Parse(document.ToJson()) : CastleDocument.Parse(document.ToJson());
-        deployment.SaveDocument(copy, picker.FileName);
+        OperationWindow.Run(DialogOwner, "另存文件副本", _ => deployment.SaveDocumentAsync(copy, picker.FileName));
         Status.Text = "已另存副本，当前作品的保存目标保持为 " + workspace!.Name;
         return true;
     }
@@ -508,7 +514,7 @@ public partial class MainWindow
         if (template is null)
         {
             var picker = new OpenFileDialog { Title = "选择新行为的模板", Filter = "领主行为|*.lordjson" };
-            if (picker.ShowDialog(DialogOwner) != true) return;
+            if (WorkspaceMessageBox.ShowDialog(picker, DialogOwner) != true) return;
             template = await Task.Run(() => LordDocument.Load(picker.FileName));
         }
         OpenWorkspaceFile(workspace.AddDocument(LordDocument.Parse(template.ToJson()), "行为配置"));
@@ -519,7 +525,7 @@ public partial class MainWindow
     {
         if (workspace is null) return;
         var picker = new OpenFileDialog { Title = "导入文件副本到当前领主", Filter = "领主配置与蓝图|*.lordjson;*.aivjson;*.aiv" };
-        if (picker.ShowDialog(DialogOwner) != true || !PrepareWorkspaceSnapshot()) return;
+        if (WorkspaceMessageBox.ShowDialog(picker, DialogOwner) != true || !PrepareWorkspaceSnapshot()) return;
         GameDocument document = IsLordPath(picker.FileName) ? LordDocument.Load(picker.FileName) : Path.GetExtension(picker.FileName).Equals(".aiv", StringComparison.OrdinalIgnoreCase)
             ? LegacyCastleImport.Load(picker.FileName) : CastleDocument.Load(picker.FileName);
         OpenWorkspaceFile(workspace.AddDocument(document, Path.GetFileNameWithoutExtension(picker.FileName)));
@@ -540,9 +546,45 @@ public partial class MainWindow
     {
         if (workspace is null || !PrepareWorkspaceSnapshot()) return;
         var picker = new SaveFileDialog { Title = "导出当前作品快照", Filter = "领主 ZIP|*.zip", FileName = workspace.Name + ".zip", DefaultExt = ".zip" };
-        if (picker.ShowDialog(DialogOwner) != true) return;
-        workspaceCommit.ExportZip(workspace.CaptureSnapshot(), picker.FileName);
+        if (WorkspaceMessageBox.ShowDialog(picker, DialogOwner) != true) return;
+        if (!PreparePublicationAudio()) return;
+        var snapshot = workspace.CaptureSnapshot();
+        OperationWindow.Run(DialogOwner, "导出领主 ZIP", async progress =>
+        {
+            await Task.Run(() => workspace.VerifyWorkingCopy(snapshot));
+            await workspaceCommit.ExportZipAsync(snapshot, picker.FileName, progress);
+        });
         Status.Text = "已导出当前作品 · " + Path.GetFileName(picker.FileName);
+    }
+
+    private bool PreparePublicationAudio()
+    {
+        if (workspace is null) return true;
+        var snapshot = workspace.CaptureSnapshot();
+        var issues = OperationWindow.Run(DialogOwner, "检查音频格式", _ => Task.Run(() =>
+        {
+            workspace.VerifyWorkingCopy(snapshot);
+            return WorkspaceCommitService.InspectAudio(snapshot);
+        }));
+        if (issues.Count == 0) return true;
+        if (issues.Any(issue => issue.Inspection.Status == WaveStatus.Invalid))
+            throw new InvalidDataException("以下音频结构损坏，请在媒体页替换或移除：\n" + string.Join("\n", issues.Select(issue => issue.File.Path + " · " + issue.Inspection.Description)));
+        if (WorkspaceMessageBox.Show(DialogOwner, "以下音频尚未验证，完整输出前需要转换为标准格式。\n" +
+                string.Join("\n", issues.Select(issue => issue.File.Path)) + "\n\n是否转换后继续？转换会暂存为一次可撤销的作品修改。",
+                "规范化音频", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK) return false;
+        LordPane.StopMediaPreview();
+        StoreEditorDrafts();
+        OperationWindow.Run(DialogOwner, "规范化音频", async progress =>
+        {
+            var replacements = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            foreach (var issue in issues)
+            {
+                progress.Report(new("转换语音", replacements.Count, issues.Count));
+                replacements.Add(issue.File.Path, await VoiceImport.ReadNormalizedAsync(workspace.Resolve(issue.File.Path), ffmpegPath));
+            }
+            await workspace.PutFilesAsync(replacements, progress);
+        });
+        return true;
     }
 
     private void RemoveWorkspaceAvatar()
@@ -651,6 +693,12 @@ public partial class MainWindow
             if (castle is not null) Add(castle.Validate(), "城堡蓝图", false);
         }
         if (lord is not null && castle is not null) Add(LordDeployment.CheckPair(lord, castle), "联动检查", null);
+        if (workspace is not null)
+        {
+            var audio = OperationWindow.Run(DialogOwner, "检查媒体", _ => Task.Run(() => WorkspaceCommitService.InspectAudio(workspace.CaptureSnapshot())));
+            diagnostics.AddRange(audio.Select(issue => new WorkspaceDiagnostic(issue.Inspection.Description, issue.File.Path,
+                "", issue.File.Id, null, issue.Inspection.Status == WaveStatus.Invalid ? DocumentSeverity.Error : DocumentSeverity.Warning)));
+        }
         if (lord is not null)
         {
             var report = IndustryAnalysis.Analyze(lord, castle);

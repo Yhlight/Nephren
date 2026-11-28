@@ -17,6 +17,8 @@
                                     AutomationProperties.Name="停止试听" ToolTip="停止当前语音的试听。" />
                             <Button Content="移除" Click="RemoveClick" Margin="5,0,0,3" IsEnabled="{Binding Installed}" ToolTip="暂存移除此自定义素材，可撤销。保存全部后生效。" />
                             <Button Content="恢复" Click="RestoreClick" Margin="5,0,0,3" ToolTip="恢复此槽位上次保存的素材，保存全部后生效。" />
+                            <Button Content="规范化" Click="NormalizeClick" Margin="5,0,0,3" IsEnabled="{Binding Installed}"
+                                    Visibility="{Binding AudioVisibility}" ToolTip="转为 44.1 kHz、16 位、单声道 PCM，先暂存，可撤销。" />
                         </WrapPanel>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -24,6 +26,8 @@
                         </StackPanel>
                     </DockPanel>
                     <TextBlock Text="{Binding Help}" Style="{StaticResource MutedLabel}" Margin="0,4,0,0" />
+                    <TextBlock Text="{Binding FormatWarning}" Style="{StaticResource MutedLabel}" Margin="0,4,0,0"
+                               Visibility="{Binding FormatWarningVisibility}" />
                     <DockPanel Margin="0,5,0,0">
                         <DockPanel.Style>
                             <Style TargetType="DockPanel">
@@ -60,7 +64,7 @@
                 <Button Content="批量导入语音…" Click="ImportClick" Margin="0,0,6,4"
                         ToolTip="按游戏事件文件名导入缺少的 WAV，保留已有语音。" />
                 <Button Content="打开素材目录" Click="OpenDirectoryClick" Margin="0,0,8,4"
-                        ToolTip="打开当前领主的 CustomMedia 目录。" />
+                        ToolTip="打开已保存作品的 CustomMedia 目录；尚未创建时提示先保存。" />
                 <TextBlock x:Name="Availability" Style="{StaticResource MutedLabel}" Margin="0,6,0,4" />
             </WrapPanel>
             <DockPanel Margin="0,0,0,7">

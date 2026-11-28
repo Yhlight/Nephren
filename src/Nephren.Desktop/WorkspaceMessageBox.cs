@@ -9,6 +9,12 @@ internal static class WorkspaceMessageBox
 
     internal static IDisposable BlockPeers(Window? owner) => new PeerScope(owner);
 
+    internal static bool? ShowDialog(Microsoft.Win32.CommonDialog dialog, Window? owner)
+    {
+        using var peers = BlockPeers(owner);
+        return owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
+    }
+
     internal static MessageBoxResult Show(Window? owner, string text, string caption, MessageBoxButton buttons,
         MessageBoxImage image, MessageBoxResult defaultResult = MessageBoxResult.None)
     {

@@ -27,6 +27,12 @@ internal abstract class EditorDialog : Window
         Content = new Border { Child = Panel, Padding = new Thickness(20) };
     }
 
+    public new bool? ShowDialog()
+    {
+        using var peers = WorkspaceMessageBox.BlockPeers(this);
+        return base.ShowDialog();
+    }
+
     protected void AddTitle(string text) => Panel.Children.Add(new TextBlock
     {
         Text = text,
@@ -422,7 +428,20 @@ internal sealed class SettingsWindow : EditorDialog
             if (picker.ShowDialog(this) == true)
                 input.Text = picker.FileName;
         });
-        AddNote().Text = "WAV 可直接导入。需要 MP3 等格式时可在此选中 ffmpeg.exe。留空会查找系统 PATH。";
+        AddNote().Text = "标准 PCM WAV 可直接导入。其他 WAV 编码或 MP3 等格式需要 ffmpeg.exe，留空会查找系统 PATH。";
+        var logs = new Button { Content = "打开日志目录", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 5) };
+        logs.Click += (_, _) =>
+        {
+            try
+            {
+                if (DiagnosticLog.Sink is not { } sink) return;
+                Directory.CreateDirectory(sink.DirectoryPath);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(sink.DirectoryPath) { UseShellExecute = true });
+            }
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            { DiagnosticLog.Error("打开日志目录", problem); ShowError(error, problem.Message); }
+        };
+        Panel.Children.Add(logs);
         error.Style = (Style)FindResource("MutedLabel");
         error.Margin = new Thickness(0, 6, 0, 0);
         Panel.Children.Add(error);
@@ -622,7 +641,9 @@ internal sealed class DeploymentWindow : EditorDialog
                 using var data = new MemoryStream(LordDeployment.ReadAvatar(avatarPath));
                 _ = BitmapFrame.Create(data, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             }
-            Destination = deployment.Deploy(request);
+            var detached = request with { Lord = request.Lord is null ? null : LordDocument.Parse(request.Lord.ToJson()),
+                Castle = request.Castle is null ? null : CastleDocument.Parse(request.Castle.ToJson()) };
+            Destination = OperationWindow.Run(this, "输出领主", _ => Task.Run(() => deployment.Deploy(detached)));
             DialogResult = true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException or FormatException)

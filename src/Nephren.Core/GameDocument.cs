@@ -97,6 +97,32 @@ public abstract class GameDocument
 
     public void Save(string path, bool overwrite = true) => Save(path, overwrite, backupPath: null);
 
+    public async Task SaveAsync(string path, bool overwrite = true)
+    {
+        var copy = DetachedCopy();
+        await Task.Run(() => copy.Save(path, overwrite));
+        AdoptSavedCopy(copy);
+    }
+
+    internal GameDocument DetachedCopy()
+    {
+        GameDocument copy = this is LordDocument ? LordDocument.Parse(ToJson()) : CastleDocument.Parse(ToJson());
+        copy.savedSource = savedSource;
+        copy.savedContent = savedContent;
+        copy.FilePath = FilePath;
+        copy.Title = Title;
+        return copy;
+    }
+
+    internal void AdoptSavedCopy(GameDocument copy)
+    {
+        savedSource = copy.savedSource;
+        savedContent = copy.savedContent;
+        FilePath = copy.FilePath;
+        Title = copy.Title;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     internal void AcceptSavedCopy()
     {
         savedSource = ToJson();

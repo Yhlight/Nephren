@@ -162,11 +162,7 @@ public sealed class LordWorkspaceSession : IDisposable
         SaveCheckpoint();
     }
 
-    public LordWorkspaceSnapshot CaptureSnapshot()
-    {
-        Capture("编辑内容");
-        return Current;
-    }
+    public LordWorkspaceSnapshot CaptureSnapshot() => Current;
 
     public GameDocument OpenDocument(string path)
     {
@@ -188,7 +184,7 @@ public sealed class LordWorkspaceSession : IDisposable
         var file = Current.Files.FirstOrDefault(file => file.Id == id);
         if (file is null) return;
         WriteWorking(file.Path, Encoding.UTF8.GetBytes(document.ToJson()));
-        Capture("编辑 " + System.IO.Path.GetFileName(file.Path));
+        CaptureFiles([file.Path]);
     }
 
     public void SetPendingState(string state)
@@ -202,13 +198,31 @@ public sealed class LordWorkspaceSession : IDisposable
     public void Capture(string description)
     {
         if (restoring || disposed) return;
-        var next = Scan();
+        Record(Scan());
+    }
+
+    /// <summary>Records known changes without reading unrelated media. Capture performs an explicit full rescan.</summary>
+    public void CaptureFiles(IEnumerable<string> relativePaths)
+    {
+        if (restoring || disposed) return;
+        var files = Current.Files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
+        foreach (string relative in relativePaths.Select(path => RelativePath(Resolve(path))).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            string fullPath = Resolve(relative);
+            files.Remove(relative);
+            if (File.Exists(fullPath)) files[relative] = ScanFile(relative, fullPath);
+        }
+        Record(new(Id, Name, IsCustom, files.Values.OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray(), BlobDirectory));
+    }
+
+    private void Record(LordWorkspaceSnapshot next)
+    {
         if (history.Count != 0 && next.Name == Current.Name && Equivalent(next.Files, Current.Files)) return;
+        SaveCheckpoint(next);
         history.RemoveRange(revision + 1, Math.Max(0, history.Count - revision - 1));
         history.Add(next);
         if (history.Count > 65) history.RemoveAt(0);
         revision = history.Count - 1;
-        SaveCheckpoint();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -233,7 +247,7 @@ public sealed class LordWorkspaceSession : IDisposable
         string extension = document is LordDocument ? ".lordjson" : ".aivjson";
         string leaf = UniqueName("lord/" + EnsureExtension(fileName, extension));
         WriteWorking(leaf, Encoding.UTF8.GetBytes(document.ToJson()));
-        Capture("新建文件");
+        CaptureFiles([leaf]);
         return Resolve(leaf);
     }
 
@@ -243,7 +257,7 @@ public sealed class LordWorkspaceSession : IDisposable
         string name = System.IO.Path.GetFileNameWithoutExtension(relative) + " 副本" + System.IO.Path.GetExtension(relative);
         string target = UniqueName("lord/" + name);
         WriteWorking(target, File.ReadAllBytes(Resolve(relative)));
-        Capture("复制文件");
+        CaptureFiles([target]);
         return Resolve(target);
     }
 
@@ -268,7 +282,7 @@ public sealed class LordWorkspaceSession : IDisposable
         catch { File.Move(temporary, Resolve(relative)); throw; }
         fileIds.Remove(relative);
         fileIds[target] = id;
-        Capture("文件改名");
+        CaptureFiles([relative, target]);
         Reloaded?.Invoke(this, new(true));
         return Resolve(target);
     }
@@ -277,7 +291,7 @@ public sealed class LordWorkspaceSession : IDisposable
     {
         string relative = RelativePath(path);
         File.Delete(Resolve(relative));
-        Capture("移除文件");
+        CaptureFiles([relative]);
         Reloaded?.Invoke(this, new(true));
     }
 
@@ -287,7 +301,7 @@ public sealed class LordWorkspaceSession : IDisposable
         _ = WorkingDeployment.Destination(name, true);
         if (Name == name) return;
         MoveWorkingName(name);
-        Capture("领主改名");
+        Record(Current with { Name = Name });
         ClearDocuments();
         Reloaded?.Invoke(this, new(true));
     }
@@ -303,15 +317,85 @@ public sealed class LordWorkspaceSession : IDisposable
         WriteWorking(original.Path, bytes);
         fileIds[original.Path] = id;
         ClearDocuments();
-        Capture("恢复已保存版本");
+        CaptureFiles(current is null ? [original.Path] : [current.Path, original.Path]);
         Reloaded?.Invoke(this, new(true));
     }
 
     public void PutFile(string relative, ReadOnlySpan<byte> bytes)
     {
         WriteWorking(relative, bytes);
-        Capture("恢复文件");
+        CaptureFiles([relative]);
         Reloaded?.Invoke(this, new(true));
+    }
+
+    /// <summary>Stages a group as one undo step, with disk rollback before accepting its UI state.</summary>
+    public async Task PutFilesAsync(IReadOnlyDictionary<string, byte[]> files, IProgress<WorkspaceOperationProgress>? progress = null)
+    {
+        if (files.Count == 0) return;
+        var originalSnapshot = Current;
+        var ids = files.Keys.ToDictionary(path => path, path => fileIds.TryGetValue(path, out var id) ? id : Guid.NewGuid());
+        foreach (string path in files.Keys) _ = Resolve(path);
+        var before = new Dictionary<string, byte[]?>();
+        var written = new List<string>();
+        var staged = await Task.Run(() =>
+        {
+            try
+            {
+                VerifyWorkingCopy(originalSnapshot);
+                foreach (string path in files.Keys) before[path] = File.Exists(Resolve(path)) ? File.ReadAllBytes(Resolve(path)) : null;
+                var changed = new List<WorkspaceFile>();
+                foreach (var (path, bytes) in files)
+                {
+                    string hash = Convert.ToHexString(SHA256.HashData(bytes));
+                    string blob = System.IO.Path.Combine(BlobDirectory, hash);
+                    if (!File.Exists(blob)) AtomicFile.WriteBytes(blob, bytes);
+                    WriteWorking(path, bytes);
+                    written.Add(path);
+                    changed.Add(new(ids[path], path, hash));
+                    progress?.Report(new("暂存媒体", written.Count, files.Count));
+                }
+                return changed;
+            }
+            catch (Exception error) { Rollback(error); throw; }
+        });
+        var next = Current with { Files = Current.Files.Where(file => !files.ContainsKey(file.Path)).Concat(staged)
+            .OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray() };
+        try
+        {
+            foreach (var pair in ids) fileIds[pair.Key] = pair.Value;
+            Record(next);
+        }
+        catch (Exception error)
+        {
+            if (!ReferenceEquals(Current, next)) await Task.Run(() => Rollback(error));
+            throw;
+        }
+        Reloaded?.Invoke(this, new(true));
+
+        void Rollback(Exception original)
+        {
+            try
+            {
+                foreach (string path in written.AsEnumerable().Reverse())
+                    if (before[path] is { } bytes) WriteWorking(path, bytes); else File.Delete(Resolve(path));
+            }
+            catch (Exception error) { throw new IOException("媒体暂存中断，所有可恢复副本仍保留，请保留工作目录。", new AggregateException(original, error)); }
+        }
+    }
+
+    /// <summary>Full content verification at output boundaries, never on the field-edit hot path.</summary>
+    public void VerifyWorkingCopy(LordWorkspaceSnapshot snapshot)
+    {
+        var expected = snapshot.Files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
+        foreach (var (relative, fullPath) in EnumerateWorking())
+        {
+            if (!expected.Remove(relative, out var file)) throw new IOException("工作副本在外部增加了文件，请先备份工作副本再重新载入。\n" + relative + "\n" + CacheDirectory);
+            using var input = File.OpenRead(fullPath);
+            if (Convert.ToHexString(SHA256.HashData(input)) != file.Hash)
+                throw new IOException("工作副本在外部更改，请先备份工作副本再重新载入。\n" + relative + "\n" + CacheDirectory);
+            _ = snapshot.Read(file);
+        }
+        if (expected.Count != 0) throw new IOException("工作副本中的文件已在外部移除，请先备份工作副本再重新载入。\n" + CacheDirectory);
     }
 
     public void ReplaceContents(LordWorkspaceSnapshot source)
@@ -332,8 +416,8 @@ public sealed class LordWorkspaceSession : IDisposable
         restoring = true;
         try
         {
-            ClearDocuments();
             Apply(history[index]);
+            ClearDocuments();
             revision = index;
             pendingState = "";
             SaveCheckpoint();
@@ -343,15 +427,21 @@ public sealed class LordWorkspaceSession : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    internal void AcceptCommitted()
+    internal void AcceptCommitted(LordWorkspaceSnapshot? saved = null)
     {
-        OriginalName = Name;
+        saved ??= Current;
+        OriginalName = saved.Name;
         IsNew = false;
-        baseline = Current.Files.ToArray();
-        pendingState = "";
-        foreach (var document in documents.Values) document.AcceptSavedCopy();
-        SaveCheckpoint();
+        baseline = saved.Files.ToArray();
+        if (Name == saved.Name && Equivalent(Current.Files, saved.Files)) pendingState = "";
+        foreach (var (id, document) in documents)
+            if (saved.Files.FirstOrDefault(file => file.Id == id) is { } original && Current.Files.Any(file => file.Id == id && file.Hash == original.Hash))
+                document.AcceptSavedCopy();
+        Exception? checkpointError = null;
+        try { SaveCheckpoint(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { checkpointError = error; }
         Changed?.Invoke(this, EventArgs.Empty);
+        if (checkpointError is not null) throw new IOException("作品已保存，但工作区恢复记录未能更新。请保留工作目录并检查磁盘。", checkpointError);
     }
 
     public void Discard()
@@ -408,20 +498,37 @@ public sealed class LordWorkspaceSession : IDisposable
         return System.IO.Path.Combine(root, relative[(relative.IndexOf('/') + 1)..]);
     }
 
-    private void Apply(LordWorkspaceSnapshot snapshot)
+    private void Apply(LordWorkspaceSnapshot snapshot, bool force = false)
     {
-        // Verify every blob before changing any working file.
-        foreach (var file in snapshot.Files) { _ = Resolve(file.Path); _ = snapshot.Read(file); }
-        if (Name != snapshot.Name) MoveWorkingName(snapshot.Name);
+        var previous = history.Count == 0 ? new Dictionary<string, WorkspaceFile>() : Current.Files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
+        var changed = snapshot.Files.Where(file => force || !previous.TryGetValue(file.Path, out var old) || old.Hash != file.Hash || !File.Exists(Resolve(file.Path))).ToArray();
+        // Verify changed blobs and collect rollback bytes before touching disk.
+        var payloads = changed.ToDictionary(file => file.Path, snapshot.Read, StringComparer.OrdinalIgnoreCase);
         var desired = snapshot.Files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
-        foreach (var file in EnumerateWorking())
-            if (!desired.ContainsKey(file.Relative)) File.Delete(file.FullPath);
-        fileIds.Clear();
-        foreach (var file in snapshot.Files)
+        var removed = EnumerateWorking().Where(file => !desired.ContainsKey(file.Relative)).Select(file => file.Relative).ToArray();
+        var before = changed.Select(file => file.Path).Concat(removed).Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(path => path, path => File.Exists(Resolve(path)) ? File.ReadAllBytes(Resolve(path)) : null, StringComparer.OrdinalIgnoreCase);
+        string previousName = Name;
+        var written = new List<string>();
+        try
         {
-            WriteWorking(file.Path, snapshot.Read(file));
-            fileIds[file.Path] = file.Id;
+            if (Name != snapshot.Name) MoveWorkingName(snapshot.Name);
+            foreach (var (path, bytes) in payloads) { WriteWorking(path, bytes); written.Add(path); }
+            foreach (string path in removed) { File.Delete(Resolve(path)); written.Add(path); }
         }
+        catch (Exception original)
+        {
+            try
+            {
+                foreach (string path in written.AsEnumerable().Reverse())
+                    if (before[path] is { } bytes) WriteWorking(path, bytes); else File.Delete(Resolve(path));
+                if (Name != previousName) MoveWorkingName(previousName);
+            }
+            catch (Exception error) { throw new IOException("恢复工作文件失败，请保留工作副本，重启后可从内容块恢复。", new AggregateException(original, error)); }
+            throw;
+        }
+        fileIds.Clear();
+        foreach (var file in snapshot.Files) fileIds[file.Path] = file.Id;
     }
 
     private void MoveWorkingName(string next)
@@ -458,15 +565,19 @@ public sealed class LordWorkspaceSession : IDisposable
     {
         var files = new List<WorkspaceFile>();
         foreach (var (relative, fullPath) in EnumerateWorking())
-        {
-            using var input = File.OpenRead(fullPath);
-            string hash = Convert.ToHexString(SHA256.HashData(input));
-            string blob = System.IO.Path.Combine(BlobDirectory, hash);
-            if (!File.Exists(blob)) File.Copy(fullPath, blob);
-            if (!fileIds.TryGetValue(relative, out Guid id)) fileIds[relative] = id = Guid.NewGuid();
-            files.Add(new(id, relative, hash));
-        }
+            files.Add(ScanFile(relative, fullPath));
         return new(Id, Name, IsCustom, files.OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray(), BlobDirectory);
+    }
+
+    private WorkspaceFile ScanFile(string relative, string fullPath)
+    {
+        if (File.GetAttributes(fullPath).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("工作文件不能是外部链接。");
+        byte[] bytes = File.ReadAllBytes(fullPath);
+        string hash = Convert.ToHexString(SHA256.HashData(bytes));
+        string blob = System.IO.Path.Combine(BlobDirectory, hash);
+        if (!File.Exists(blob)) AtomicFile.WriteBytes(blob, bytes);
+        if (!fileIds.TryGetValue(relative, out Guid id)) fileIds[relative] = id = Guid.NewGuid();
+        return new(id, relative, hash);
     }
 
     private IEnumerable<(string Relative, string FullPath)> EnumerateWorking()
@@ -506,6 +617,11 @@ public sealed class LordWorkspaceSession : IDisposable
     private void WriteWorking(string relative, ReadOnlySpan<byte> bytes)
     {
         string path = Resolve(relative);
+        for (string? ancestor = System.IO.Path.GetDirectoryName(path); ancestor is not null &&
+             (ancestor.Equals(CacheDirectory, StringComparison.OrdinalIgnoreCase) || ancestor.StartsWith(CacheDirectory + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+             ancestor = System.IO.Path.GetDirectoryName(ancestor))
+            if (Directory.Exists(ancestor) && File.GetAttributes(ancestor).HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException("工作目录不能是外部链接。");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
         AtomicFile.WriteBytes(path, bytes, overwrite: true);
     }
@@ -529,11 +645,11 @@ public sealed class LordWorkspaceSession : IDisposable
     private static bool Equivalent(IReadOnlyList<WorkspaceFile> left, IReadOnlyList<WorkspaceFile> right) =>
         left.Count == right.Count && left.OrderBy(file => file.Path, StringComparer.Ordinal).SequenceEqual(right.OrderBy(file => file.Path, StringComparer.Ordinal));
 
-    private void SaveCheckpoint()
+    private void SaveCheckpoint(LordWorkspaceSnapshot? next = null)
     {
         if (history.Count == 0) return;
         AtomicFile.WriteText(System.IO.Path.Combine(CacheDirectory, "workspace.json"), JsonSerializer.Serialize(new Checkpoint(1, Id, DataDirectory,
-            OriginalName, IsCustom, Name, baseline, Current.Files.ToArray(), pendingState, IsNew)), overwrite: true);
+            OriginalName, IsCustom, Name, baseline, (next ?? Current).Files.ToArray(), pendingState, IsNew)), overwrite: true);
     }
 
     public static IReadOnlyList<WorkspaceRecovery> Recoverable(string? cacheRoot = null)
@@ -598,7 +714,7 @@ public sealed class LordWorkspaceSession : IDisposable
                 session.revision = 1;
             }
             session.history.Add(snapshot);
-            session.Apply(snapshot);
+            session.Apply(snapshot, force: true);
             return session;
         }
         catch { session.lease.Dispose(); throw; }

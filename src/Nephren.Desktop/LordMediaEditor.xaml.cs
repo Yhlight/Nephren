@@ -56,6 +56,9 @@ public partial class LordMediaEditor : UserControl
     private SoundPlayer? playing;
     private MediaSlot? playingSlot;
     private bool assigning;
+    private bool inspecting;
+    private bool inspectAgain;
+    private readonly Dictionary<string, (long Length, DateTime Modified, WaveInspection Inspection)> audioInspections = [];
     internal event RoutedEventHandler? ConverterSettingsRequested;
     internal event EventHandler? PendingChanged;
     internal bool IsBusy => assigning;
@@ -94,8 +97,8 @@ public partial class LordMediaEditor : UserControl
     {
         string? executable = VoiceImport.FindFfmpeg(converterPath);
         ConverterStatus.Text = executable is not null ? "可导入 WAV、MP3 等音频格式。"
-            : converterPath is null ? "可直接导入 WAV。其他格式可在转码设置中启用。"
-            : "之前选择的 FFmpeg 不可用。仍可直接导入 WAV。";
+            : converterPath is null ? "标准 PCM WAV 可直接导入。其他编码或格式需要 FFmpeg。"
+            : "之前选择的 FFmpeg 不可用。仍可直接导入标准 PCM WAV。";
         ConverterStatus.ToolTip = executable;
         return executable;
     }
@@ -155,6 +158,59 @@ public partial class LordMediaEditor : UserControl
         Availability.Text = $"语音 {rows.Count(row => !row.IsVideo && row.Installed)} / {CustomLordMedia.Audio.Count}"
             + $" · 视频 {rows.Count(row => row.IsVideo && row.Installed)} / {CustomLordMedia.Video.Count}";
         ApplyFilters();
+        InspectRows();
+    }
+
+    private void InspectRows() => Dispatcher.BeginInvoke(new Action(InspectRowsOnDispatcher));
+
+    private async void InspectRowsOnDispatcher()
+    {
+        if (inspecting) { inspectAgain = true; return; }
+        inspecting = true;
+        var active = rows;
+        try
+        {
+            var pending = new List<(MediaSlot Row, long Length, DateTime Modified)>();
+            foreach (var row in active.Where(row => !row.IsVideo))
+            {
+                var info = new FileInfo(row.Path);
+                if (!info.Exists) { row.SetInspection(null); continue; }
+                if (audioInspections.TryGetValue(row.Path, out var cached) && cached.Length == info.Length && cached.Modified == info.LastWriteTimeUtc)
+                    row.SetInspection(cached.Inspection);
+                else pending.Add((row, info.Length, info.LastWriteTimeUtc));
+            }
+            var results = await Task.Run(() => pending.Select(item =>
+            {
+                try
+                {
+                    var inspection = item.Length > CustomLordMedia.MaxAssetBytes ? new WaveInspection(WaveStatus.Invalid, "WAV 超过 128 MiB。")
+                        : WaveInspection.Inspect(ReadAsset(item.Row.Path));
+                    return (item, inspection);
+                }
+                catch (Exception error) when (IsMediaError(error))
+                { return (item, new WaveInspection(WaveStatus.Invalid, "无法检查音频：" + error.Message)); }
+            }).ToArray());
+            foreach (var (item, inspection) in results)
+            {
+                audioInspections[item.Row.Path] = (item.Length, item.Modified, inspection);
+                if (ReferenceEquals(active, rows)) item.Row.SetInspection(inspection);
+            }
+        }
+        catch (Exception error) when (IsMediaError(error)) { DiagnosticLog.Error("检查音频", error); }
+        finally
+        {
+            inspecting = false;
+            if (inspectAgain) { inspectAgain = false; InspectRows(); }
+        }
+    }
+
+    private static byte[] ReadAsset(string path)
+    {
+        using var stream = File.OpenRead(path);
+        if (stream.Length > CustomLordMedia.MaxAssetBytes) throw new InvalidDataException("媒体超过 128 MiB。");
+        byte[] bytes = new byte[(int)stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
     }
 
     private void FilterChanged(object sender, RoutedEventArgs e)
@@ -183,11 +239,36 @@ public partial class LordMediaEditor : UserControl
         if (source is null || assigning)
             return;
         var picker = new OpenFolderDialog { Title = "选择存放语音 WAV 的文件夹" };
-        if (picker.ShowDialog(Window.GetWindow(this)) != true)
+        if (WorkspaceMessageBox.ShowDialog(picker, Window.GetWindow(this)) != true)
             return;
-        var (added, existing) = source.Deployment.ImportSpeechFolder(source.Name, picker.FolderName);
+        var ownerSource = source;
+        if (ownerSource.Workspace is not { } workspace) throw new InvalidOperationException("请先打开领主工作区。");
+        assigning = true;
+        int added = 0, existing = 0;
+        try
+        {
+            OperationWindow.Run(Window.GetWindow(this), "批量导入语音", async progress =>
+            {
+                var names = CustomLordMedia.Audio.ToDictionary(file => file, StringComparer.OrdinalIgnoreCase);
+                var candidates = Directory.EnumerateFiles(picker.FolderName).Where(path => names.ContainsKey(Path.GetFileName(path))).ToArray();
+                if (candidates.Length == 0) throw new InvalidDataException("没有找到按游戏事件命名的 WAV。");
+                var replacements = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+                long total = 0;
+                foreach (string path in candidates)
+                {
+                    string slot = names[Path.GetFileName(path)];
+                    if (File.Exists(Path.Combine(ownerSource.Directory, slot))) { existing++; continue; }
+                    progress.Report(new("读取或转换语音", replacements.Count, candidates.Length));
+                    byte[] bytes = await VoiceImport.ReadNormalizedAsync(path, converterPath);
+                    if ((total += bytes.Length) > CustomLordMedia.MaxAssetBytes) throw new InvalidDataException("批量语音合计超过 128 MiB，尚未修改任何槽位。");
+                    if (!replacements.TryAdd("media/" + slot, bytes)) throw new InvalidDataException("多个文件对应同一语音槽位：" + slot);
+                }
+                await workspace.PutFilesAsync(replacements, progress);
+                added = replacements.Count;
+            });
+        }
+        finally { assigning = false; }
         RefreshFiles();
-        source.Workspace?.Capture("批量导入语音");
         SetNote($"已暂存 {added} 条语音，保留 {existing} 条已有语音。保存全部后写入领主目录。");
         PendingChanged?.Invoke(this, EventArgs.Empty);
     });
@@ -196,11 +277,12 @@ public partial class LordMediaEditor : UserControl
     {
         if (source is null)
             return;
-        Directory.CreateDirectory(source.Directory);
-        Process.Start(new ProcessStartInfo(source.Directory) { UseShellExecute = true });
+        string directory = source.Workspace is { } workspace ? new LordDeployment(workspace.DataDirectory).MediaDirectory(workspace.Name) : source.Directory;
+        if (!Directory.Exists(directory)) { SetNote("尚无已保存的媒体目录，请先导入素材并保存全部。"); return; }
+        Process.Start(new ProcessStartInfo(directory) { UseShellExecute = true });
     });
 
-    private async void AssignClick(object sender, RoutedEventArgs e)
+    private void AssignClick(object sender, RoutedEventArgs e)
     {
         if (assigning || source is not { } ownerSource || sender is not FrameworkElement { DataContext: MediaSlot slot })
             return;
@@ -208,7 +290,7 @@ public partial class LordMediaEditor : UserControl
         string audioFilter = UpdateConverterStatus() is null ? VoiceImport.WaveFilter : VoiceImport.AudioFilter;
         var picker = new OpenFileDialog { Title = "为 " + slot.File + " 选择素材",
             Filter = slot.IsVideo ? "WebM 视频|*.webm" : audioFilter };
-        if (picker.ShowDialog(owner) != true)
+        if (WorkspaceMessageBox.ShowDialog(picker, owner) != true)
             return;
         bool replacing = File.Exists(slot.Path);
         if (replacing && WorkspaceMessageBox.Show(owner, $"替换 {slot.File}？", "替换领主素材",
@@ -221,21 +303,24 @@ public partial class LordMediaEditor : UserControl
         slot.SetMessage("正在导入…");
         try
         {
-            if (slot.IsVideo)
-                await Task.Run(() => ownerSource.Deployment.AssignMedia(ownerSource.Name, slot.File, picker.FileName, replacing));
-            else
-                await VoiceImport.AssignAsync(ownerSource.Deployment, ownerSource.Name, slot.File, picker.FileName, replacing, converterPath);
+            OperationWindow.Run(owner, "导入领主素材", async progress =>
+            {
+                if (ownerSource.Workspace is not { } workspace) throw new InvalidOperationException("请先打开领主工作区。");
+                byte[] bytes = slot.IsVideo ? await Task.Run(() => ReadAsset(picker.FileName)) : await VoiceImport.ReadNormalizedAsync(picker.FileName, converterPath);
+                CustomLordMedia.ValidateAsset(slot.File, bytes, requireStandardWave: true);
+                await workspace.PutFilesAsync(new Dictionary<string, byte[]> { ["media/" + slot.File] = bytes }, progress);
+            });
             slot.SetMessage("");
             if (source == ownerSource)
             {
                 RefreshFiles();
-                ownerSource.Workspace?.Capture("导入 " + slot.File);
                 SetNote($"已暂存 {slot.File}，保存全部后生效。");
                 PendingChanged?.Invoke(this, EventArgs.Empty);
             }
         }
         catch (Exception error) when (IsMediaError(error))
         {
+            DiagnosticLog.Error("导入素材", error);
             slot.SetMessage(error.Message);
         }
         finally
@@ -255,11 +340,28 @@ public partial class LordMediaEditor : UserControl
         if (assigning || source?.Workspace is not { } workspace || sender is not FrameworkElement { DataContext: MediaSlot slot }) return;
         StopAudio();
         if (!workspace.Owns(slot.Path)) throw new InvalidOperationException("素材不属于当前工作副本。");
-        File.Delete(slot.Path);
-        workspace.Capture("移除 " + slot.File);
+        workspace.RemoveFile(slot.Path);
         RefreshFiles();
         SetNote($"已暂存移除 {slot.File}。可撤销；保存后不再提供这份自定义素材。");
         PendingChanged?.Invoke(this, EventArgs.Empty);
+    });
+
+    private void NormalizeClick(object sender, RoutedEventArgs e) => Run(() =>
+    {
+        if (assigning || source?.Workspace is not { } workspace || sender is not FrameworkElement { DataContext: MediaSlot { IsVideo: false } slot }) return;
+        StopAudio();
+        assigning = true;
+        try
+        {
+            OperationWindow.Run(Window.GetWindow(this), "规范化语音", async progress =>
+            {
+                byte[] bytes = await VoiceImport.ReadNormalizedAsync(slot.Path, converterPath);
+                await workspace.PutFilesAsync(new Dictionary<string, byte[]> { ["media/" + slot.File] = bytes }, progress);
+            });
+            RefreshFiles();
+            SetNote("已暂存标准 PCM 语音，可撤销；保存全部后生效。");
+        }
+        finally { assigning = false; }
     });
 
     private void RestoreClick(object sender, RoutedEventArgs e) => Run(() =>
@@ -337,6 +439,7 @@ public partial class LordMediaEditor : UserControl
         try { action(); }
         catch (Exception error) when (IsMediaError(error))
         {
+            DiagnosticLog.Error("媒体操作", error);
             if (slot is null)
                 SetNote(error.Message, error: true);
             else
@@ -356,10 +459,13 @@ public partial class LordMediaEditor : UserControl
         public string Status => $"{File} · {(Installed ? "已安装" : "尚无素材")}";
         public string AssignLabel => Installed ? "替换…" : "选择文件…";
         public string AssignHelp => IsVideo ? $"为{Label}选择 WebM 文件，建议 348 × 348。"
-            : $"为「{Label}」选择录音。WAV 直接导入，MP3 等格式可通过 FFmpeg 转换。";
+            : $"为「{Label}」选择录音。标准 PCM WAV 直接导入，其他格式可通过 FFmpeg 转换。";
         public string PreviewLabel => IsVideo ? "预览视频" : "试听";
         public string PreviewHelp => IsVideo ? $"用系统播放器预览{Label}。" : $"试听「{Label}」。";
         public Visibility StopVisibility => playing ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility AudioVisibility => IsVideo ? Visibility.Collapsed : Visibility.Visible;
+        public string FormatWarning { get; private set; } = "";
+        public Visibility FormatWarningVisibility => FormatWarning.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         public string Message { get; private set; } = "";
         public Visibility MessageVisibility => Message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -383,6 +489,12 @@ public partial class LordMediaEditor : UserControl
         {
             Message = message;
             Notify(nameof(Message), nameof(MessageVisibility));
+        }
+
+        public void SetInspection(WaveInspection? inspection)
+        {
+            FormatWarning = inspection is null || inspection.Status == WaveStatus.Standard ? "" : inspection.Description;
+            Notify(nameof(FormatWarning), nameof(FormatWarningVisibility));
         }
 
         private void Notify(params string[] properties)

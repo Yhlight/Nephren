@@ -58,6 +58,7 @@ public partial class MainWindow : Window
     {
         this.startupPath = startupPath;
         this.settingsPath = settingsPath;
+        DiagnosticLog.Initialize(settingsPath);
         var settings = LoadSettings();
         configuredGamePath = settings.GamePath;
         ffmpegPath = settings.FfmpegPath;
@@ -120,6 +121,7 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
+            DiagnosticLog.Error("读取设置", error);
             return new(null, null);
         }
     }
@@ -460,7 +462,7 @@ public partial class MainWindow : Window
     private Task OpenDialog()
     {
         var dialog = new OpenFileDialog { Filter = FileFilter, CheckFileExists = true, Multiselect = true, Title = "打开游戏 AI 文件" };
-        return dialog.ShowDialog(DialogOwner) == true ? OpenPaths(dialog.FileNames) : Task.CompletedTask;
+        return WorkspaceMessageBox.ShowDialog(dialog, DialogOwner) == true ? OpenPaths(dialog.FileNames) : Task.CompletedTask;
     }
 
     private Task OpenFile(string path) => OpenPaths([path]);
@@ -809,7 +811,7 @@ public partial class MainWindow : Window
         if (AvatarMakerWindow.Pick(this, gamePath, path) is not { } png) return;
         if (!PrepareWorkspaceSnapshot()) return;
         workspace.WorkingDeployment.SaveAvatar(workspace.Name, png, overwrite: File.Exists(path));
-        workspace.Capture("编辑头像");
+        workspace.CaptureFiles(["lord/Avatar.png"]);
         RefreshLibrary();
         Status.Text = "已暂存头像，保存全部后生效";
     }
@@ -828,7 +830,7 @@ public partial class MainWindow : Window
     private async void ImportBundleClick(object sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
         var dialog = new OpenFileDialog { Title = "导入自定义领主", Filter = "领主 ZIP|*.zip" };
-        if (dialog.ShowDialog(DialogOwner) == true)
+        if (WorkspaceMessageBox.ShowDialog(dialog, DialogOwner) == true)
             await ImportLordBundle(dialog.FileName);
     });
 
@@ -880,7 +882,7 @@ public partial class MainWindow : Window
         string? path = document.FilePath;
         if (path is null && !saveAs && document is CastleDocument blueprint && castleDraftTarget is { } target)
         {
-            try { path = target.Deployment.SaveNewBlueprint(target.Owner, blueprint); }
+            try { path = OperationWindow.Run(DialogOwner, "保存新蓝图", _ => target.Deployment.SaveNewBlueprintAsync(target.Owner, blueprint)); }
             catch (InvalidDataException error)
             {
                 throw new InvalidDataException($"{error.Message}\n请修正后保存，或另存为普通草稿。", error);
@@ -900,14 +902,14 @@ public partial class MainWindow : Window
                 OverwritePrompt = true,
                 Title = saveAs ? "另存为" : document is LordDocument ? "保存配置" : "保存蓝图"
             };
-            if (dialog.ShowDialog(DialogOwner) != true)
+            if (WorkspaceMessageBox.ShowDialog(dialog, DialogOwner) != true)
                 return false;
             path = dialog.FileName;
             if (!Path.GetExtension(path).Equals(extension, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"文件扩展名需要是 {extension}。");
         }
         Action? saveMedia = document is LordDocument ? LordPane.PrepareMediaTextSave() : null;
-        deployment.SaveDocument(document, path);
+        OperationWindow.Run(DialogOwner, "保存文件", _ => deployment.SaveDocumentAsync(document, path));
         try { saveMedia?.Invoke(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or DecoderFallbackException)
         {
@@ -961,7 +963,7 @@ public partial class MainWindow : Window
 
     private void WindowClosing(object? sender, CancelEventArgs e)
     {
-        if (loading || WorkspaceMessageBox.IsShowing)
+        if (loading || WorkspaceMessageBox.IsShowing || OperationWindow.IsBusy)
         {
             e.Cancel = true;
             return;
@@ -986,8 +988,9 @@ public partial class MainWindow : Window
         if (workspace is not null)
         {
             if (!PrepareWorkspaceSnapshot()) return;
+            if (!PreparePublicationAudio()) return;
             var snapshot = workspace.CaptureSnapshot();
-            WorkspaceCommitService.ValidateForPublication(snapshot);
+            OperationWindow.Run(DialogOwner, "检查输出内容", _ => Task.Run(() => WorkspaceCommitService.ValidateForPublication(snapshot)));
             var name = new WorkspaceOutputWindow(snapshot, workspace.TargetDirectory, deployment.DataDirectory,
                 workspace.IsCustom && !workspace.IsNew ? workspace.TargetDirectory : null) { Owner = DialogOwner };
             if (name.ShowDialog() != true) return;
@@ -996,7 +999,7 @@ public partial class MainWindow : Window
                 if (SaveWorkspace()) Status.Text = "已将当前作品全部保存到领主目录";
                 return;
             }
-            string target = workspaceCommit.Deploy(snapshot, deployment.DataDirectory, name.TargetName, name.ReplaceExisting, name.TargetFingerprint);
+            string target = OperationWindow.Run(DialogOwner, "输出领主", progress => workspaceCommit.DeployAsync(snapshot, deployment.DataDirectory, name.TargetName, name.ReplaceExisting, name.TargetFingerprint, progress));
             Status.Text = "已输出当前作品 · " + target;
             RefreshLibrary();
             return;
@@ -1055,7 +1058,7 @@ public partial class MainWindow : Window
 
     private async void WindowKeyDown(object sender, KeyEventArgs e)
     {
-        if (loading)
+        if (loading || OperationWindow.IsBusy)
             return;
         ModifierKeys modifiers = Keyboard.Modifiers;
         if (e.Key == Key.S && (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift)))
@@ -1111,7 +1114,7 @@ public partial class MainWindow : Window
 
     private void Run(Action action)
     {
-        if (loading)
+        if (loading || OperationWindow.IsBusy)
             return;
         try { action(); }
         catch (Exception error) { ShowError(error); }
@@ -1119,7 +1122,7 @@ public partial class MainWindow : Window
 
     private async Task RunAsync(Func<Task> action)
     {
-        if (loading)
+        if (loading || OperationWindow.IsBusy)
             return;
         loading = true;
         blueprintWindow?.SetBusy(true);
@@ -1130,6 +1133,7 @@ public partial class MainWindow : Window
 
     private void ShowError(Exception error)
     {
+        DiagnosticLog.Error("界面操作", error);
         Status.Text = error.Message;
         WorkspaceMessageBox.Show(DialogOwner, error.Message, "Nephren", MessageBoxButton.OK, MessageBoxImage.Warning);
     }

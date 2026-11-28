@@ -24,7 +24,14 @@ var checks = new (string Name, Action<string> Run)[]
     ("Workspace BOM, corrupt blob and restore conflict", WorkspaceChecks.Integrity),
     ("Workspace interrupted journal recovery", WorkspaceChecks.InterruptedJournal),
     ("Workspace replacement and archive", WorkspaceChecks.Replacement),
-    ("Workspace cache lease and draft retention", WorkspaceChecks.CacheRetention)
+    ("Workspace cache lease and draft retention", WorkspaceChecks.CacheRetention),
+    ("Incremental editing without reading unchanged media", Preview7Checks.Incremental),
+    ("Async commit rollback and retry at every transition", Preview7Checks.AsyncRollback),
+    ("Atomic media batch and single-step undo", Preview7Checks.Batch),
+    ("WAV validation and legacy save/publication policy", Preview7Checks.Audio),
+    ("Local log rotation and failed-writer isolation", Preview7Checks.Logs),
+    ("Async standalone save and external protection", Preview7Checks.Documents),
+    ("Workspace performance at 0, 32 and 128 MiB", Preview7Checks.Benchmark)
 };
 foreach (var (name, run) in checks)
 {
@@ -42,6 +49,13 @@ foreach (var (name, run) in checks)
 
 for (int index = 0; index < args.Length; index += 2)
 {
+    if (index + 1 < args.Length && args[index] == "--baseline")
+    {
+        string root = Directory.CreateTempSubdirectory("nephren-baseline-").FullName;
+        try { Preview7Checks.BenchmarkAssembly(root, args[index + 1]); }
+        finally { Directory.Delete(root, true); }
+        continue;
+    }
     if (index + 1 >= args.Length || args[index] is not ("--castles" or "--legacy"))
         throw new ArgumentException("Use --castles <aivjson directory> or --legacy <aiv directory>.");
     bool legacy = args[index] == "--legacy";

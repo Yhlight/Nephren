@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 
@@ -70,10 +69,15 @@ public static class CustomLordMedia
         return string.Join(newline, entries);
     }
 
-    internal static void ValidateAsset(string name, ReadOnlySpan<byte> bytes)
+    public static void ValidateAsset(string name, ReadOnlySpan<byte> bytes, bool requireStandardWave = false)
     {
-        if (name.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) && !HasWaveAudio(bytes))
-            throw new InvalidDataException($"{name} 缺少有效的 WAV 格式或音频数据。可用原版示例的 44.1 kHz、16 位单声道 PCM WAV 格式重新导出。");
+        if (bytes.Length > MaxAssetBytes) throw new InvalidDataException($"{name} 超出 128 MiB。");
+        if (name.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+        {
+            var wave = WaveInspection.Inspect(bytes);
+            if (wave.Status == WaveStatus.Invalid || requireStandardWave && wave.Status != WaveStatus.Standard)
+                throw new InvalidDataException($"{name} · {wave.Description} 可通过 FFmpeg 转为 44.1 kHz、16 位、单声道 PCM。");
+        }
         if (name.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) && (bytes.Length < 32 ||
             !bytes[..4].SequenceEqual(new byte[] { 0x1A, 0x45, 0xDF, 0xA3 })))
             throw new InvalidDataException($"无法识别 {name} 的 WebM 文件头。");
@@ -81,34 +85,6 @@ public static class CustomLordMedia
             throw new InvalidDataException("字幕和称号文件超过 1 MB。");
     }
 
-    private static bool HasWaveAudio(ReadOnlySpan<byte> bytes)
-    {
-        if (bytes.Length < 44 || !bytes[..4].SequenceEqual("RIFF"u8) || !bytes.Slice(8, 4).SequenceEqual("WAVE"u8))
-            return false;
-
-        uint riffSize = BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..]);
-        if (riffSize < 36 || riffSize > bytes.Length - 8)
-            return false;
-        var riff = bytes[..((int)riffSize + 8)];
-        bool format = false, samples = false;
-        int offset = 12;
-        while (offset <= riff.Length - 8)
-        {
-            var chunk = riff[offset..];
-            uint size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
-            if (size > chunk.Length - 8)
-                return false;
-            if (chunk[..4].SequenceEqual("fmt "u8))
-                format = size >= 16 && BinaryPrimitives.ReadUInt16LittleEndian(chunk[10..]) > 0 &&
-                    BinaryPrimitives.ReadUInt32LittleEndian(chunk[12..]) > 0;
-            else if (chunk[..4].SequenceEqual("data"u8))
-                samples = size > 0;
-            offset += 8 + (int)size;
-            if ((size & 1) != 0 && offset < riff.Length)
-                offset++;
-        }
-        return format && samples;
-    }
 }
 
 public sealed partial class LordDeployment
@@ -149,6 +125,7 @@ public sealed partial class LordDeployment
     {
         string lordDirectory = Destination(name, custom: true);
         var (lordFiles, mediaFiles) = ReadCustomLord(lordDirectory, MediaDirectory(name));
+        foreach (var (file, bytes) in mediaFiles) CustomLordMedia.ValidateAsset(file, bytes, requireStandardWave: true);
         using var data = new MemoryStream();
         using (var zip = new ZipArchive(data, ZipArchiveMode.Create, leaveOpen: true))
         {
@@ -262,7 +239,7 @@ public sealed partial class LordDeployment
         if (source.Length > remaining)
             throw new InvalidDataException("所选媒体文件超出 128 MB。");
         byte[] bytes = ReadEntry(source, (int)source.Length);
-        CustomLordMedia.ValidateAsset(slot, bytes);
+        CustomLordMedia.ValidateAsset(slot, bytes, requireStandardWave: true);
         return bytes;
     }
 

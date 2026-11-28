@@ -7,6 +7,8 @@ namespace Nephren.Core;
 
 public sealed record WorkspaceWrite(string Source, string Target, string Action);
 public sealed record ArchivedWorkspaceFile(string Key, string Owner, string Path, string ContentPath, DateTime SavedUtc);
+public sealed record WorkspaceOperationProgress(string Phase, int Completed = 0, int Total = 0);
+public sealed record WorkspaceAudioIssue(WorkspaceFile File, WaveInspection Inspection);
 
 /// <summary>Recoverable directory replacement. The journal is shared by all Nephren publishers.</summary>
 public sealed class WorkspaceCommitService
@@ -16,6 +18,8 @@ public sealed class WorkspaceCommitService
     private sealed record ArchiveManifest(string Name, string? OriginalName, bool Custom, DateTime SavedUtc, Target[] Targets);
     private const string PendingName = ".nephren-workspace-pending";
     public Action<int>? CommitStep { get; set; }
+    private sealed record CommitRequest(string DataDirectory, string? OriginalName, string Name, bool IsCustom,
+        LordWorkspaceSnapshot Snapshot, IReadOnlyList<WorkspaceFile> Baseline);
 
     public IReadOnlyList<WorkspaceWrite> Preview(LordWorkspaceSession session) => session.Changes().Select(change =>
         new WorkspaceWrite(change.Path, TargetPath(session, change.Path), change.Description)).ToArray();
@@ -29,15 +33,50 @@ public sealed class WorkspaceCommitService
 
     public void Commit(LordWorkspaceSession session, string? expectedTargetFingerprint = null)
     {
-        var snapshot = session.CaptureSnapshot();
+        var request = PrepareCommit(session);
+        if (request is null) return;
+        session.VerifyWorkingCopy(request.Snapshot);
+        CompleteCommit(session, request, CommitPrepared(request, expectedTargetFingerprint, null));
+    }
+
+    public async Task CommitAsync(LordWorkspaceSession session, string? expectedTargetFingerprint = null,
+        IProgress<WorkspaceOperationProgress>? progress = null)
+    {
+        var request = PrepareCommit(session);
+        if (request is null) return;
+        var cleanupError = await Task.Run(() =>
+        {
+            progress?.Report(new("核对工作副本"));
+            session.VerifyWorkingCopy(request.Snapshot);
+            return CommitPrepared(request, expectedTargetFingerprint, progress);
+        });
+        // Await resumes on the caller's context. No UI-facing session notifications occur on the worker.
+        CompleteCommit(session, request, cleanupError);
+    }
+
+    private static CommitRequest? PrepareCommit(LordWorkspaceSession session)
+    {
         if (session.PendingState.Length != 0) throw new InvalidOperationException("请先处理尚未提交的输入或绘图草稿。");
-        if (!session.IsDirty) return;
+        return !session.IsDirty ? null : new(session.DataDirectory, session.OriginalName, session.Name, session.IsCustom,
+            session.CaptureSnapshot() with { Files = Array.AsReadOnly(session.Snapshot.Files.ToArray()) }, session.Baseline.ToArray());
+    }
+
+    private static void CompleteCommit(LordWorkspaceSession session, CommitRequest request, Exception? cleanupError)
+    {
+        session.AcceptCommitted(request.Snapshot);
+        if (cleanupError is not null) throw new IOException("作品已保存，但旧版本整理未完成。请保留事务记录，下次写入时将重试整理。", cleanupError);
+    }
+
+    private Exception? CommitPrepared(CommitRequest session, string? expectedTargetFingerprint, IProgress<WorkspaceOperationProgress>? progress)
+    {
+        var snapshot = session.Snapshot;
+        progress?.Report(new("检查文件与输出目标"));
         ValidateDocuments(snapshot, complete: false);
         var deployment = new LordDeployment(session.DataDirectory);
         using var publicationLock = deployment.AcquireWorkspaceLock();
         if (expectedTargetFingerprint is not null && TargetFingerprint(session.DataDirectory, session.Name) != expectedTargetFingerprint)
             throw new IOException("输出目标在预览后已变化，请重新打开输出预览。当前作品仍保留。");
-        CheckBaseline(session);
+        CheckBaseline(session.DataDirectory, session.OriginalName, session.IsCustom, session.Baseline);
         string pending = Path.Combine(session.DataDirectory, PendingName);
         if (Directory.Exists(pending)) throw new IOException("仍有上次写入需要恢复。");
         var targets = new List<Target>();
@@ -58,6 +97,7 @@ public sealed class WorkspaceCommitService
         {
             Directory.CreateDirectory(pending);
             AtomicFile.WriteText(Path.Combine(pending, "owner"), "Nephren workspace v2");
+            int prepared = 0;
             foreach (var target in targets)
             {
                 string after = Path.Combine(pending, "after", target.Slot);
@@ -67,12 +107,14 @@ public sealed class WorkspaceCommitService
                     string output = SafeChild(after, relative);
                     Directory.CreateDirectory(Path.GetDirectoryName(output)!);
                     AtomicFile.WriteBytes(output, snapshot.Read(new(Guid.Empty, target.Slot + "/" + relative, hash)));
+                    progress?.Report(new("准备文件", ++prepared, snapshot.Files.Count));
                 }
             }
             WriteJournal(pending, journal);
             int step = 0;
             foreach (var target in targets)
             {
+                progress?.Report(new("提交目录", step, targets.Count * 2));
                 string? original = target.Source is null ? null : ResolveTarget(session.DataDirectory, target.Source);
                 string before = Path.Combine(pending, "before", target.Slot);
                 if (original is not null && Directory.Exists(original))
@@ -88,24 +130,28 @@ public sealed class WorkspaceCommitService
             }
             journal = journal with { Committed = true };
             WriteJournal(pending, journal);
-            session.AcceptCommitted();
         }
         catch
         {
             RecoverUnderLock(session.DataDirectory);
             throw;
         }
-        RecoverUnderLock(session.DataDirectory);
+        try { RecoverUnderLock(session.DataDirectory); }
+        catch (Exception cleanupError) { return cleanupError; }
+        progress?.Report(new("保存完成"));
+        return null;
     }
 
-    private static void CheckBaseline(LordWorkspaceSession session)
+    private static void CheckBaseline(LordWorkspaceSession session) => CheckBaseline(session.DataDirectory, session.OriginalName, session.IsCustom, session.Baseline);
+
+    private static void CheckBaseline(string dataDirectory, string? originalName, bool custom, IReadOnlyList<WorkspaceFile> baseline)
     {
-        if (session.OriginalName is null) return;
-        var deployment = new LordDeployment(session.DataDirectory);
-        foreach (string kind in session.IsCustom ? new[] { "lord", "media" } : new[] { "lord" })
+        if (originalName is null) return;
+        var deployment = new LordDeployment(dataDirectory);
+        foreach (string kind in custom ? new[] { "lord", "media" } : new[] { "lord" })
         {
-            string directory = kind == "lord" ? deployment.Destination(session.OriginalName, session.IsCustom) : deployment.MediaDirectory(session.OriginalName);
-            var expected = session.Baseline.Where(file => file.Path.StartsWith(kind + "/", StringComparison.Ordinal))
+            string directory = kind == "lord" ? deployment.Destination(originalName, custom) : deployment.MediaDirectory(originalName);
+            var expected = baseline.Where(file => file.Path.StartsWith(kind + "/", StringComparison.Ordinal))
                 .ToDictionary(file => file.Path[(kind.Length + 1)..], file => file.Hash, StringComparer.OrdinalIgnoreCase);
             if (kind == "lord" && !Directory.Exists(directory) || !SameHashes(Hashes(directory), expected))
                 throw new IOException($"原作品已在外部更改。当前修改仍在工作副本中，请重新载入或另存为新领主。\n{directory}");
@@ -204,6 +250,27 @@ public sealed class WorkspaceCommitService
         AtomicFile.WriteBytes(path, memory.GetBuffer().AsSpan(0, (int)memory.Length), overwrite: true);
     }
 
+    public Task ExportZipAsync(LordWorkspaceSnapshot snapshot, string path, IProgress<WorkspaceOperationProgress>? progress = null) => Task.Run(() =>
+    {
+        progress?.Report(new("检查并压缩作品"));
+        ExportZip(snapshot, path);
+        progress?.Report(new("导出完成"));
+    });
+
+    public Task<string> DeployAsync(LordWorkspaceSnapshot snapshot, string dataDirectory, string name, bool replaceExisting = false,
+        string? expectedTargetFingerprint = null, IProgress<WorkspaceOperationProgress>? progress = null) => Task.Run(() =>
+    {
+        progress?.Report(new("检查并输出领主"));
+        string destination = Deploy(snapshot, dataDirectory, name, replaceExisting, expectedTargetFingerprint);
+        progress?.Report(new("输出完成"));
+        return destination;
+    });
+
+    public static IReadOnlyList<WorkspaceAudioIssue> InspectAudio(LordWorkspaceSnapshot snapshot) => snapshot.Files
+        .Where(file => file.Path.StartsWith("media/", StringComparison.Ordinal) && CustomLordMedia.Audio.Contains(file.Path[6..], StringComparer.OrdinalIgnoreCase))
+        .Select(file => new WorkspaceAudioIssue(file, WaveInspection.Inspect(snapshot.Read(file))))
+        .Where(issue => issue.Inspection.Status != WaveStatus.Standard).ToArray();
+
     public string Deploy(LordWorkspaceSnapshot snapshot, string dataDirectory, string name, bool replaceExisting = false, string? expectedTargetFingerprint = null)
     {
         ValidateForPublication(snapshot);
@@ -278,7 +345,7 @@ public sealed class WorkspaceCommitService
                     _ = LordDeployment.ReadAvatar(Path.Combine(snapshot.BlobDirectory, file.Hash));
             }
             else if (file.Path.StartsWith("media/", StringComparison.Ordinal) && CustomLordMedia.IsMediaFile(file.Path[6..]))
-                CustomLordMedia.ValidateAsset(file.Path[6..], snapshot.Read(file));
+                CustomLordMedia.ValidateAsset(file.Path[6..], snapshot.Read(file), requireStandardWave: complete);
         }
         if (complete && (lords == 0 || castles == 0)) throw new InvalidDataException("完整领主至少需要一份有效行为配置和一份有效蓝图。");
     }

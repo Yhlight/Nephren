@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([switch]$VerifyOnly)
+param([switch]$VerifyOnly, [string]$BaselineCoreAssembly)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -70,7 +70,9 @@ try {
     Invoke-DotnetStep '01-restore' @('restore', 'Nephren.slnx', '--locked-mode')
     Assert-LocksUnchanged
     Invoke-DotnetStep '02-build' (@('build', 'Nephren.slnx', '-c', 'Release', '--no-restore', '--no-incremental', '-warnaserror') + $buildProperties)
-    Invoke-DotnetStep '03-core' @('run', '--project', 'tests/Nephren.Regression', '-c', 'Release', '--no-build', '--no-restore') -RequireCases
+    $coreArguments = @('run', '--project', 'tests/Nephren.Regression', '-c', 'Release', '--no-build', '--no-restore')
+    if ($BaselineCoreAssembly) { $coreArguments += @('--', '--baseline', (Resolve-Path -LiteralPath $BaselineCoreAssembly).Path) }
+    Invoke-DotnetStep '03-core' $coreArguments -RequireCases
     Invoke-DotnetStep '04-desktop' @('run', '--project', 'tests/Nephren.Desktop.Regression', '-c', 'Release', '--no-build', '--no-restore') -RequireCases
     Invoke-DotnetStep '05-release-restore' @('restore', 'src/Nephren.Desktop', '-r', 'win-x64', '-p:SelfContained=true', '--locked-mode')
     Assert-LocksUnchanged
@@ -103,7 +105,9 @@ try {
         source = [ordered]@{ commit = $commit; branch = $branch; dirty = $false }
         build = [ordered]@{ createdUtc = [datetime]::UtcNow.ToString('o'); sdk = $sdk; configuration = 'Release'; runtimeIdentifier = 'win-x64'; selfContained = $true; frameworks = $frameworks }
         compatibilityBaseline = [ordered]@{ gameVersion = 'V2.8.2'; gameSteamBuild = '24816905'; editorVersion = 'V1.11'; editorSteamBuild = '24595650'; revalidatedByThisRelease = $false }
-        validation = [ordered]@{ steps = @($steps.ToArray()); packageContents = 'passed'; packageStartup = 'pending'; hashes = 'SHA256SUMS.txt' }
+        validation = [ordered]@{ steps = @($steps.ToArray()); packageContents = 'passed'; packageStartup = 'pending'; hashes = 'SHA256SUMS.txt'
+            notes = @(Get-Content (Join-Path $logs '04-desktop.log') | Where-Object { $_.StartsWith('INFO ') })
+            performance = @(Get-Content (Join-Path $logs '03-core.log') | Where-Object { $_.StartsWith('PERF ') } | ForEach-Object { $_.Substring(5) | ConvertFrom-Json }) }
     }
     $infoPath = Join-Path $stagedDirectory 'build-info.json'
     function Write-PackageMetadata {

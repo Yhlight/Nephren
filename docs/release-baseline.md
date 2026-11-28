@@ -1,5 +1,7 @@
 # 0.2.0-preview.6 发布基线
 
+本文保留 preview.6 的工程基线与历史产物路径。当前版本见 README；通用发布脚本按项目版本生成独立目录。
+
 本版建立源码与发布包的对应关系。编辑器功能沿用 preview.5；媒体性能、历史容量和音频编码校验属于后续开发批次。
 
 ## Git 与版本
@@ -18,6 +20,9 @@ pwsh -NoProfile -File scripts/Build-Release.ps1 -VerifyOnly
 
 # 干净提交上运行：继续发布、打包、解压启动和完整性核对。
 pwsh -NoProfile -File scripts/Build-Release.ps1
+
+# 可选：在同一次验证中，对照已验证旧包的 Core 实现；性能数据进入日志和 build-info.json。
+pwsh -NoProfile -File scripts/Build-Release.ps1 -BaselineCoreAssembly artifacts/Nephren-0.2.0-preview.6-win-x64/Nephren.Core.dll
 ```
 
 脚本把警告视为失败，检查还原期间锁文件未变化，并在结束前再次核对提交和工作区。任一步失败都保留 `artifacts/.release-<运行ID>/validation` 的日志；同名历史产物会被拒绝覆盖。

@@ -520,6 +520,7 @@ public partial class LordEditor : UserControl
         {
             if (text != original)
                 source.Deployment.SaveMediaText(source.Name, text, original);
+            source.Workspace?.CaptureFiles(["media/text.txt"]);
             foreach (var edit in edits)
                 edit.Accept();
         };
@@ -563,7 +564,7 @@ public partial class LordEditor : UserControl
         if (!TryApply())
             return;
         var picker = new OpenFileDialog { Filter = "领主行为|*.lordjson", Title = "选择比较文件" };
-        if (picker.ShowDialog(Window.GetWindow(this)) != true)
+        if (WorkspaceMessageBox.ShowDialog(picker, Window.GetWindow(this)) != true)
             return;
         try
         {
