@@ -16,8 +16,9 @@ internal static class PackageSmoke
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        foreach (string? sample in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson" })
+        foreach (string? scenario in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support" })
         {
+            string? sample = scenario == "support" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -37,6 +38,15 @@ internal static class PackageSmoke
                 if (samplePath is not null) start.ArgumentList.Add(samplePath);
                 process = Process.Start(start) ?? throw new IOException("Cannot start packaged Nephren.");
                 nint window = WaitForWindow(process, samplePath is null ? null : "IndustryDemo");
+                if (scenario == "support")
+                {
+                    var rootElement = AutomationElement.FromHandle(window);
+                    var button = rootElement.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"SupportButton"))
+                        ?? throw new IOException("Packaged help entry is missing.");
+                    ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                    nint help = WaitForHelp(process);
+                    if (!PostMessage(help,0x0010,0,0)) throw new IOException("Cannot close packaged help.");
+                }
                 if (!PostMessage(window, 0x0010, 0, 0)) throw new IOException("Cannot close packaged Nephren.");
                 if (!process.WaitForExit(10_000)) throw new TimeoutException("Packaged Nephren did not close cleanly.");
                 if (process.ExitCode != 0) throw new IOException($"Packaged Nephren exited with code {process.ExitCode}.");
@@ -44,7 +54,7 @@ internal static class PackageSmoke
                     throw new IOException("Opening a packaged sample modified its contents.");
                 if (Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
                     throw new IOException("Offline package smoke unexpectedly installed game data.");
-                Console.WriteLine("PASS Packaged offline " + (sample ?? "first startup"));
+                Console.WriteLine("PASS Packaged offline " + (scenario ?? "first startup"));
             }
             finally
             {
@@ -58,6 +68,36 @@ internal static class PackageSmoke
                     Directory.Delete(root, recursive: true);
             }
         }
+    }
+
+    private static nint WaitForHelp(Process process)
+    {
+        var timeout = Stopwatch.StartNew();
+        while (timeout.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            nint found = 0;
+            EnumWindows((window,_)=>
+            {
+                GetWindowThreadProcessId(window,out uint owner);
+                if (owner != process.Id) return true;
+                var title = new StringBuilder(512); GetWindowText(window,title,title.Capacity);
+                if (title.ToString() == "Nephren 帮助与环境") found = window;
+                return found == 0;
+            },0);
+            if (found != 0)
+            {
+                try
+                {
+                    var help = AutomationElement.FromHandle(found);
+                    if (help.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem),
+                        new PropertyCondition(AutomationElement.NameProperty,"环境检查"))) is not null) return found;
+                }
+                catch (ElementNotAvailableException) { }
+            }
+            if (process.HasExited) throw new IOException("Packaged process exited while opening help.");
+            Thread.Sleep(150);
+        }
+        throw new TimeoutException("Packaged help did not become accessible.");
     }
 
     private static nint WaitForWindow(Process process, string? expectedDocument)

@@ -18,7 +18,7 @@ public sealed class OperationLog(string directory, string version, int maxBytes 
             byte[] line = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
             {
                 utc = DateTime.UtcNow, version, operationId, phase, elapsedMilliseconds,
-                errorType = error?.GetType().FullName, message = Limit(error?.Message), exception = Limit(error?.ToString())
+                errorType = error?.GetType().FullName, errorCode = error?.HResult, message = Limit(error?.Message), exception = Limit(error?.ToString())
             }) + "\n");
             if (line.Length > maxBytes) return false;
             lock (gate)

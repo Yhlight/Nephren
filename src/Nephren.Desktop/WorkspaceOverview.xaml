@@ -22,8 +22,10 @@
                            Style="{StaticResource MutedLabel}" Margin="0,12,0,20"/>
                 <WrapPanel>
                     <Button Content="新建领主" Tag="new-lord" Click="Action" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+                    <Button Content="从离线示例开始" Tag="sample" Click="Action" Margin="0,0,8,8"/>
                     <Button Content="打开文件" Tag="open" Click="Action" Margin="0,0,8,8"/>
                     <Button Content="导入领主 ZIP" Tag="import" Click="Action" Margin="0,0,8,8"/>
+                    <Button Content="使用指南与环境检查" Tag="support" Click="Action" Margin="0,0,8,8"/>
                 </WrapPanel>
             </StackPanel>
             <StackPanel x:Name="ContentPane" Visibility="Collapsed">

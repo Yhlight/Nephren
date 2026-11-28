@@ -396,6 +396,8 @@ public partial class MainWindow
     private async Task OverviewCommand(string command)
     {
         if (command == "open") { await RunAsync(OpenDialog); return; }
+        if (command == "sample") { await RunAsync(OpenDemoWorkspace); return; }
+        if (command == "support") { await ShowSupportAsync("start"); return; }
         if (command == "new-lord") { NewLordClick(this, EventArgs.Empty); return; }
         if (command == "import") { ImportBundleClick(this, new RoutedEventArgs()); return; }
         if (command == "new-behavior") { await RunAsync(AddBehavior); return; }

@@ -129,7 +129,7 @@ try {
     Invoke-DotnetStep '07-package-smoke' @('run', '--project', 'tests/Nephren.Desktop.Regression', '-c', 'Release', '--no-build', '--no-restore',
         '--', '--package', $unpacked, $commit, $version) -RequireCases
     $info.validation.steps = @($steps.ToArray())
-    $info.validation.packageStartup = 'passed: offline first startup, behavior sample, blueprint sample'
+    $info.validation.packageStartup = 'passed: offline first startup, behavior sample, blueprint sample, public help'
     Write-PackageMetadata
     # Replace only this run's temporary ZIP. Previous published packages are never overwritten.
     [IO.File]::Delete($stagedZip)

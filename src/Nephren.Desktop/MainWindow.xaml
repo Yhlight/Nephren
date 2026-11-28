@@ -340,7 +340,9 @@
         <Border Grid.Row="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0">
             <DockPanel Margin="14,0">
                 <Button x:Name="GameStatus" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
-                        Click="SettingsClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" />
+                        Click="EnvironmentClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" />
+                <Button x:Name="SupportButton" Content="帮助 F1" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
+                        Click="SupportClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="开始使用、环境检查、快捷键、关于和诊断导出。" />
                 <TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="就绪" />
             </DockPanel>
         </Border>

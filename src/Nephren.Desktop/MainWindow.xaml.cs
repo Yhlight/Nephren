@@ -1011,12 +1011,15 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() == true) { Status.Text = "已输出到 " + dialog.Destination; RefreshLibrary(); }
     });
 
-    private async void SettingsClick(object sender, RoutedEventArgs e)
+    private async void SettingsClick(object sender, RoutedEventArgs e) => await ShowSettingsAsync();
+
+    private async Task ShowSettingsAsync(string? focus = null)
     {
         Run(() =>
         {
             var dialog = new SettingsWindow(gamePath ?? configuredGamePath, deployment.DataDirectory, ffmpegPath, workOffline,
-                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace) { Owner = owner }.ShowDialog()) { Owner = DialogOwner };
+                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace) { Owner = owner }.ShowDialog()) { Owner = DialogOwner, SupportRequested = SettingsSupport };
+            dialog.FocusSection(focus);
             if (dialog.ShowDialog() != true)
                 return;
             string? selectedGame = dialog.WorkOffline ? null : GameLibrary.FindInstallation(dialog.GamePath);
@@ -1062,6 +1065,10 @@ public partial class MainWindow : Window
         if (loading || OperationWindow.IsBusy)
             return;
         ModifierKeys modifiers = Keyboard.Modifiers;
+        if (e.Key == Key.F1 && modifiers == ModifierKeys.None)
+        {
+            e.Handled = true; await ShowSupportAsync("start"); return;
+        }
         if (e.Key == Key.S && (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift)))
         {
             e.Handled = true;

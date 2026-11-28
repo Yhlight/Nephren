@@ -381,6 +381,16 @@ internal sealed class CloneWindow : EditorDialog
 
 internal sealed class SettingsWindow : EditorDialog
 {
+    internal Action<Window>? SupportRequested { get; set; }
+    internal void FocusSection(string? section)
+    {
+        void FocusField()
+        {
+            var input = section switch { "game"=>game,"data"=>data,"converter"=>converter,_=>null };
+            if (input is not null) { input.BringIntoView(); input.Focus(); input.SelectAll(); }
+        }
+        if (IsLoaded) FocusField(); else Loaded += (_,_) => FocusField();
+    }
     private readonly TextBox game;
     private readonly TextBox data;
     private readonly TextBox converter;
@@ -442,6 +452,9 @@ internal sealed class SettingsWindow : EditorDialog
             { DiagnosticLog.Error("打开日志目录", problem); ShowError(error, problem.Message); }
         };
         Panel.Children.Add(logs);
+        var environment = new Button { Content = "检查环境与排障…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0,5,0,5) };
+        environment.Click += (_,_) => SupportRequested?.Invoke(this);
+        Panel.Children.Add(environment);
         if (manageStorage is not null)
         {
             var storage = new Button { Content = "存储空间…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 5, 0, 5) };

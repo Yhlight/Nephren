@@ -62,7 +62,12 @@ internal static partial class DesktopRegression
                    ("Blueprint collision and paste drafts survive switching and restart", BlueprintPasteDraft),
                    ("Blueprint menus and clipboard failures preserve data and text input", BlueprintCopyMenus),
                    ("Detached blueprint paste confirms, cancels and shares undo", BlueprintPasteDetached),
-                   ("Blueprint paste preview and toolbar fit compact layouts", BlueprintPasteLayout) })
+                   ("Blueprint paste preview and toolbar fit compact layouts", BlueprintPasteLayout),
+                   ("Offline starter creates a separate editable project and preserves samples", StarterWorkspace),
+                   ("Environment and reviewed diagnostics preserve editor drafts", PublicDiagnosticDrafts),
+                   ("Settings diagnosis returns to the relevant repair field", SettingsEnvironmentRepair),
+                   ("Public help routes and detached ownership preserve the workspace", PublicHelpRouting),
+                   ("Public help tabs and report preview fit compact layouts", PublicHelpLayout) })
         {
             string root = Directory.CreateTempSubdirectory("nephren-desktop-regression-").FullName;
             MainWindow? window = null;

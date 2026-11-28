@@ -172,7 +172,7 @@ public static class GameLibrary
 
 public sealed class GameTemplates : IDisposable
 {
-    private const string VerifiedNativeHash = "FBCB93195FC7EFCA9BDAC5204852EFDD76F9818F59A6711750D77C9CEF2831E2";
+    public const string VerifiedNativeHash = "FBCB93195FC7EFCA9BDAC5204852EFDD76F9818F59A6711750D77C9CEF2831E2";
     private const int NativeTableOffset = 0x404c950;
     private const int NativeRecordBytes = 0x5e4;
 

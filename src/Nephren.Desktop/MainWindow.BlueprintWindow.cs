@@ -96,6 +96,7 @@ public partial class MainWindow
     private async void BlueprintCommandRequested(object? sender, BlueprintCommand command)
     {
         if (loading) return;
+        if (command == BlueprintCommand.Help) { await ShowSupportAsync("start"); return; }
         if (command == BlueprintCommand.Open) { await RunAsync(OpenDialog); return; }
         Run(() => ExecuteBlueprintCommand(command));
     }
