@@ -1,0 +1,84 @@
+<UserControl x:Class="Nephren.Desktop.LordMediaEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <DataTemplate x:Key="MediaRow">
+            <Border Padding="9,7" Margin="0,0,0,6" CornerRadius="5"
+                    BorderBrush="{StaticResource Border}" BorderThickness="1">
+                <StackPanel>
+                    <DockPanel>
+                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" MaxWidth="280">
+                            <Button Content="{Binding AssignLabel}" Click="AssignClick" Margin="5,0,0,3"
+                                    AutomationProperties.Name="{Binding AssignHelp}" ToolTip="{Binding AssignHelp}" />
+                            <Button Content="{Binding PreviewLabel}" Click="PreviewClick" Margin="5,0,0,3"
+                                    IsEnabled="{Binding Installed}" ToolTip="{Binding PreviewHelp}"
+                                    AutomationProperties.Name="{Binding PreviewHelp}" />
+                            <Button Content="停止" Click="StopClick" Margin="5,0,0,3" Visibility="{Binding StopVisibility}"
+                                    AutomationProperties.Name="停止试听" ToolTip="停止当前语音的试听。" />
+                            <Button Content="移除" Click="RemoveClick" Margin="5,0,0,3" IsEnabled="{Binding Installed}" ToolTip="暂存移除此自定义素材，可撤销。保存全部后生效。" />
+                            <Button Content="恢复" Click="RestoreClick" Margin="5,0,0,3" ToolTip="恢复此槽位上次保存的素材，保存全部后生效。" />
+                        </WrapPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Status}" Style="{StaticResource CodeLabel}" ToolTip="{Binding Path}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Text="{Binding Help}" Style="{StaticResource MutedLabel}" Margin="0,4,0,0" />
+                    <DockPanel Margin="0,5,0,0">
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Subtitle}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
+                        <Label Content="字幕" DockPanel.Dock="Left" Padding="0,0,8,0" VerticalAlignment="Center"
+                               Target="{Binding ElementName=SubtitleText}" />
+                        <TextBox x:Name="SubtitleText" Text="{Binding Subtitle.Text, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding CanEditText}" Padding="7,4" MinHeight="29"
+                                 AutomationProperties.Name="{Binding Subtitle.Label}"
+                                 ToolTip="留空可清除这条字幕。使用「保存全部」写入修改。" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Message}" Style="{StaticResource MutedLabel}" Margin="0,4,0,0"
+                               Visibility="{Binding MessageVisibility}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock x:Name="Unavailable" Text="打开自定义领主工作区即可管理媒体，无需先选择行为配置。"
+                   Style="{StaticResource MutedLabel}" Margin="7,3,7,8" />
+        <StackPanel x:Name="MediaContent" Visibility="Collapsed">
+            <TextBlock Text="录音、表情、字幕和称号均先暂存，保存全部后统一写入领主目录。"
+                       Style="{StaticResource MutedLabel}" Margin="0,0,0,6" />
+            <DockPanel Margin="0,0,0,7">
+                <Button Content="转码设置…" DockPanel.Dock="Right" Click="ConverterSettingsClick"
+                        Style="{StaticResource QuietButton}" Margin="6,0,0,0" />
+                <TextBlock x:Name="ConverterStatus" Style="{StaticResource MutedLabel}" VerticalAlignment="Center" />
+            </DockPanel>
+            <WrapPanel Margin="0,0,0,5">
+                <Button Content="批量导入语音…" Click="ImportClick" Margin="0,0,6,4"
+                        ToolTip="按游戏事件文件名导入缺少的 WAV，保留已有语音。" />
+                <Button Content="打开素材目录" Click="OpenDirectoryClick" Margin="0,0,8,4"
+                        ToolTip="打开当前领主的 CustomMedia 目录。" />
+                <TextBlock x:Name="Availability" Style="{StaticResource MutedLabel}" Margin="0,6,0,4" />
+            </WrapPanel>
+            <DockPanel Margin="0,0,0,7">
+                <CheckBox x:Name="OnlyMissing" DockPanel.Dock="Right" Content="仅看未设置" Margin="8,0,0,0"
+                          VerticalAlignment="Center" Checked="FilterChanged" Unchecked="FilterChanged" />
+                <TextBox x:Name="MediaSearch" AutomationProperties.Name="搜索媒体事件" TextChanged="FilterChanged"
+                         ToolTip="按事件、触发说明或文件名搜索，例如挑衅或 TAUNT。" Padding="7,4" />
+            </DockPanel>
+            <TextBlock x:Name="Note" Style="{StaticResource MutedLabel}" Margin="0,0,0,5" Visibility="Collapsed" />
+            <TextBlock x:Name="NoMatches" Text="没有符合筛选条件的事件。" Style="{StaticResource MutedLabel}" Visibility="Collapsed" />
+            <StackPanel x:Name="SpeechSection">
+                <TextBlock Text="语音事件" FontWeight="SemiBold" Margin="1,0,0,6" />
+                <ItemsControl x:Name="SpeechRows" ItemTemplate="{StaticResource MediaRow}" />
+            </StackPanel>
+            <StackPanel x:Name="VideoSection">
+                <TextBlock Text="表情视频" FontWeight="SemiBold" Margin="1,5,0,6" />
+                <ItemsControl x:Name="VideoRows" ItemTemplate="{StaticResource MediaRow}" />
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

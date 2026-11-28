@@ -1,0 +1,55 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+
+namespace Nephren.Desktop;
+
+internal static class ContextActions
+{
+    public static void Add(ContextMenu menu, string label, RoutedEventHandler handler, bool enabled = true)
+    {
+        var item = new MenuItem { Header = label, IsEnabled = enabled };
+        item.Click += handler;
+        menu.Items.Add(item);
+    }
+
+    public static void FileMenu(ContextMenu menu, Action<string> execute, bool blueprint, bool savedDirectoryExists)
+    {
+        menu.Items.Clear();
+        Item("打开", "open", "Enter");
+        if (blueprint) Item("在独立窗口中打开", "open-detached");
+        menu.Items.Add(new Separator());
+        Item("复制文件", "copy");
+        Item("重命名…", "rename", "F2");
+        Item("另存副本…", "save-as");
+        menu.Items.Add(new Separator());
+        Item("移除文件…", "delete", "Delete");
+        Item("恢复文件或素材…", "recover");
+        menu.Items.Add(new Separator());
+        Item("打开保存目录", "open-directory", enabled: savedDirectoryExists);
+        Item("复制保存路径", "copy-path");
+
+        void Item(string label, string command, string? gesture = null, bool enabled = true)
+        {
+            var item = new MenuItem { Header = label, Tag = command, InputGestureText = gesture ?? "", IsEnabled = enabled };
+            if (!enabled) { item.ToolTip = "保存目录尚不存在，保存全部后可打开。"; ToolTipService.SetShowOnDisabled(item, true); }
+            item.Click += (_, _) => execute(command);
+            menu.Items.Add(item);
+        }
+    }
+
+    public static void SelectRow(ListBox list, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source &&
+            ItemsControl.ContainerFromElement(list, source) is ListBoxItem { IsSelected: false } row)
+            list.SelectedItem = row.Content;
+    }
+
+    public static void OpenBelow(ContextMenu menu, FrameworkElement target)
+    {
+        menu.PlacementTarget = target;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+}

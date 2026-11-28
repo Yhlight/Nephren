@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <StartupObject>DesktopRegression</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Nephren.Desktop/Nephren.Desktop.csproj" />
+    <None Include="../../src/Nephren.Desktop/App.xaml" Link="TestTheme.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nephren.Regression/Samples/IndustryDemo.lordjson" Link="Sample.lordjson" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

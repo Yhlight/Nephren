@@ -1,0 +1,30 @@
+{
+  "lord": {
+    "opponent_type": 1,
+    "opponent_type_for_speech": 1,
+    "lord_gfx_type": 0,
+    "lord_hps_percent": 100,
+    "extract_stone_ratio": 25,
+    "max_quarries": 0,
+    "extract_iron_ratio": 6,
+    "max_mines": 2,
+    "extract_pitch_ratio": 0,
+    "max_pitch_dugouts": 0,
+    "people_to_farm_ratio": 4,
+    "max_farms": 17,
+    "farm_types": [32, 0, 30, 0, 0, 0, 0, 0],
+    "sell_all": [7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "chance_of_defensive": [0, 0, 0],
+    "chance_of_harrasment": [0, 0, 0],
+    "chance_of_seiging": [0, 0, 0],
+    "troop_production_rate": [0, 0, 0],
+    "defensive_troops": [0, 0, 0, 0, 0, 0, 0, 0],
+    "harrasment_troops": [0, 0, 0, 0, 0, 0, 0, 0],
+    "harrasment_machines": [0, 0, 0, 0, 0, 0, 0, 0],
+    "siege_wall_troops": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "siege_machines": [0, 0, 0, 0, 0, 0, 0, 0],
+    "starting_troops_normal": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "starting_troops_crusader": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "starting_troops_deathmatch": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  }
+}

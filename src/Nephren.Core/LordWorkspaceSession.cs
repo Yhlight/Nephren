@@ -1,0 +1,623 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace Nephren.Core;
+
+public sealed record WorkspaceFile(Guid Id, string Path, string Hash);
+public sealed record WorkspaceChange(Guid Id, string Path, string Description);
+public sealed record LordWorkspaceSnapshot(Guid Id, string Name, bool IsCustom, IReadOnlyList<WorkspaceFile> Files, string BlobDirectory)
+{
+    public byte[] Read(WorkspaceFile file)
+    {
+        if (file.Hash.Length != 64 || !file.Hash.All(char.IsAsciiHexDigit)) throw new InvalidDataException("暂存内容指纹无效。");
+        byte[] bytes = File.ReadAllBytes(System.IO.Path.Combine(BlobDirectory, file.Hash));
+        if (Convert.ToHexString(SHA256.HashData(bytes)) != file.Hash) throw new InvalidDataException("暂存内容已损坏，请保留工作副本并重新导入原文件。");
+        return bytes;
+    }
+    public string ReadText(WorkspaceFile file)
+    {
+        using var reader = new StreamReader(new MemoryStream(Read(file)), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
+    }
+}
+public sealed record WorkspaceRecovery(string Directory, string Name, DateTime UpdatedUtc);
+public sealed class WorkspaceReloadEventArgs(bool preserveDrafts) : EventArgs
+{
+    public bool PreserveDrafts { get; } = preserveDrafts;
+}
+
+/// <summary>A lord's editable copy. Only WorkspaceCommitService writes back to the source library.</summary>
+public sealed class LordWorkspaceSession : IDisposable
+{
+    private sealed record Checkpoint(int Version, Guid Id, string DataDirectory, string? OriginalName, bool IsCustom,
+        string Name, WorkspaceFile[] Baseline, WorkspaceFile[] Files, string PendingState, bool IsNew);
+    private readonly List<LordWorkspaceSnapshot> history = [];
+    private readonly Dictionary<Guid, GameDocument> documents = [];
+    private readonly Dictionary<GameDocument, Guid> documentIds = [];
+    private readonly Dictionary<string, Guid> fileIds = new(StringComparer.OrdinalIgnoreCase);
+    private WorkspaceFile[] baseline = [];
+    private int revision;
+    private bool restoring;
+    private bool disposed;
+    private string pendingState = "";
+    private readonly FileStream lease;
+
+    private LordWorkspaceSession(string dataDirectory, string name, bool custom, string cacheDirectory)
+    {
+        DataDirectory = System.IO.Path.GetFullPath(dataDirectory);
+        CacheDirectory = System.IO.Path.GetFullPath(cacheDirectory);
+        Directory.CreateDirectory(CacheDirectory);
+        lease = new FileStream(System.IO.Path.Combine(CacheDirectory, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Delete);
+        Name = name;
+        IsCustom = custom;
+        Id = Guid.NewGuid();
+        Directory.CreateDirectory(BlobDirectory);
+        WorkingDeployment = new LordDeployment(System.IO.Path.Combine(CacheDirectory, "working"));
+        _ = WorkingDeployment.Destination(name, custom);
+    }
+
+    public Guid Id { get; private set; }
+    public string DataDirectory { get; }
+    public string CacheDirectory { get; }
+    public string BlobDirectory => System.IO.Path.Combine(CacheDirectory, "blobs");
+    public string Name { get; private set; }
+    public string? OriginalName { get; private set; }
+    public bool IsCustom { get; }
+    public bool IsNew { get; private set; }
+    public LordDeployment WorkingDeployment { get; }
+    public LocalLord Owner => new(Name, IsCustom, WorkingDeployment.Destination(Name, IsCustom));
+    public string TargetDirectory => new LordDeployment(DataDirectory).Destination(Name, IsCustom);
+    public IReadOnlyList<WorkspaceFile> Baseline => baseline;
+    public LordWorkspaceSnapshot Snapshot => Current;
+    public bool CanUndo => revision > 0;
+    public bool CanRedo => revision + 1 < history.Count;
+    public bool IsDirty => IsNew || OriginalName is not null && Name != OriginalName || !Equivalent(Current.Files, baseline) || pendingState.Length != 0;
+    public string PendingState => pendingState;
+    public event EventHandler? Changed;
+    public event EventHandler<WorkspaceReloadEventArgs>? Reloaded;
+    private LordWorkspaceSnapshot Current => history[revision];
+
+    public static string DefaultCacheRoot => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nephren", "workspaces");
+
+    public static LordWorkspaceSession Open(string dataDirectory, LocalLord owner, string? cacheRoot = null)
+    {
+        if (!Directory.Exists(owner.Directory)) throw new DirectoryNotFoundException("领主目录已不存在，请刷新资源库。");
+        var session = Make(dataDirectory, owner.Name, owner.IsCustom, cacheRoot);
+        session.OriginalName = owner.Name;
+        CopyTree(owner.Directory, session.Owner.Directory);
+        if (owner.IsCustom)
+            CopyTree(new LordDeployment(dataDirectory).MediaDirectory(owner.Name), session.WorkingDeployment.MediaDirectory(owner.Name));
+        session.Initialize();
+        return session;
+    }
+
+    public static LordWorkspaceSession Create(string dataDirectory, string name, LordDocument lord, CastleDocument castle,
+        string? avatar = null, string? cacheRoot = null)
+    {
+        var session = Make(dataDirectory, name, true, cacheRoot);
+        session.WorkingDeployment.CreateCustom(name, lord, castle, avatar);
+        session.IsNew = true;
+        session.Initialize();
+        session.baseline = [];
+        session.SaveCheckpoint();
+        return session;
+    }
+
+    public static LordWorkspaceSession Import(string dataDirectory, string archive, string? cacheRoot = null)
+    {
+        string cache = NewCache(cacheRoot);
+        var staging = new LordDeployment(System.IO.Path.Combine(cache, "working"));
+        string installed = staging.ImportZip(archive);
+        var session = new LordWorkspaceSession(dataDirectory, System.IO.Path.GetFileName(installed), true, cache) { IsNew = true };
+        session.Initialize();
+        session.baseline = [];
+        session.SaveCheckpoint();
+        return session;
+    }
+
+    public static LordWorkspaceSession Clone(string dataDirectory, LordWorkspaceSnapshot snapshot, string name, string? cacheRoot = null)
+    {
+        var session = Make(dataDirectory, name, true, cacheRoot);
+        foreach (var file in snapshot.Files.Where(file => !file.Path.EndsWith(".data", StringComparison.OrdinalIgnoreCase) &&
+                     !file.Path.EndsWith(".ldata", StringComparison.OrdinalIgnoreCase)))
+            session.WriteWorking(file.Path, snapshot.Read(file));
+        session.IsNew = true;
+        session.Initialize();
+        session.baseline = [];
+        session.SaveCheckpoint();
+        return session;
+    }
+
+    public static LordWorkspaceSession FromArchived(string dataDirectory, ArchivedCustomLord archived, string name, string? cacheRoot = null)
+    {
+        if (!Guid.TryParseExact(archived.Key, "N", out _)) throw new InvalidDataException("恢复记录无效。");
+        var session = Make(dataDirectory, name, true, cacheRoot);
+        string source = System.IO.Path.Combine(dataDirectory, ".nephren-trash", archived.Key);
+        string lord = System.IO.Path.Combine(source, "CustomLords", archived.Name);
+        if (!Directory.Exists(lord)) throw new DirectoryNotFoundException("找不到领主恢复记录。");
+        CopyTree(lord, session.Owner.Directory);
+        CopyTree(System.IO.Path.Combine(source, "CustomMedia", archived.Name), session.WorkingDeployment.MediaDirectory(name));
+        session.IsNew = true;
+        session.Initialize();
+        session.baseline = [];
+        session.SaveCheckpoint();
+        return session;
+    }
+
+    private static LordWorkspaceSession Make(string root, string name, bool custom, string? cacheRoot) => new(root, name, custom, NewCache(cacheRoot));
+    private static string NewCache(string? root)
+    {
+        string path = System.IO.Path.Combine(root ?? DefaultCacheRoot, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    private void Initialize()
+    {
+        var snapshot = Scan();
+        baseline = snapshot.Files.ToArray();
+        history.Add(snapshot);
+        SaveCheckpoint();
+    }
+
+    public LordWorkspaceSnapshot CaptureSnapshot()
+    {
+        Capture("编辑内容");
+        return Current;
+    }
+
+    public GameDocument OpenDocument(string path)
+    {
+        string relative = RelativePath(path);
+        var file = Current.Files.FirstOrDefault(file => file.Path.Equals(relative, StringComparison.OrdinalIgnoreCase))
+            ?? throw new FileNotFoundException("工作副本中没有此文件。", path);
+        if (documents.TryGetValue(file.Id, out var existing)) return existing;
+        GameDocument document = relative.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase)
+            ? LordDocument.Load(Resolve(relative)) : CastleDocument.Load(Resolve(relative));
+        documents.Add(file.Id, document);
+        documentIds.Add(document, file.Id);
+        document.Changed += DocumentChanged;
+        return document;
+    }
+
+    private void DocumentChanged(object? sender, EventArgs e)
+    {
+        if (restoring || sender is not GameDocument document || !documentIds.TryGetValue(document, out Guid id)) return;
+        var file = Current.Files.FirstOrDefault(file => file.Id == id);
+        if (file is null) return;
+        WriteWorking(file.Path, Encoding.UTF8.GetBytes(document.ToJson()));
+        Capture("编辑 " + System.IO.Path.GetFileName(file.Path));
+    }
+
+    public void SetPendingState(string state)
+    {
+        if (state == pendingState) return;
+        pendingState = state;
+        SaveCheckpoint();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Capture(string description)
+    {
+        if (restoring || disposed) return;
+        var next = Scan();
+        if (history.Count != 0 && next.Name == Current.Name && Equivalent(next.Files, Current.Files)) return;
+        history.RemoveRange(revision + 1, Math.Max(0, history.Count - revision - 1));
+        history.Add(next);
+        if (history.Count > 65) history.RemoveAt(0);
+        revision = history.Count - 1;
+        SaveCheckpoint();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public IReadOnlyList<WorkspaceChange> Changes()
+    {
+        var result = new List<WorkspaceChange>();
+        if (IsNew) result.Add(new(Id, Name, "新领主，尚未保存"));
+        else if (OriginalName is not null && Name != OriginalName) result.Add(new(Id, Name, $"领主改名：{OriginalName} → {Name}"));
+        var before = baseline.ToDictionary(file => file.Id);
+        foreach (var file in Current.Files)
+        {
+            if (!before.Remove(file.Id, out var original)) result.Add(new(file.Id, file.Path, "新增"));
+            else if (original.Path != file.Path) result.Add(new(file.Id, file.Path, $"改名：{original.Path} → {file.Path}"));
+            else if (original.Hash != file.Hash) result.Add(new(file.Id, file.Path, "修改"));
+        }
+        result.AddRange(before.Values.Select(file => new WorkspaceChange(file.Id, file.Path, "移除")));
+        return result;
+    }
+
+    public string AddDocument(GameDocument document, string fileName)
+    {
+        string extension = document is LordDocument ? ".lordjson" : ".aivjson";
+        string leaf = UniqueName("lord/" + EnsureExtension(fileName, extension));
+        WriteWorking(leaf, Encoding.UTF8.GetBytes(document.ToJson()));
+        Capture("新建文件");
+        return Resolve(leaf);
+    }
+
+    public string CopyFile(string path)
+    {
+        string relative = RelativePath(path);
+        string name = System.IO.Path.GetFileNameWithoutExtension(relative) + " 副本" + System.IO.Path.GetExtension(relative);
+        string target = UniqueName("lord/" + name);
+        WriteWorking(target, File.ReadAllBytes(Resolve(relative)));
+        Capture("复制文件");
+        return Resolve(target);
+    }
+
+    public string RenameFile(string path, string name)
+    {
+        string relative = RelativePath(path);
+        if (!relative.StartsWith("lord/", StringComparison.Ordinal)) throw new InvalidDataException("请在媒体槽位管理素材。");
+        name = EnsureExtension(name, System.IO.Path.GetExtension(relative));
+        string target = "lord/" + name;
+        if (relative == target) return Resolve(relative);
+        if (!relative.Equals(target, StringComparison.OrdinalIgnoreCase) && File.Exists(Resolve(target)))
+            throw new IOException("同名文件已存在。");
+        Guid id = fileIds[relative];
+        if (documents.Remove(id, out var document))
+        {
+            document.Changed -= DocumentChanged;
+            documentIds.Remove(document);
+        }
+        string temporary = Resolve("lord/.rename-" + Guid.NewGuid().ToString("N"));
+        File.Move(Resolve(relative), temporary);
+        try { File.Move(temporary, Resolve(target)); }
+        catch { File.Move(temporary, Resolve(relative)); throw; }
+        fileIds.Remove(relative);
+        fileIds[target] = id;
+        Capture("文件改名");
+        Reloaded?.Invoke(this, new(true));
+        return Resolve(target);
+    }
+
+    public void RemoveFile(string path)
+    {
+        string relative = RelativePath(path);
+        File.Delete(Resolve(relative));
+        Capture("移除文件");
+        Reloaded?.Invoke(this, new(true));
+    }
+
+    public void Rename(string name)
+    {
+        if (!IsCustom) throw new InvalidDataException("内置领主目录不可改名，请创建自定义副本。");
+        _ = WorkingDeployment.Destination(name, true);
+        if (Name == name) return;
+        MoveWorkingName(name);
+        Capture("领主改名");
+        ClearDocuments();
+        Reloaded?.Invoke(this, new(true));
+    }
+
+    public void RestoreFile(Guid id)
+    {
+        var original = baseline.FirstOrDefault(file => file.Id == id) ?? throw new InvalidDataException("此项没有已保存版本。");
+        var current = Current.Files.FirstOrDefault(file => file.Id == id);
+        if (Current.Files.Any(file => file.Id != id && file.Path.Equals(original.Path, StringComparison.OrdinalIgnoreCase)))
+            throw new IOException("原文件名已被另一项使用，请先为该项改名。");
+        byte[] bytes = Current.Read(original);
+        if (current is not null && current.Path != original.Path) File.Delete(Resolve(current.Path));
+        WriteWorking(original.Path, bytes);
+        fileIds[original.Path] = id;
+        ClearDocuments();
+        Capture("恢复已保存版本");
+        Reloaded?.Invoke(this, new(true));
+    }
+
+    public void PutFile(string relative, ReadOnlySpan<byte> bytes)
+    {
+        WriteWorking(relative, bytes);
+        Capture("恢复文件");
+        Reloaded?.Invoke(this, new(true));
+    }
+
+    public void ReplaceContents(LordWorkspaceSnapshot source)
+    {
+        var replacement = source with { Id = Id, Name = Name, IsCustom = IsCustom,
+            Files = source.Files.Where(file => !file.Path.EndsWith(".data", StringComparison.OrdinalIgnoreCase) &&
+                !file.Path.EndsWith(".ldata", StringComparison.OrdinalIgnoreCase)).ToArray() };
+        ClearDocuments();
+        Apply(replacement);
+        Capture("替换作品内容");
+        Reloaded?.Invoke(this, new(true));
+    }
+
+    public void Undo() { if (CanUndo) Restore(revision - 1); }
+    public void Redo() { if (CanRedo) Restore(revision + 1); }
+    private void Restore(int index)
+    {
+        restoring = true;
+        try
+        {
+            ClearDocuments();
+            Apply(history[index]);
+            revision = index;
+            pendingState = "";
+            SaveCheckpoint();
+        }
+        finally { restoring = false; }
+        Reloaded?.Invoke(this, new(false));
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal void AcceptCommitted()
+    {
+        OriginalName = Name;
+        IsNew = false;
+        baseline = Current.Files.ToArray();
+        pendingState = "";
+        foreach (var document in documents.Values) document.AcceptSavedCopy();
+        SaveCheckpoint();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Discard()
+    {
+        restoring = true;
+        try
+        {
+            ClearDocuments();
+            Apply(new(Id, OriginalName ?? Name, IsCustom, baseline, BlobDirectory));
+            IsNew = false;
+            pendingState = "";
+            history.Clear();
+            history.Add(Scan());
+            revision = 0;
+            SaveCheckpoint();
+        }
+        finally { restoring = false; }
+        Reloaded?.Invoke(this, new(false));
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public string Resolve(string relative)
+    {
+        string[] parts = relative.Replace('\\', '/').Split('/');
+        if (parts.Length < 2 || parts[0] is not ("lord" or "media") || parts.Skip(1).Any(part => part is "" or "." or ".." || part.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0))
+            throw new InvalidDataException("工作文件位置无效。");
+        string root = parts[0] == "lord" ? Owner.Directory : WorkingDeployment.MediaDirectory(Name);
+        return System.IO.Path.Combine([root, .. parts.Skip(1)]);
+    }
+
+    public string RelativePath(string path)
+    {
+        foreach (var (prefix, root) in new[] { ("lord/", Owner.Directory), ("media/", WorkingDeployment.MediaDirectory(Name)) })
+        {
+            string relative = System.IO.Path.GetRelativePath(root, System.IO.Path.GetFullPath(path));
+            if (!System.IO.Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                return prefix + relative.Replace('\\', '/');
+        }
+        throw new InvalidDataException("文件不属于当前工作副本。");
+    }
+
+    public bool Owns(string? path)
+    {
+        if (path is null) return false;
+        try { _ = RelativePath(path); return true; }
+        catch (InvalidDataException) { return false; }
+    }
+
+    public string DisplayPath(string path)
+    {
+        if (!Owns(path)) return path;
+        string relative = RelativePath(path);
+        string root = relative.StartsWith("lord/", StringComparison.Ordinal) ? TargetDirectory : new LordDeployment(DataDirectory).MediaDirectory(Name);
+        return System.IO.Path.Combine(root, relative[(relative.IndexOf('/') + 1)..]);
+    }
+
+    private void Apply(LordWorkspaceSnapshot snapshot)
+    {
+        // Verify every blob before changing any working file.
+        foreach (var file in snapshot.Files) { _ = Resolve(file.Path); _ = snapshot.Read(file); }
+        if (Name != snapshot.Name) MoveWorkingName(snapshot.Name);
+        var desired = snapshot.Files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
+        foreach (var file in EnumerateWorking())
+            if (!desired.ContainsKey(file.Relative)) File.Delete(file.FullPath);
+        fileIds.Clear();
+        foreach (var file in snapshot.Files)
+        {
+            WriteWorking(file.Path, snapshot.Read(file));
+            fileIds[file.Path] = file.Id;
+        }
+    }
+
+    private void MoveWorkingName(string next)
+    {
+        string previous = Name;
+        var moved = new List<(string From, string To)>();
+        try
+        {
+            foreach (var pair in new[] { (WorkingDeployment.Destination(previous, IsCustom), WorkingDeployment.Destination(next, IsCustom)),
+                         (WorkingDeployment.MediaDirectory(previous), WorkingDeployment.MediaDirectory(next)) })
+            {
+                if (!Directory.Exists(pair.Item1)) continue;
+                string temporary = pair.Item1 + ".rename-" + Guid.NewGuid().ToString("N");
+                Directory.Move(pair.Item1, temporary);
+                try { Directory.Move(temporary, pair.Item2); }
+                catch { Directory.Move(temporary, pair.Item1); throw; }
+                moved.Add((pair.Item1, pair.Item2));
+            }
+        }
+        catch
+        {
+            foreach (var pair in moved.AsEnumerable().Reverse())
+            {
+                string temporary = pair.To + ".rollback-" + Guid.NewGuid().ToString("N");
+                Directory.Move(pair.To, temporary);
+                Directory.Move(temporary, pair.From);
+            }
+            throw;
+        }
+        Name = next;
+    }
+
+    private LordWorkspaceSnapshot Scan()
+    {
+        var files = new List<WorkspaceFile>();
+        foreach (var (relative, fullPath) in EnumerateWorking())
+        {
+            using var input = File.OpenRead(fullPath);
+            string hash = Convert.ToHexString(SHA256.HashData(input));
+            string blob = System.IO.Path.Combine(BlobDirectory, hash);
+            if (!File.Exists(blob)) File.Copy(fullPath, blob);
+            if (!fileIds.TryGetValue(relative, out Guid id)) fileIds[relative] = id = Guid.NewGuid();
+            files.Add(new(id, relative, hash));
+        }
+        return new(Id, Name, IsCustom, files.OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray(), BlobDirectory);
+    }
+
+    private IEnumerable<(string Relative, string FullPath)> EnumerateWorking()
+    {
+        foreach (var (prefix, root) in new[] { ("lord/", Owner.Directory), ("media/", WorkingDeployment.MediaDirectory(Name)) })
+        {
+            if (!Directory.Exists(root)) continue;
+            foreach (string path in SafeFiles(root))
+                yield return (prefix + System.IO.Path.GetRelativePath(root, path).Replace('\\', '/'), path);
+        }
+    }
+
+    internal static IEnumerable<string> SafeFiles(string root)
+    {
+        if (File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("领主目录不能是外部链接。");
+        foreach (string directory in Directory.EnumerateDirectories(root))
+            foreach (string file in SafeFiles(directory)) yield return file;
+        foreach (string file in Directory.EnumerateFiles(root))
+        {
+            if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("领主文件不能是外部链接。");
+            yield return file;
+        }
+    }
+
+    internal static void CopyTree(string source, string target)
+    {
+        if (!Directory.Exists(source)) return;
+        foreach (string path in SafeFiles(source))
+        {
+            string destination = System.IO.Path.Combine(target, System.IO.Path.GetRelativePath(source, path));
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(destination)!);
+            File.Copy(path, destination, false);
+        }
+        Directory.CreateDirectory(target);
+    }
+
+    private void WriteWorking(string relative, ReadOnlySpan<byte> bytes)
+    {
+        string path = Resolve(relative);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        AtomicFile.WriteBytes(path, bytes, overwrite: true);
+    }
+
+    private string UniqueName(string relative)
+    {
+        string candidate = relative;
+        for (int index = 2; File.Exists(Resolve(candidate)); index++)
+            candidate = System.IO.Path.ChangeExtension(relative, null) + " " + index + System.IO.Path.GetExtension(relative);
+        return candidate;
+    }
+
+    private static string EnsureExtension(string name, string extension)
+    {
+        name = name.Trim();
+        if (!name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) name += extension;
+        _ = new LordDeployment(System.IO.Path.GetTempPath()).Destination(name, true);
+        return name;
+    }
+
+    private static bool Equivalent(IReadOnlyList<WorkspaceFile> left, IReadOnlyList<WorkspaceFile> right) =>
+        left.Count == right.Count && left.OrderBy(file => file.Path, StringComparer.Ordinal).SequenceEqual(right.OrderBy(file => file.Path, StringComparer.Ordinal));
+
+    private void SaveCheckpoint()
+    {
+        if (history.Count == 0) return;
+        AtomicFile.WriteText(System.IO.Path.Combine(CacheDirectory, "workspace.json"), JsonSerializer.Serialize(new Checkpoint(1, Id, DataDirectory,
+            OriginalName, IsCustom, Name, baseline, Current.Files.ToArray(), pendingState, IsNew)), overwrite: true);
+    }
+
+    public static IReadOnlyList<WorkspaceRecovery> Recoverable(string? cacheRoot = null)
+    {
+        string root = cacheRoot ?? DefaultCacheRoot;
+        if (!Directory.Exists(root)) return [];
+        var result = new List<WorkspaceRecovery>();
+        foreach (string directory in Directory.EnumerateDirectories(root))
+        {
+            try
+            {
+                string path = System.IO.Path.Combine(directory, "workspace.json");
+                if (!File.Exists(path)) continue;
+                using var cacheLease = new FileStream(System.IO.Path.Combine(directory, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Delete);
+                var value = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllText(path));
+                if (value is { Version: 1 } && (value.IsNew || value.OriginalName is not null && value.Name != value.OriginalName || value.PendingState.Length != 0 || !Equivalent(value.Files, value.Baseline)))
+                    result.Add(new(directory, value.Name, File.GetLastWriteTimeUtc(path)));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+        }
+        return result.OrderByDescending(item => item.UpdatedUtc).ToArray();
+    }
+
+    public static void CleanupSavedCaches(string? cacheRoot = null)
+    {
+        string root = cacheRoot ?? DefaultCacheRoot;
+        if (!Directory.Exists(root)) return;
+        foreach (string directory in Directory.EnumerateDirectories(root))
+        {
+            if (!Guid.TryParseExact(System.IO.Path.GetFileName(directory), "N", out _)) continue;
+            try
+            {
+                string path = System.IO.Path.Combine(directory, "workspace.json");
+                if (!File.Exists(path) || File.GetLastWriteTimeUtc(path) > DateTime.UtcNow.AddDays(-7)) continue;
+                using var cacheLease = new FileStream(System.IO.Path.Combine(directory, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Delete);
+                var checkpoint = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllText(path));
+                if (checkpoint is not { Version: 1, IsNew: false, PendingState.Length: 0 } || checkpoint.OriginalName is not null && checkpoint.Name != checkpoint.OriginalName || !Equivalent(checkpoint.Files, checkpoint.Baseline)) continue;
+                _ = SafeFiles(directory).ToArray();
+                Directory.Delete(directory, recursive: true);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+        }
+    }
+
+    public static LordWorkspaceSession Recover(string directory)
+    {
+        var checkpoint = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllText(System.IO.Path.Combine(directory, "workspace.json")))
+            ?? throw new InvalidDataException("工作副本恢复记录无效。");
+        if (checkpoint.Version != 1) throw new InvalidDataException("工作副本版本尚不支持。");
+        var session = new LordWorkspaceSession(checkpoint.DataDirectory, checkpoint.Name, checkpoint.IsCustom, directory)
+        {
+            Id = checkpoint.Id, OriginalName = checkpoint.OriginalName, baseline = checkpoint.Baseline,
+            pendingState = checkpoint.PendingState, IsNew = checkpoint.IsNew
+        };
+        try
+        {
+            var snapshot = new LordWorkspaceSnapshot(session.Id, checkpoint.Name, checkpoint.IsCustom, checkpoint.Files, session.BlobDirectory);
+            foreach (var file in checkpoint.Files.Concat(checkpoint.Baseline)) { _ = session.Resolve(file.Path); _ = snapshot.Read(file); }
+            if (checkpoint.OriginalName is { } original && (original != checkpoint.Name || !Equivalent(checkpoint.Baseline, checkpoint.Files)))
+            {
+                session.history.Add(new(session.Id, original, checkpoint.IsCustom, checkpoint.Baseline, session.BlobDirectory));
+                session.revision = 1;
+            }
+            session.history.Add(snapshot);
+            session.Apply(snapshot);
+            return session;
+        }
+        catch { session.lease.Dispose(); throw; }
+    }
+
+    private void ClearDocuments()
+    {
+        foreach (var document in documents.Values) document.Changed -= DocumentChanged;
+        documents.Clear();
+        documentIds.Clear();
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        SaveCheckpoint();
+        ClearDocuments();
+        lease.Dispose();
+        disposed = true;
+    }
+}
+

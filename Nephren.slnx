@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Nephren.Core/Nephren.Core.csproj" />
+  <Project Path="src/Nephren.Desktop/Nephren.Desktop.csproj" />
+  <Project Path="tests/Nephren.Regression/Nephren.Regression.csproj" />
+  <Project Path="tests/Nephren.Desktop.Regression/Nephren.Desktop.Regression.csproj" />
+</Solution>

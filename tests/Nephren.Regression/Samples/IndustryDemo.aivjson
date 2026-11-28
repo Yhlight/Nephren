@@ -1,0 +1,9 @@
+{
+  "pauseDelayAmount": 100,
+  "frames": [
+    {"itemType": 61, "tilePositionOfsets": [5544], "shouldPause": false},
+    {"itemType": 99, "tilePositionOfsets": [7732, 7733], "shouldPause": false},
+    {"itemType": 74, "tilePositionOfsets": [1121], "shouldPause": false}
+  ],
+  "miscItems": []
+}

@@ -1,0 +1,330 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace Nephren.Core;
+
+public sealed record WorkspaceWrite(string Source, string Target, string Action);
+public sealed record ArchivedWorkspaceFile(string Key, string Owner, string Path, string ContentPath, DateTime SavedUtc);
+
+/// <summary>Recoverable directory replacement. The journal is shared by all Nephren publishers.</summary>
+public sealed class WorkspaceCommitService
+{
+    private sealed record Target(string? Source, string Destination, string Slot, Dictionary<string, string> After);
+    private sealed record Journal(int Version, string Name, string? OriginalName, bool Custom, bool Committed, Target[] Targets);
+    private sealed record ArchiveManifest(string Name, string? OriginalName, bool Custom, DateTime SavedUtc, Target[] Targets);
+    private const string PendingName = ".nephren-workspace-pending";
+    public Action<int>? CommitStep { get; set; }
+
+    public IReadOnlyList<WorkspaceWrite> Preview(LordWorkspaceSession session) => session.Changes().Select(change =>
+        new WorkspaceWrite(change.Path, TargetPath(session, change.Path), change.Description)).ToArray();
+
+    private static string TargetPath(LordWorkspaceSession session, string relative)
+    {
+        if (!relative.StartsWith("lord/", StringComparison.Ordinal) && !relative.StartsWith("media/", StringComparison.Ordinal)) return session.TargetDirectory;
+        string root = relative.StartsWith("lord/", StringComparison.Ordinal) ? session.TargetDirectory : new LordDeployment(session.DataDirectory).MediaDirectory(session.Name);
+        return Path.Combine(root, relative[(relative.IndexOf('/') + 1)..]);
+    }
+
+    public void Commit(LordWorkspaceSession session, string? expectedTargetFingerprint = null)
+    {
+        var snapshot = session.CaptureSnapshot();
+        if (session.PendingState.Length != 0) throw new InvalidOperationException("请先处理尚未提交的输入或绘图草稿。");
+        if (!session.IsDirty) return;
+        ValidateDocuments(snapshot, complete: false);
+        var deployment = new LordDeployment(session.DataDirectory);
+        using var publicationLock = deployment.AcquireWorkspaceLock();
+        if (expectedTargetFingerprint is not null && TargetFingerprint(session.DataDirectory, session.Name) != expectedTargetFingerprint)
+            throw new IOException("输出目标在预览后已变化，请重新打开输出预览。当前作品仍保留。");
+        CheckBaseline(session);
+        string pending = Path.Combine(session.DataDirectory, PendingName);
+        if (Directory.Exists(pending)) throw new IOException("仍有上次写入需要恢复。");
+        var targets = new List<Target>();
+        foreach (string kind in session.IsCustom ? new[] { "lord", "media" } : new[] { "lord" })
+        {
+            string root = kind == "lord" ? session.IsCustom ? "CustomLords" : "ExtendedLords" : "CustomMedia";
+            string? source = session.OriginalName is null ? null : root + "/" + session.OriginalName;
+            string destination = root + "/" + session.Name;
+            string path = ResolveTarget(session.DataDirectory, destination);
+            if ((source is null || !source.Equals(destination, StringComparison.OrdinalIgnoreCase)) && (Directory.Exists(path) || File.Exists(path)))
+                throw new IOException($"目标名称已经存在，请为作品选择另一个名称。\n{path}");
+            var files = snapshot.Files.Where(file => file.Path.StartsWith(kind + "/", StringComparison.Ordinal)).ToDictionary(
+                file => file.Path[(kind.Length + 1)..], file => file.Hash, StringComparer.OrdinalIgnoreCase);
+            targets.Add(new(source, destination, kind, files));
+        }
+        var journal = new Journal(2, session.Name, session.OriginalName, session.IsCustom, false, targets.ToArray());
+        try
+        {
+            Directory.CreateDirectory(pending);
+            AtomicFile.WriteText(Path.Combine(pending, "owner"), "Nephren workspace v2");
+            foreach (var target in targets)
+            {
+                string after = Path.Combine(pending, "after", target.Slot);
+                Directory.CreateDirectory(after);
+                foreach (var (relative, hash) in target.After)
+                {
+                    string output = SafeChild(after, relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                    AtomicFile.WriteBytes(output, snapshot.Read(new(Guid.Empty, target.Slot + "/" + relative, hash)));
+                }
+            }
+            WriteJournal(pending, journal);
+            int step = 0;
+            foreach (var target in targets)
+            {
+                string? original = target.Source is null ? null : ResolveTarget(session.DataDirectory, target.Source);
+                string before = Path.Combine(pending, "before", target.Slot);
+                if (original is not null && Directory.Exists(original))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(before)!);
+                    Directory.Move(original, before);
+                }
+                CommitStep?.Invoke(++step);
+                string destination = ResolveTarget(session.DataDirectory, target.Destination);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                Directory.Move(Path.Combine(pending, "after", target.Slot), destination);
+                CommitStep?.Invoke(++step);
+            }
+            journal = journal with { Committed = true };
+            WriteJournal(pending, journal);
+            session.AcceptCommitted();
+        }
+        catch
+        {
+            RecoverUnderLock(session.DataDirectory);
+            throw;
+        }
+        RecoverUnderLock(session.DataDirectory);
+    }
+
+    private static void CheckBaseline(LordWorkspaceSession session)
+    {
+        if (session.OriginalName is null) return;
+        var deployment = new LordDeployment(session.DataDirectory);
+        foreach (string kind in session.IsCustom ? new[] { "lord", "media" } : new[] { "lord" })
+        {
+            string directory = kind == "lord" ? deployment.Destination(session.OriginalName, session.IsCustom) : deployment.MediaDirectory(session.OriginalName);
+            var expected = session.Baseline.Where(file => file.Path.StartsWith(kind + "/", StringComparison.Ordinal))
+                .ToDictionary(file => file.Path[(kind.Length + 1)..], file => file.Hash, StringComparer.OrdinalIgnoreCase);
+            if (kind == "lord" && !Directory.Exists(directory) || !SameHashes(Hashes(directory), expected))
+                throw new IOException($"原作品已在外部更改。当前修改仍在工作副本中，请重新载入或另存为新领主。\n{directory}");
+        }
+    }
+
+    public static bool HasExternalChanges(LordWorkspaceSession session)
+    {
+        try { CheckBaseline(session); return false; }
+        catch (IOException) { return true; }
+    }
+
+    public static void Recover(string dataDirectory)
+    {
+        using var publicationLock = new LordDeployment(dataDirectory).AcquireWorkspaceLock();
+    }
+
+    internal static void RecoverUnderLock(string root)
+    {
+        string pending = Path.Combine(root, PendingName);
+        if (!Directory.Exists(pending)) return;
+        if (File.GetAttributes(pending).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("写入暂存目录不能指向外部位置。");
+        string manifest = Path.Combine(pending, "transaction.json");
+        if (!File.Exists(Path.Combine(pending, "owner"))) throw new IOException("写入暂存目录来源不明，请保留目录并检查。");
+        if (!File.Exists(manifest)) { DeleteOwnedTree(pending, root); return; }
+        var journal = JsonSerializer.Deserialize<Journal>(File.ReadAllText(manifest)) ?? throw new InvalidDataException("作品写入记录无效。");
+        if (journal.Version != 2 || journal.Targets.Length is < 1 or > 2) throw new InvalidDataException("作品写入记录版本或目标无效。");
+        foreach (var target in journal.Targets)
+        {
+            _ = ResolveTarget(root, target.Destination);
+            if (target.Source is not null) _ = ResolveTarget(root, target.Source);
+            if (target.Slot is not ("lord" or "media")) throw new InvalidDataException("作品写入记录的槽位无效。");
+            foreach (var pair in target.After)
+            {
+                _ = SafeChild(pending, pair.Key);
+                if (pair.Value.Length != 64 || !pair.Value.All(char.IsAsciiHexDigit)) throw new InvalidDataException("作品写入记录的指纹无效。");
+            }
+        }
+        if (journal.Committed)
+        {
+            string before = Path.Combine(pending, "before");
+            if (Directory.Exists(before))
+            {
+                string archive = Path.Combine(root, ".nephren-revisions", Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(archive);
+                AtomicFile.WriteText(Path.Combine(archive, "revision.json"), JsonSerializer.Serialize(new ArchiveManifest(journal.Name,
+                    journal.OriginalName, journal.Custom, DateTime.UtcNow, journal.Targets)));
+                Directory.Move(before, Path.Combine(archive, "before"));
+            }
+        }
+        else
+        {
+            foreach (var target in journal.Targets.Reverse())
+            {
+                string destination = ResolveTarget(root, target.Destination);
+                string after = Path.Combine(pending, "after", target.Slot);
+                string before = Path.Combine(pending, "before", target.Slot);
+                if (!Directory.Exists(after) && Directory.Exists(destination))
+                {
+                    if (!SameHashes(Hashes(destination), target.After))
+                        throw new IOException($"中断写入的目标已被外部修改，恢复已停止，所有副本仍保留。\n{destination}\n{pending}");
+                    Directory.CreateDirectory(Path.GetDirectoryName(after)!);
+                    Directory.Move(destination, after);
+                }
+                if (Directory.Exists(before) && target.Source is { } source)
+                {
+                    string original = ResolveTarget(root, source);
+                    if (Directory.Exists(original) || File.Exists(original)) throw new IOException("恢复原目录时遇到同名冲突，请保留暂存目录。\n" + original);
+                    Directory.Move(before, original);
+                }
+            }
+        }
+        DeleteOwnedTree(pending, root);
+    }
+
+    public void ExportZip(LordWorkspaceSnapshot snapshot, string path)
+    {
+        if (!snapshot.IsCustom) throw new InvalidDataException("请先创建自定义领主，再导出完整领主 ZIP。");
+        ValidateDocuments(snapshot, complete: true);
+        using var memory = new MemoryStream();
+        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            long total = 0;
+            int count = 0;
+            foreach (var file in snapshot.Files)
+            {
+                string[] parts = file.Path.Split('/');
+                if (parts.Length != 2 || !(parts[0] == "lord" ? IsGameLordFile(parts[1]) : CustomLordMedia.IsMediaFile(parts[1]))) continue;
+                byte[] bytes = snapshot.Read(file);
+                if (++count > 512 || (total += bytes.Length) > 128 * 1024 * 1024) throw new InvalidDataException("领主 ZIP 超出容量。");
+                string prefix = parts[0] == "lord" ? "CustomLords" : "CustomMedia";
+                using var output = zip.CreateEntry($"{prefix}/{snapshot.Name}/{parts[1]}", CompressionLevel.Optimal).Open();
+                output.Write(bytes);
+            }
+        }
+        AtomicFile.WriteBytes(path, memory.GetBuffer().AsSpan(0, (int)memory.Length), overwrite: true);
+    }
+
+    public string Deploy(LordWorkspaceSnapshot snapshot, string dataDirectory, string name, bool replaceExisting = false, string? expectedTargetFingerprint = null)
+    {
+        ValidateForPublication(snapshot);
+        var deployment = new LordDeployment(dataDirectory);
+        string destination = deployment.Destination(name, true);
+        if (Directory.Exists(destination) && replaceExisting)
+        {
+            using var target = LordWorkspaceSession.Open(dataDirectory, new(name, true, destination));
+            try { target.ReplaceContents(snapshot); Commit(target, expectedTargetFingerprint); }
+            catch { target.Discard(); throw; }
+            return destination;
+        }
+        using var copy = LordWorkspaceSession.Clone(dataDirectory, snapshot, name);
+        ValidateDocuments(copy.CaptureSnapshot(), complete: true);
+        try { Commit(copy, expectedTargetFingerprint); }
+        catch { copy.Discard(); throw; }
+        return copy.TargetDirectory;
+    }
+
+    public static string TargetFingerprint(string root, string name)
+    {
+        var deployment = new LordDeployment(root);
+        var parts = new List<string>();
+        foreach (string directory in new[] { deployment.Destination(name, true), deployment.MediaDirectory(name) })
+        {
+            parts.Add(Directory.Exists(directory) ? "directory" : File.Exists(directory) ? "file" : "missing");
+            parts.AddRange(Hashes(directory).OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => pair.Key + ":" + pair.Value));
+        }
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n", parts))));
+    }
+
+    public static IReadOnlyList<ArchivedWorkspaceFile> ArchivedFiles(string root, string owner)
+    {
+        string archiveRoot = Path.Combine(root, ".nephren-revisions");
+        if (!Directory.Exists(archiveRoot)) return [];
+        var result = new List<ArchivedWorkspaceFile>();
+        foreach (string directory in Directory.EnumerateDirectories(archiveRoot))
+        {
+            string manifest = Path.Combine(directory, "revision.json");
+            if (!File.Exists(manifest)) continue;
+            var revision = JsonSerializer.Deserialize<ArchiveManifest>(File.ReadAllText(manifest));
+            if (revision is null || revision.Name != owner && revision.OriginalName != owner) continue;
+            foreach (var target in revision.Targets)
+            {
+                string before = Path.Combine(directory, "before", target.Slot);
+                if (!Directory.Exists(before)) continue;
+                foreach (string file in LordWorkspaceSession.SafeFiles(before))
+                {
+                    string relative = Path.GetRelativePath(before, file).Replace('\\', '/');
+                    string hash;
+                    using (var input = File.OpenRead(file)) hash = Convert.ToHexString(SHA256.HashData(input));
+                    if (target.After.GetValueOrDefault(relative) == hash) continue;
+                    result.Add(new(Path.GetFileName(directory), owner, target.Slot + "/" + relative, file, revision.SavedUtc));
+                }
+            }
+        }
+        return result.OrderByDescending(item => item.SavedUtc).ToArray();
+    }
+
+    public static void ValidateForPublication(LordWorkspaceSnapshot snapshot) => ValidateDocuments(snapshot, complete: true);
+
+    internal static void ValidateDocuments(LordWorkspaceSnapshot snapshot, bool complete)
+    {
+        int lords = 0, castles = 0;
+        foreach (var file in snapshot.Files)
+        {
+            if (file.Path.StartsWith("lord/", StringComparison.Ordinal))
+            {
+                if (file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase)) { LordDocument.Parse(snapshot.ReadText(file)).EnsurePublishable(file.Path); lords++; }
+                else if (file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)) { CastleDocument.Parse(snapshot.ReadText(file)).EnsurePublishable(file.Path); castles++; }
+                else if (file.Path.Equals("lord/Avatar.png", StringComparison.OrdinalIgnoreCase))
+                    _ = LordDeployment.ReadAvatar(Path.Combine(snapshot.BlobDirectory, file.Hash));
+            }
+            else if (file.Path.StartsWith("media/", StringComparison.Ordinal) && CustomLordMedia.IsMediaFile(file.Path[6..]))
+                CustomLordMedia.ValidateAsset(file.Path[6..], snapshot.Read(file));
+        }
+        if (complete && (lords == 0 || castles == 0)) throw new InvalidDataException("完整领主至少需要一份有效行为配置和一份有效蓝图。");
+    }
+
+    private static bool IsGameLordFile(string name) => name.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase) || name.Equals("Avatar.png", StringComparison.OrdinalIgnoreCase);
+
+    private static Dictionary<string, string> Hashes(string directory)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!Directory.Exists(directory)) return result;
+        foreach (string file in LordWorkspaceSession.SafeFiles(directory))
+        {
+            using var input = File.OpenRead(file);
+            result.Add(Path.GetRelativePath(directory, file).Replace('\\', '/'), Convert.ToHexString(SHA256.HashData(input)));
+        }
+        return result;
+    }
+
+    private static bool SameHashes(Dictionary<string, string> left, Dictionary<string, string> right) =>
+        left.Count == right.Count && left.All(pair => right.GetValueOrDefault(pair.Key) == pair.Value);
+
+    private static string ResolveTarget(string root, string relative)
+    {
+        string[] parts = relative.Split('/');
+        if (parts.Length != 2 || parts[0] is not ("CustomLords" or "ExtendedLords" or "CustomMedia")) throw new InvalidDataException("写入目标目录无效。");
+        var deployment = new LordDeployment(root);
+        return parts[0] == "CustomMedia" ? deployment.MediaDirectory(parts[1]) : deployment.Destination(parts[1], parts[0] == "CustomLords");
+    }
+
+    private static string SafeChild(string root, string relative)
+    {
+        string[] parts = relative.Replace('\\', '/').Split('/');
+        if (parts.Any(part => part is "" or "." or ".." || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)) throw new InvalidDataException("文件路径无效。");
+        return Path.Combine([root, .. parts]);
+    }
+
+    private static void WriteJournal(string pending, Journal journal) => AtomicFile.WriteText(Path.Combine(pending, "transaction.json"), JsonSerializer.Serialize(journal), overwrite: true);
+
+    private static void DeleteOwnedTree(string directory, string root)
+    {
+        string full = Path.GetFullPath(directory);
+        string relative = Path.GetRelativePath(Path.GetFullPath(root), full);
+        if (relative != PendingName) throw new IOException("拒绝清理不属于此提交的目录。");
+        // Validate links before recursively removing only this transaction's staging directory.
+        _ = LordWorkspaceSession.SafeFiles(full).ToArray();
+        Directory.Delete(full, recursive: true);
+    }
+}

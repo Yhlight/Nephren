@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Nephren.Core/Nephren.Core.csproj" />
+    <None Update="Samples/IndustryDemo.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

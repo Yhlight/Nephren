@@ -1,0 +1,93 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Nephren.Core;
+
+namespace Nephren.Desktop;
+
+internal sealed record OverviewFile(string Name, string Kind, string Status, string Path, string Destination);
+internal sealed record WorkspaceFileAction(string Command, string Path);
+
+public partial class WorkspaceOverview : UserControl
+{
+    internal event EventHandler<string>? Command;
+    internal event EventHandler<WorkspaceFileAction>? FileCommand;
+    public WorkspaceOverview()
+    {
+        InitializeComponent();
+        Files.ContextMenu = new ContextMenu();
+        Files.PreviewMouseRightButtonDown += (_, e) => ContextActions.SelectRow(Files, e);
+        Files.ContextMenuOpening += (_, e) => { if (!BuildFileContextMenu()) e.Handled = true; };
+    }
+
+    internal bool BuildFileContextMenu()
+    {
+        Files.ContextMenu.Items.Clear();
+        if (Files.SelectedItem is not OverviewFile file) return false;
+        ContextActions.FileMenu(Files.ContextMenu, command => FileCommand?.Invoke(this, new(command, file.Path)),
+            file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase), Directory.Exists(Path.GetDirectoryName(file.Destination)));
+        return true;
+    }
+
+    internal void ShowWorkspace(LordWorkspaceSession? session, bool hasStandalone)
+    {
+        Empty.Visibility = session is null ? Visibility.Visible : Visibility.Collapsed;
+        ContentPane.Visibility = session is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (session is null) return;
+        NameLabel.Text = session.Name;
+        foreach (var control in new[] { MediaEdit, AvatarEdit, AvatarRemove, AvatarRestore, RenameLord, ExportLord })
+        {
+            control.IsEnabled = session.IsCustom;
+            control.ToolTip = session.IsCustom ? null : "扩展领主沿用原版名称和媒体；克隆为自定义领主可编辑这些内容。";
+            ToolTipService.SetShowOnDisabled(control, true);
+        }
+        AvatarRemove.IsEnabled = session.IsCustom && File.Exists(Path.Combine(session.Owner.Directory, "Avatar.png"));
+        var snapshot = session.Snapshot;
+        int behaviors = snapshot.Files.Count(file => file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase));
+        int castles = snapshot.Files.Count(file => file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase));
+        int voices = snapshot.Files.Count(file => file.Path.StartsWith("media/", StringComparison.Ordinal) && file.Path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase));
+        int videos = snapshot.Files.Count(file => file.Path.StartsWith("media/", StringComparison.Ordinal) && file.Path.EndsWith(".webm", StringComparison.OrdinalIgnoreCase));
+        Summary.Text = $"{behaviors} 份行为 · {castles} 份蓝图 · 语音 {voices}/32 · 表情 {videos}/4";
+        Completeness.Text = behaviors == 0 || castles == 0 ? "作品尚不完整：自定义领主需要行为和蓝图配套，才能完整导出并被游戏选用。"
+            : session.IsDirty ? "当前有暂存改动。保存全部后写入目标目录；导出使用当前工作内容。" : "作品已保存。可以继续编辑、检查或导出。";
+        Destination.Text = "保存位置 · " + session.TargetDirectory;
+        Portrait.Source = CastleArtwork.CustomLordPortrait(session.Owner);
+        string? selected = (Files.SelectedItem as OverviewFile)?.Path;
+        var changes = session.Changes().ToLookup(change => change.Path, StringComparer.OrdinalIgnoreCase);
+        var files = snapshot.Files.Where(file => file.Path.StartsWith("lord/", StringComparison.Ordinal) &&
+            (file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) || file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)))
+            .Select(file => new OverviewFile(Path.GetFileNameWithoutExtension(file.Path), file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) ? "行为" : "蓝图",
+                string.Join(" · ", changes[file.Path].Select(change => change.Description)) is { Length: > 0 } text ? text : "已保存",
+                session.Resolve(file.Path), session.DisplayPath(session.Resolve(file.Path)))).ToArray();
+        Files.ItemsSource = files;
+        Files.SelectedItem = files.FirstOrDefault(file => file.Path == selected) ?? files.FirstOrDefault();
+        FileSelected(this, null!);
+    }
+
+    private void Action(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string command }) return;
+        if (command.EndsWith("-selected", StringComparison.Ordinal))
+        {
+            if (Files.SelectedItem is OverviewFile file) FileCommand?.Invoke(this, new(command[..^9], file.Path));
+        }
+        else Command?.Invoke(this, command);
+    }
+
+    private void FileAction(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: OverviewFile file }) FileCommand?.Invoke(this, new("open", file.Path));
+    }
+    private void FileDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (Files.SelectedItem is OverviewFile file) FileCommand?.Invoke(this, new("open", file.Path));
+    }
+    private void FileKeyDown(object sender, KeyEventArgs e)
+    {
+        string? command = e.Key switch { Key.Enter => "open", Key.F2 => "rename", Key.Delete => "delete", _ => null };
+        if (command is not null && Files.SelectedItem is OverviewFile file) { e.Handled = true; FileCommand?.Invoke(this, new(command, file.Path)); }
+    }
+    private void FileSelected(object sender, SelectionChangedEventArgs e) =>
+        OpenFile.IsEnabled = CopyFile.IsEnabled = RenameFile.IsEnabled = DeleteFile.IsEnabled = SaveFileCopy.IsEnabled = Files.SelectedItem is OverviewFile;
+}

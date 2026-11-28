@@ -1,0 +1,368 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Nephren.Core;
+
+var checks = new (string Name, Action<string> Run)[]
+{
+    ("Deployment preview and name conflicts", CheckDeployment),
+    ("Interrupted deployment recovery and retry", CheckInterruptedDeployment),
+    ("Concurrent changes and locked recovery", CheckBlockedRecovery),
+    ("ZIP publication rollback, retry and WAV import", CheckBundle),
+    ("Document and media text backups", CheckBackups),
+    ("One-click blueprint save and custom lord recovery", CheckLordWorkspace),
+    ("JSON round-trip and pause boundary", CheckDocuments),
+    ("Industry preview and farm rotation", CheckIndustryPreview),
+    ("Industry supply chains and read-only analysis", CheckIndustrySupply),
+    ("Bundled offline demo", CheckBundledDemo),
+    ("Workspace staging, rename and saved undo", WorkspaceChecks.Staging),
+    ("Workspace rollback at every directory transition", WorkspaceChecks.Rollback),
+    ("Workspace external modification protection", WorkspaceChecks.Conflicts),
+    ("Workspace crash recovery and current ZIP", WorkspaceChecks.RecoveryAndSharing),
+    ("Workspace removal recovery and castle metadata protection", WorkspaceChecks.RemovalAndMetadata),
+    ("Workspace BOM, corrupt blob and restore conflict", WorkspaceChecks.Integrity),
+    ("Workspace interrupted journal recovery", WorkspaceChecks.InterruptedJournal),
+    ("Workspace replacement and archive", WorkspaceChecks.Replacement),
+    ("Workspace cache lease and draft retention", WorkspaceChecks.CacheRetention)
+};
+foreach (var (name, run) in checks)
+{
+    DirectoryInfo directory = Directory.CreateTempSubdirectory("nephren-regression-");
+    try
+    {
+        run(directory.FullName);
+        Console.WriteLine($"PASS {name}");
+    }
+    finally
+    {
+        directory.Delete(recursive: true);
+    }
+}
+
+for (int index = 0; index < args.Length; index += 2)
+{
+    if (index + 1 >= args.Length || args[index] is not ("--castles" or "--legacy"))
+        throw new ArgumentException("Use --castles <aivjson directory> or --legacy <aiv directory>.");
+    bool legacy = args[index] == "--legacy";
+    string extension = legacy ? ".aiv" : ".aivjson";
+    string[] paths = Directory.GetFiles(args[index + 1], "*" + extension, SearchOption.AllDirectories);
+    Assert(paths.Length != 0, $"No {extension} samples were found.");
+    foreach (string path in paths)
+    {
+        var castle = legacy ? LegacyCastleImport.Load(path) : CastleDocument.Load(path);
+        var roundTrip = CastleDocument.Parse(castle.ToJson());
+        Assert(castle.ToGameData().SequenceEqual(roundTrip.ToGameData()), $"Game data changed for {path}");
+    }
+    Console.WriteLine($"PASS {paths.Length} {extension} samples");
+}
+
+static void CheckDeployment(string root)
+{
+    var deployment = new LordDeployment(Path.Combine(root, "data"));
+    string avatar = Path.Combine(root, "avatar.png");
+    File.WriteAllBytes(avatar, TransparentAvatar());
+    var request = new DeploymentRequest("Sample", true, SampleLord(), CastleDocument.New(), "Round 1", avatar);
+    var plan = deployment.PreviewDeployment(request);
+    Assert(!Directory.Exists(deployment.DataDirectory), "Preview wrote to the data directory.");
+    Assert(plan.Files.Count == 3 && plan.Files.All(file => !file.IsOccupied), "Unexpected preview files.");
+    Assert(plan.Files[0].Source.Contains("当前工作副本") && plan.Files[2].Source.EndsWith(avatar), "Missing source details.");
+    Expect<InvalidDataException>(() => deployment.Deploy(request with { Castle = null }));
+    Assert(!Directory.Exists(plan.Destination), "The incomplete custom lord was written.");
+
+    string destination = deployment.Deploy(request);
+    Assert(destination == plan.Destination && plan.Files.All(file => File.Exists(file.Target)), "Published files differ from the preview.");
+    Expect<IOException>(() => deployment.Deploy(request with { Castle = null, FileName = "Round 2" }));
+    Assert(!File.Exists(Path.Combine(destination, "Round 2.lordjson")), "Avatar collision left a new behavior file.");
+    Assert(deployment.PreviewDeployment(request).Files.All(file => file.IsOccupied), "Same-name files are missing from the preview.");
+    Assert(deployment.Deploy(request with { Castle = null, Avatar = null, FileName = "Round 2" }) == destination, "Existing castle did not satisfy the custom lord requirement.");
+}
+
+static void CheckLordWorkspace(string root)
+{
+    var deployment = new LordDeployment(root);
+    string avatar = Path.Combine(root, "source.png");
+    File.WriteAllBytes(avatar, TransparentAvatar());
+    string directory = deployment.CreateCustom("验收领主", SampleLord(), CastleDocument.New(), avatar);
+    var owner = deployment.Installed().Single();
+    var blueprint = NewDraft();
+    string original = deployment.SaveNewBlueprint(owner, blueprint);
+    string another = deployment.SaveNewBlueprint(owner, NewDraft());
+    Assert(Path.GetFileName(original) == "新蓝图.aivjson" && Path.GetFileName(another) == "新蓝图 2.aivjson" &&
+        blueprint.FilePath == original && owner.Files(".aivjson").Count() == 3, "New blueprints did not retain the original and each other.");
+
+    string media = deployment.MediaDirectory(owner.Name);
+    Directory.CreateDirectory(media);
+    File.WriteAllText(Path.Combine(media, "text.txt"), "测试字幕");
+    File.WriteAllText(Path.Combine(directory, "notes.txt"), "附加文件");
+    deployment.ArchiveCustomLord(owner.Name);
+    var archived = deployment.ArchivedCustomLords().Single();
+    Assert(archived.Name == owner.Name && !Directory.Exists(media) && deployment.Installed().Count == 0,
+        "The archived lord or its media stayed live.");
+    Expect<DirectoryNotFoundException>(() => deployment.SaveNewBlueprint(owner, NewDraft()));
+
+    Directory.CreateDirectory(media);
+    string collision = Path.Combine(media, "test.txt");
+    File.WriteAllText(collision, "keep");
+    Expect<IOException>(() => deployment.RestoreCustomLord(archived));
+    Assert(File.ReadAllText(collision) == "keep" && deployment.ArchivedCustomLords().Count == 1, "A conflict lost live or archived data.");
+    File.Delete(collision);
+    Directory.Delete(media);
+
+    // Model interruption after moving the archived media back and before moving the lord.
+    string archiveRoot = Path.Combine(root, ".nephren-trash", archived.Key);
+    Directory.Move(Path.Combine(archiveRoot, "CustomMedia", owner.Name), media);
+    Assert(deployment.RestoreCustomLord(archived) == directory && deployment.ArchivedCustomLords().Count == 0,
+        "Lord restoration could not finish after interruption.");
+    Assert(File.ReadAllText(Path.Combine(media, "text.txt")) == "测试字幕" &&
+        File.ReadAllText(Path.Combine(directory, "notes.txt")) == "附加文件" &&
+        File.ReadAllBytes(Path.Combine(directory, "Avatar.png")).SequenceEqual(TransparentAvatar()) &&
+        File.Exists(original) && File.Exists(another), "Restore did not preserve the full lord and media directories.");
+
+    static CastleDocument NewDraft()
+    {
+        var draft = CastleDocument.New();
+        draft.Title = "新蓝图";
+        return draft;
+    }
+}
+
+static void CheckInterruptedDeployment(string root)
+{
+    var deployment = new LordDeployment(root);
+    string destination = deployment.Destination("Rat", custom: false);
+    Directory.CreateDirectory(destination);
+    string preserved = Path.Combine(destination, "original.lordjson");
+    File.WriteAllText(preserved, SampleLord().ToJson());
+    byte[] interrupted = Encoding.UTF8.GetBytes(SampleLord(3).ToJson());
+    string behavior = Path.Combine(destination, "plan.lordjson");
+    File.WriteAllBytes(behavior, interrupted);
+    StageInterruptedWrite(root, interrupted);
+
+    var request = new DeploymentRequest("Rat", false, SampleLord(7), CastleDocument.New(), "plan");
+    Assert(deployment.PreviewDeployment(request).HasPendingPublication, "The preview missed a pending publication.");
+    using (File.Open(Path.Combine(root, ".nephren-publish.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        Expect<IOException>(() => deployment.Deploy(request));
+    Assert(File.ReadAllBytes(behavior).AsSpan().SequenceEqual(interrupted), "A concurrent attempt changed the pending write.");
+
+    new LordDeployment(root).Deploy(request);
+    Assert(File.Exists(preserved) && LordDocument.Load(behavior).Value("min_tax") == 7, "Retry failed or changed existing configuration.");
+    Assert(File.Exists(Path.Combine(destination, "plan.aivjson")), "Retry left part of the deployment missing.");
+    Assert(!deployment.PreviewDeployment(request).HasPendingPublication, "A completed retry left a pending record.");
+}
+
+static void CheckBlockedRecovery(string root)
+{
+    var deployment = new LordDeployment(root);
+    string destination = deployment.Destination("Rat", custom: false);
+    Directory.CreateDirectory(destination);
+    string behavior = Path.Combine(destination, "plan.lordjson");
+    byte[] interrupted = Encoding.UTF8.GetBytes(SampleLord(3).ToJson());
+    File.WriteAllBytes(behavior, interrupted);
+    StageInterruptedWrite(root, interrupted);
+
+    var request = new DeploymentRequest("Rat", false, SampleLord(7), CastleDocument.New(), "plan");
+    using (File.Open(behavior, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+    {
+        var error = Expect<IOException>(() => deployment.Deploy(request));
+        Assert(error.Message.Contains("无法恢复") && deployment.PreviewDeployment(request).HasPendingPublication,
+            "A failed recovery should keep its record and explain how to retry.");
+    }
+
+    File.WriteAllText(behavior, SampleLord(9).ToJson());
+    Expect<IOException>(() => deployment.Deploy(request));
+    Assert(LordDocument.Load(behavior).Value("min_tax") == 9, "Recovery erased an external edit.");
+    Assert(!File.Exists(Path.Combine(destination, "plan.aivjson")), "Conflict left a partial write.");
+    deployment.Deploy(request with { FileName = "other" });
+}
+
+static void CheckBundle(string root)
+{
+    var source = new LordDeployment(Path.Combine(root, "source"));
+    source.CreateCustom("Sample", SampleLord(), CastleDocument.New());
+    string waveDirectory = Directory.CreateDirectory(Path.Combine(root, "wav")).FullName;
+    string wave = Path.Combine(waveDirectory, "TAUNT1.wav");
+    // One silent PCM sample at 44.1 kHz.
+    File.WriteAllBytes(wave, Convert.FromHexString("524946462600000057415645666d7420100000000100010044ac0000885801000200100064617461020000000000"));
+    Assert(source.ImportSpeechFolder("Sample", waveDirectory) == (1, 0), "Batch WAV import missed the matching slot.");
+    Assert(source.ImportSpeechFolder("Sample", waveDirectory) == (0, 1), "A second import replaced the existing WAV.");
+    // Model an interruption after the new media folder was moved, before committing the journal.
+    CreatePublicationJournal(source.DataDirectory, "CustomMedia/Sample", true, new() { ["TAUNT1.wav"] = File.ReadAllBytes(wave) });
+    Assert(source.ImportSpeechFolder("Sample", waveDirectory) == (1, 0), "Retry skipped a WAV that recovery needed to remove first.");
+    string archive = Path.Combine(root, "sample.zip");
+    source.ExportZip("Sample", archive);
+
+    var target = new LordDeployment(Path.Combine(root, "target"));
+    Directory.CreateDirectory(target.DataDirectory);
+    string obstruction = Path.Combine(target.DataDirectory, "CustomLords");
+    File.WriteAllText(obstruction, "existing file");
+    Expect<IOException>(() => target.ImportZip(archive));
+    Assert(File.ReadAllText(obstruction) == "existing file", "ZIP import replaced an obstruction.");
+    Assert(!Directory.Exists(target.MediaDirectory("Sample")), "Failed ZIP import left published media behind.");
+    File.Delete(obstruction);
+    string installed = target.ImportZip(archive);
+    Assert(Directory.GetFiles(installed).Length == 2, "ZIP retry missed behavior or castle data.");
+    Assert(File.ReadAllBytes(Path.Combine(target.MediaDirectory("Sample"), "TAUNT1.wav")).SequenceEqual(File.ReadAllBytes(wave)),
+        "ZIP retry changed the audio data.");
+}
+
+static void CheckBackups(string root)
+{
+    var deployment = new LordDeployment(root);
+    string directory = deployment.CreateCustom("Sample", SampleLord(3), CastleDocument.New());
+    string behavior = Directory.GetFiles(directory, "*.lordjson").Single();
+    var lord = LordDocument.Load(behavior);
+    lord.Set(LordSchema.Fields.Single(field => field.Id == "min_tax"), 5);
+    deployment.SaveDocument(lord, behavior);
+    string backup = Path.Combine(root, ".nephren-backups", "CustomLords", "Sample", Path.GetFileName(behavior));
+    Assert(LordDocument.Load(backup).Value("min_tax") == 3, "Behavior backup does not contain the previous version.");
+    lord.Set(LordSchema.Fields.Single(field => field.Id == "min_tax"), 6);
+    File.WriteAllText(behavior, SampleLord(9).ToJson());
+    Expect<IOException>(() => deployment.SaveDocument(lord, behavior));
+    Assert(lord.IsDirty && LordDocument.Load(behavior).Value("min_tax") == 9, "External behavior changes or in-memory edits were lost.");
+
+    deployment.SaveMediaText("Sample", "NICKNAME1 = \"Original\"\n");
+    string original = deployment.ReadMediaText("Sample");
+    string edited = CustomLordMedia.SetText(original, "TAUNT1", "Updated");
+    deployment.SaveMediaText("Sample", edited, original);
+    backup = Path.Combine(root, ".nephren-backups", "CustomMedia", "Sample", "text.txt");
+    Assert(File.ReadAllText(backup) == original, "Media text backup does not contain the original data.");
+    Expect<IOException>(() => deployment.SaveMediaText("Sample", original, original));
+    Assert(deployment.ReadMediaText("Sample") == edited, "An outdated media edit replaced newer text.");
+}
+
+static void CheckDocuments(string root)
+{
+    var lord = SampleLord();
+    lord.Set(LordSchema.Fields.Single(field => field.Id == "min_tax"), 5);
+    lord.Save(Path.Combine(root, "draft.lordjson"));
+    Assert(JsonNode.Parse(LordDocument.Load(lord.FilePath!).ToJson())?["lord"]?["future_field"]?.GetValue<string>() == "keep me",
+        "Editing a known field removed an unknown field.");
+
+    var steps = new[] { new CastleStep(61, [5544], false) }.Concat(Enumerable.Range(0, 50)
+        .Select(index => new CastleStep(25, [110 + index], index < CastleDocument.MaxPauses)));
+    var castle = CastleDocument.Create(100, steps, []);
+    Assert(castle.ToGameData().SequenceEqual(CastleDocument.Parse(castle.ToJson()).ToGameData()), "Castle game data changed after reopening it.");
+    Expect<InvalidDataException>(() => castle.SetPause(castle.Steps.Count - 1, true));
+}
+
+static void CheckIndustryPreview(string root)
+{
+    var lord = SampleLord();
+    SetLordValues(lord, ("extract_stone_ratio", 25, null), ("max_quarries", 0, null),
+        ("extract_iron_ratio", 6, null), ("max_mines", 2, null), ("extract_pitch_ratio", 0, null),
+        ("max_farms", 17, null), ("people_to_farm_ratio", 4, null), ("farm_types", 32, 0), ("farm_types", 30, 2));
+    var report = IndustryAnalysis.Analyze(lord);
+    Assert(report.Previews.Count == 4, "The AIC-only report should cover all four industries.");
+    Assert(report.Previews[0].Summary.Contains("16") && report.Previews[0].Detail.Contains("上限 0"), "Quarry first-build exception was lost.");
+    Assert(report.Previews[1].Summary.Contains("6") && report.Previews[1].Detail.Contains("小于 2"), "Iron preview omitted the cap or threshold.");
+    Assert(report.Previews[2].Summary == "已停建", "An explicit zero should disable pitch extraction.");
+    Assert(report.Previews[3].Summary == "循环 · 苹果园" && report.Issues.Single().Path == "lord.farm_types[1]", "The farm rotation did not wrap at the first empty slot.");
+    Assert(report.Previews[3].Detail.Contains("三类合计") && report.Previews[3].HopsDetail?.Contains("5 座") == true, "Hops should have a separate, rounded-up threshold.");
+
+    SetLordValues(lord, ("farm_types", 0, 0));
+    report = IndustryAnalysis.Analyze(lord);
+    Assert(report.Previews[3].Summary.Contains("已停建") && report.Issues.Single().Path == "lord.farm_types[0]", "Empty first slot should stop the rotation.");
+    SetLordValues(lord, ("farm_types", 31, 0), ("farm_types", 0, 2), ("max_farms", 0, null));
+    report = IndustryAnalysis.Analyze(lord);
+    Assert(report.Previews[3].Summary == "循环 · 啤酒花农场" && report.Previews[3].HopsDetail?.Contains("3 座") == true &&
+        report.Previews[3].HopsDetail?.Contains("单种啤酒花时仍可能") == true, "Hops-only plans should retain the cycle and threshold exception.");
+    SetLordValues(lord, ("farm_types", 999, 0), ("farm_types", 30, 1));
+    report = IndustryAnalysis.Analyze(lord, CastleDocument.New());
+    Assert(report.Previews[3].Summary.Contains("待确认") && report.Issues.Count == 0, "Unknown farm values should not activate unverified supply advice.");
+}
+
+static void CheckIndustrySupply(string root)
+{
+    var lord = SampleLord();
+    SetLordValues(lord, ("farm_types", 30, 0), ("farm_types", 31, 1), ("extract_pitch_ratio", 0, null),
+        ("sell_all", 7, 2), ("sell_all", 6, 4), ("sell_all", 9, 6), ("sell_all", 10, 8), ("sell_all", 3, 9), ("sell_all", 14, 10));
+    var keep = new CastleStep(61, [5544], false);
+    var pitch = new CastleStep(99, [7373], false);
+    var incomplete = CastleDocument.Create(100, [keep, pitch], []);
+    var paths = IndustryAnalysis.Analyze(lord, incomplete).Issues.Select(issue => issue.Path).ToHashSet();
+    Assert(paths.SetEquals(["tools[74]", "tools[75]", "tools[76]", "tools[92]", "frames[1]", "lord.sell_all[2]"]),
+        "Missing processing buildings, pitch supply, or conditional sale hints did not point to the correct place.");
+
+    var complete = CastleDocument.Create(100, [keep, pitch, new(74, [1121], false), new(75, [1131], false),
+        new(76, [1141], false), new(92, [1151], false), new(84, [1161], false)], []);
+    paths = IndustryAnalysis.Analyze(lord, complete).Issues.Select(issue => issue.Path).ToHashSet();
+    Assert(paths.SetEquals(["frames[1]", "lord.sell_all[2]", "lord.sell_all[4]", "lord.sell_all[6]", "lord.sell_all[8]", "lord.sell_all[9]", "lord.sell_all[10]"]),
+        "Complete processing chains should still flag actual supply conflicts at the matching sale slots.");
+
+    SetLordValues(lord, ("extract_pitch_ratio", 12, null), ("sell_all", 0, 2), ("sell_all", 0, 4), ("sell_all", 0, 6),
+        ("sell_all", 0, 8), ("sell_all", 0, 9), ("sell_all", 0, 10));
+    string behaviorPath = Path.Combine(root, "plan.lordjson"), castlePath = Path.Combine(root, "plan.aivjson");
+    lord.Save(behaviorPath);
+    complete.Save(castlePath);
+    byte[] savedLord = File.ReadAllBytes(behaviorPath), savedCastle = File.ReadAllBytes(castlePath);
+    Assert(IndustryAnalysis.Analyze(lord, complete).Issues.Count == 0, "A complete supply chain should have no industry warnings.");
+    SetLordValues(lord, ("farm_types", 32, 0));
+    Assert(IndustryAnalysis.Analyze(lord, complete).Issues.Single().Path == "lord.farm_types[0]", "The report did not reflect the current draft crop mix.");
+    Assert(lord.IsDirty && savedLord.SequenceEqual(File.ReadAllBytes(behaviorPath)) && savedCastle.SequenceEqual(File.ReadAllBytes(castlePath)),
+        "Industry analysis should leave the open document and files intact.");
+}
+
+static void SetLordValues(LordDocument lord, params (string Field, int Value, int? Slot)[] edits) =>
+    lord.SetEdits(edits.Select(edit => (LordSchema.Fields.Single(field => field.Id == edit.Field), edit.Slot, (int?)edit.Value)));
+
+static void CheckBundledDemo(string root)
+{
+    string samples = Path.Combine(AppContext.BaseDirectory, "Samples");
+    var lord = LordDocument.Load(Path.Combine(samples, "IndustryDemo.lordjson"));
+    var castle = CastleDocument.Load(Path.Combine(samples, "IndustryDemo.aivjson"));
+    Assert(lord.Validate().Concat(castle.Validate()).All(issue => issue.Severity != DocumentSeverity.Error), "The bundled demo should open and export offline.");
+    var warnings = IndustryAnalysis.Analyze(lord, castle).Issues.Select(issue => issue.Path).ToHashSet();
+    Assert(warnings.IsSupersetOf(["lord.farm_types[1]", "tools[75]", "frames[1]", "lord.sell_all[0]"]),
+        "The bundled demo should show the documented farm, bakery and pitch warnings.");
+    var deployment = new LordDeployment(root);
+    string installed = deployment.Deploy(new DeploymentRequest("Industry Demo", true, lord, castle, "IndustryDemo"));
+    Assert(Directory.GetFiles(installed).Length == 2, "The bundled demo did not export both files.");
+}
+
+static LordDocument SampleLord(int tax = 0)
+{
+    var fields = new JsonObject { ["min_tax"] = tax, ["future_field"] = "keep me" };
+    foreach (var field in LordSchema.Fields.Where(field => field.Length > 0))
+        fields[field.Id] = new JsonArray(Enumerable.Range(0, field.Length).Select(_ => (JsonNode?)JsonValue.Create(0)).ToArray());
+    return LordDocument.Parse(new JsonObject { ["lord"] = fields }.ToJsonString());
+}
+
+static void StageInterruptedWrite(string root, byte[] behavior)
+{
+    // Model stopping immediately after the first rename into an existing destination.
+    byte[] castle = Encoding.UTF8.GetBytes(CastleDocument.New().ToJson());
+    string pending = CreatePublicationJournal(root, "ExtendedLords/Rat", false, new() { ["plan.lordjson"] = behavior, ["plan.aivjson"] = castle });
+    string staged = Directory.CreateDirectory(Path.Combine(pending, "0")).FullName;
+    File.WriteAllBytes(Path.Combine(staged, "plan.aivjson"), castle);
+}
+
+static string CreatePublicationJournal(string root, string relativePath, bool isNew, Dictionary<string, byte[]> files)
+{
+    string pending = Directory.CreateDirectory(Path.Combine(root, ".nephren-pending")).FullName;
+    File.WriteAllText(Path.Combine(pending, "nephren"), "");
+    var journal = new[] { new
+    {
+        RelativePath = relativePath,
+        IsNew = isNew,
+        Hashes = files.ToDictionary(file => file.Key, file => Convert.ToHexString(SHA256.HashData(file.Value)))
+    } };
+    File.WriteAllText(Path.Combine(pending, "publication.json"), JsonSerializer.Serialize(journal));
+    return pending;
+}
+
+static byte[] TransparentAvatar() => Convert.FromBase64String(
+    "iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAYAAADnRuK4AAAAZ0lEQVR42u3BMQEAAADCoPVP7WkJoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AZEnwABe4vReQAAAABJRU5ErkJggg==");
+
+static void Assert(bool condition, string message)
+{
+    if (!condition)
+        throw new InvalidOperationException(message);
+}
+
+static T Expect<T>(Action action) where T : Exception
+{
+    try { action(); }
+    catch (T error) { return error; }
+    throw new InvalidOperationException($"Expected {typeof(T).Name}.");
+}

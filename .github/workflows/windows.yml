@@ -1,0 +1,13 @@
+name: Windows build and workflow regression
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  regression:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build Nephren.slnx -c Release
+      - run: dotnet run --project tests/Nephren.Regression -c Release --no-build
+      - run: dotnet run --project tests/Nephren.Desktop.Regression -c Release --no-build

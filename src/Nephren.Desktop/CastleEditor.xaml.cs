@@ -1,0 +1,757 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Nephren.Core;
+
+namespace Nephren.Desktop;
+
+public partial class CastleEditor : UserControl
+{
+    private CastleDocument? document;
+    private IReadOnlyList<CastleStep> steps = [];
+    private IReadOnlyList<CastleMarker> markers = [];
+    private readonly Dictionary<CastleCell, int> occupancy = new();
+    private readonly HashSet<int> selection = [];
+    private readonly WorkspacePane toolsPane;
+    private readonly WorkspacePane timelinePane;
+    private int stepIndex = -1;
+    private int pauseCount;
+    private int? markerIndex;
+    private CastleCell? hover;
+    private bool updating;
+    private bool updatingTools;
+    private string displayedDelay = "";
+    private Point dragStart;
+    private int? timelineDrag;
+    private DispatcherOperation? timelineScroll;
+    private CastleArtwork? artwork;
+    private bool lordUsesMosques;
+    private bool mosques;
+    private readonly Dictionary<string, OptionSection> toolSections = CastleCatalog.Tools.Select(tool => tool.Group).Distinct()
+        .ToDictionary(group => group, group => new OptionSection(group, group == "编辑"));
+    private sealed record ToolItem(CastleTool Tool, OptionSection Category, CastleArtwork? Artwork, bool Mosques)
+    {
+        public string Name => CastleCatalog.Name(Tool.Id, Mosques);
+        public string Help => Tool.Id == 98 ? "单击放置一坑，也可沿路径拖绘。每坑占一个施工步骤。" : Tool.Kind switch
+        {
+            CastleToolKind.Select => "单击选取，拖动移动。Shift 拖动框选，Ctrl+Shift 拖动追加区域。",
+            CastleToolKind.Delete => "点击城墙或地面删一格，点击建筑删除该步骤。",
+            CastleToolKind.FloodDelete => "从点击处清除相连的同类地块。",
+            CastleToolKind.DeleteMarker => "只删除点击处的驻军或防御器械标记。",
+            CastleToolKind.Stairs => "拖动确定楼梯方向，每段最多五格，按高度逐级施工。",
+            CastleToolKind.Tiles => "拖动连续铺设。同类格子可用快捷合并放到同一施工步。",
+            CastleToolKind.Marker => "在指定位置安排驻军或器械，可在画布悬停查看已有标记。",
+            _ => "单击画布放置，也可从工具栏拖到指定位置。预览会标出占地冲突。"
+        };
+        public ImageSource? Preview => Artwork?.Get(Tool.Kind, Tool.Id, Mosques) is { } preview
+            ? preview : CastleCanvas.TileToolPreview(Tool.Id);
+    }
+    private sealed record StepRow(int Index, string Number, string Label, string Note);
+    private sealed record MarkerRow(int Index, string Label);
+
+    public event EventHandler? NewRequested;
+    public event RoutedEventHandler? SaveRequested;
+    public event RoutedEventHandler? OpenRequested;
+    public event EventHandler<string>? Message;
+    internal event EventHandler? WindowModeRequested;
+    private void RequestWindowMode(object sender, RoutedEventArgs e) => WindowModeRequested?.Invoke(this, EventArgs.Empty);
+    internal void SetDetached(bool detached)
+    {
+        WindowModeButton.Content = detached ? "停靠回主窗口" : "独立窗口";
+        WindowModeButton.ToolTip = detached ? "将此编辑器放回主工作区，保留当前视图和草稿。" : "在独立窗口中最大化或按 F11 全屏编辑蓝图。";
+    }
+
+    public CastleEditor()
+    {
+        InitializeComponent();
+        Map.ContextMenu = new ContextMenu();
+        Timeline.ContextMenu = new ContextMenu();
+        toolsPane = new WorkspacePane(ToolsToggle, ToolsPane, ToolsSplitter, "绘图工具", ToolsColumn, ToolsDivider);
+        var inspectorPane = new WorkspacePane(InspectorToggle, InspectorPane, InspectorSplitter, "属性", InspectorColumn, InspectorDivider);
+        timelinePane = new WorkspacePane(TimelineToggle, TimelinePane, TimelineSplitter, "时间轴", TimelineHeight, TimelineDivider);
+        SizeChanged += (_, e) => inspectorPane.UseCompactLayout(e.NewSize.Width < 668);
+        Map.PlanPlacement = PreviewPlacement;
+        Map.PlanMove = PlanMove;
+        WorshipAppearance.SelectedIndex = 0;
+        PauseDelay.TextChanged += (_, _) => { if (!updating) PendingChanged?.Invoke(this, EventArgs.Empty); };
+        RefreshToolList();
+    }
+
+    internal void UseCompactLayout(bool compact) => timelinePane.UseCompactLayout(compact);
+
+    internal void SetArtwork(CastleArtwork? value)
+    {
+        artwork = value;
+        Map.SetArtwork(value);
+        bool available = value?.IsAvailable == true;
+        ShowArtwork.IsEnabled = available;
+        ArtworkSource.Text = available ? "素材读取自游戏本体" : "原版素材不可用，使用示意图";
+        ArtworkSource.ToolTip = value?.GameDirectory;
+        RefreshToolList();
+        if (document is not null)
+            UpdateView();
+    }
+
+    internal void SetLordFaction(int? faction)
+    {
+        lordUsesMosques = faction is 1 or 2 or 6 or 7;
+        UpdateWorshipAppearance();
+    }
+
+    private void WorshipAppearanceChanged(object sender, SelectionChangedEventArgs e) => UpdateWorshipAppearance();
+
+    private void UpdateWorshipAppearance()
+    {
+        bool next = WorshipAppearance.SelectedIndex switch { 1 => false, 2 => true, _ => lordUsesMosques };
+        if (next == mosques)
+            return;
+        mosques = next;
+        RefreshToolList();
+        if (document is not null)
+        {
+            updating = true;
+            try { RefreshTimeline(); }
+            finally { updating = false; }
+            SelectSteps(selection.ToArray(), stepIndex);
+        }
+    }
+
+    private void RefreshToolList()
+    {
+        int active = Map.Tool?.Id ?? 0;
+        var items = CastleCatalog.Tools.Select(tool => new ToolItem(tool, toolSections[tool.Group], artwork, mosques)).ToArray();
+        var view = new ListCollectionView(items);
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ToolItem.Category)));
+        var tool = items.FirstOrDefault(item => item.Tool.Id == active) ?? items[0];
+        // A transient empty selection during an asset refresh is not a tool change.
+        updatingTools = true;
+        try
+        {
+            ToolList.ItemsSource = view;
+            ToolList.SelectedItem = tool;
+        }
+        finally { updatingTools = false; }
+        UpdateSelectedTool(tool);
+    }
+
+    private void SelectDefaultTool()
+    {
+        toolSections["编辑"].IsExpanded = true;
+        ToolList.SelectedIndex = 0;
+    }
+
+    public void ShowDocument(CastleDocument? value)
+    {
+        // A workspace save can rebind the same live document. Keep its view, tool and selection.
+        if (ReferenceEquals(document, value)) return;
+        CancelPlacement();
+        ClearMergeAreas();
+        if (document is not null)
+            document.Changed -= DocumentChanged;
+        document = value;
+        EmptyPane.Visibility = value is null ? Visibility.Visible : Visibility.Collapsed;
+        EditorPane.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
+        selection.Clear();
+        markerIndex = null;
+        if (value is null)
+        {
+            steps = [];
+            markers = [];
+            occupancy.Clear();
+            stepIndex = -1;
+            return;
+        }
+        document!.Changed += DocumentChanged;
+        stepIndex = int.MaxValue;
+        PauseDelay.Text = displayedDelay = "";
+        SelectDefaultTool();
+        RefreshDocument();
+        if (stepIndex >= 0)
+            Navigate(stepIndex);
+        Dispatcher.BeginInvoke(() => Map.Fit(), DispatcherPriority.Loaded);
+    }
+
+    private void DocumentChanged(object? sender, EventArgs e)
+    {
+        ClearMergeAreas();
+        RefreshDocument();
+        if (brushDraft is not null) ShowBrushDraft([], null);
+    }
+
+    public void Locate(string path)
+    {
+        if (path == "pauseDelayAmount")
+        {
+            ConstructionSection.IsExpanded = true;
+            PauseDelay.Focus();
+            return;
+        }
+        int left = path.IndexOf('['), right = path.IndexOf(']');
+        if (left < 0 || right <= left || !int.TryParse(path.AsSpan(left + 1, right - left - 1), out int index) || index < 0)
+            return;
+        if (path.StartsWith("tools[", StringComparison.Ordinal) && ToolList.Items.OfType<ToolItem>().FirstOrDefault(item => item.Tool.Id == index) is { } tool)
+        {
+            toolsPane.SetExpanded(true);
+            tool.Category.IsExpanded = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => ToolList.ScrollIntoView(tool)));
+        }
+        else if (path.StartsWith("frames[", StringComparison.Ordinal) && index < steps.Count)
+        {
+            timelinePane.SetExpanded(true);
+            if (path.EndsWith(".shouldPause", StringComparison.Ordinal))
+                ConstructionSection.IsExpanded = true;
+            FocusStep(index);
+        }
+        else if (path.StartsWith("miscItems[", StringComparison.Ordinal) && index < markers.Count)
+        {
+            MarkersSection.IsExpanded = true;
+            ShowMarkers.IsChecked = true;
+            MarkerList.SelectedIndex = index;
+            MarkerList.ScrollIntoView(MarkerList.SelectedItem);
+        }
+    }
+
+    private void RefreshDocument()
+    {
+        if (document is null)
+            return;
+        updating = true;
+        try
+        {
+            steps = document.Steps;
+            pauseCount = steps.Count(step => step.Pause);
+            bool invalidPauses = pauseCount > CastleDocument.MaxPauses ||
+                steps.Skip(CastleDocument.LastPausableStep).Any(step => step.Pause);
+            PauseCountLabel.Text = $"已设置 {pauseCount} / {CastleDocument.MaxPauses} 个暂停"
+                + (invalidPauses ? " · 请取消超限暂停" : "");
+            PauseCountLabel.Foreground = (Brush)FindResource(invalidPauses ? "Warning" : "Muted");
+            MergeButton.IsEnabled = steps.Where(step => CastleCatalog.IsTileGroup(step.Type))
+                .GroupBy(step => step.Type).Any(group => group.Skip(1).Any());
+            markers = document.Markers;
+            occupancy.Clear();
+            for (int index = 0; index < steps.Count; index++)
+            {
+                CastleStep step = steps[index];
+                foreach (int offset in step.Offsets.Where(offset => offset is >= 0 and <= 9999))
+                    foreach (var tile in CastleCatalog.Footprint(step.Type, CastleCell.FromOffset(offset)))
+                        occupancy[tile.Cell] = index;
+            }
+
+            DocumentName.Text = document.Title;
+            string delay = document.PauseDelay?.ToString(CultureInfo.CurrentCulture) ?? "";
+            if (displayedDelay != delay || PauseDelay.Text == displayedDelay)
+                PauseDelay.Text = delay;
+            displayedDelay = delay;
+            RefreshTimeline();
+            MarkerList.ItemsSource = markers.Select((item, index) => new MarkerRow(index, $"{CastleCatalog.Name(item.Type)}  {item.Number + 1}")).ToArray();
+            selection.RemoveWhere(index => index >= steps.Count);
+            markerIndex = markerIndex < markers.Count ? markerIndex : null;
+            stepIndex = Math.Clamp(stepIndex, -1, steps.Count - 1);
+        }
+        finally { updating = false; }
+        SelectSteps(selection.ToArray(), stepIndex);
+    }
+
+    private void RefreshTimeline() => Timeline.ItemsSource = steps.Select((step, index) =>
+    {
+        string cells = step.Offsets.Count > 1 ? $"{step.Offsets.Count} 格" : "";
+        string note = step.Pause ? cells.Length > 0 ? $"暂停 · {cells}" : "暂停" : cells;
+        return new StepRow(index, (index + 1).ToString("000", CultureInfo.InvariantCulture), CastleCatalog.Name(step.Type, mosques), note);
+    }).ToArray();
+
+    private void SelectSteps(IEnumerable<int> indexes, int current)
+    {
+        updating = true;
+        try
+        {
+            selection.Clear();
+            Timeline.SelectedItems.Clear();
+            foreach (int index in indexes.Where(index => index >= 0 && index < steps.Count))
+            {
+                selection.Add(index);
+                Timeline.SelectedItems.Add(Timeline.Items[index]);
+            }
+            stepIndex = Math.Clamp(current, -1, steps.Count - 1);
+            if (stepIndex >= 0 && timelineScroll is null)
+                timelineScroll = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+                {
+                    timelineScroll = null;
+                    if (stepIndex >= 0 && stepIndex < Timeline.Items.Count)
+                        Timeline.ScrollIntoView(Timeline.Items[stepIndex]);
+                }));
+            MarkerList.SelectedIndex = markerIndex ?? -1;
+            UpdateDetails();
+        }
+        finally { updating = false; }
+    }
+
+    private void UpdateDetails()
+    {
+        string summary = markerIndex is int marker
+            ? $"{CastleCatalog.Name(markers[marker].Type)} · 标记 {markers[marker].Number + 1}"
+            : selection.Count > 1 ? $"已选 {selection.Count} 个步骤" : stepIndex >= 0
+                ? $"{stepIndex + 1}. {CastleCatalog.Name(steps[stepIndex].Type, mosques)}" : "选择施工步骤或标记";
+        SelectionLabel.Text = summary;
+        bool canSelectPause = stepIndex >= 0 && selection.Count == 1 && markerIndex is null;
+        bool paused = canSelectPause && steps[stepIndex].Pause;
+        string? pauseBlock = canSelectPause && !paused ? PauseAdditionBlock(stepIndex) : null;
+        PauseStep.IsEnabled = canSelectPause && pauseBlock is null;
+        PauseStep.IsChecked = paused;
+        PauseStep.ToolTip = pauseBlock ?? "为本施工步标记暂停。所有暂停共用全局时长。";
+        TimelineTitle.Text = $"施工步骤  {Math.Max(0, stepIndex + 1)} / {steps.Count}";
+        UpdateView();
+    }
+
+    private void UpdateView()
+    {
+        Map.SetLayers(ShowArtwork.IsChecked == true, ShowGrid.IsChecked == true, ShowFootprints.IsChecked == true, ShowLabels.IsChecked == true,
+            mosques);
+        Map.Show(steps, markers, stepIndex, ShowFuture.IsChecked == true, ShowMarkers.IsChecked == true, selection, markerIndex);
+        ZoomLabel.Text = $"{Map.Zoom:0.#} px";
+        MapStatus.Text = hover is CastleCell cell ? $"X {cell.X:00}  ·  Y {cell.Y:00}" : "滚轮缩放 · 中键平移";
+    }
+
+    private void RequestNew(object sender, RoutedEventArgs e) => NewRequested?.Invoke(this, EventArgs.Empty);
+    private void RequestSave(object sender, RoutedEventArgs e) => SaveRequested?.Invoke(this, e);
+
+    internal void SetSaveLocation(string label, string destination)
+    {
+        SaveLocation.Text = label;
+        SaveLocation.ToolTip = destination;
+        SaveBlueprintButton.ToolTip = $"{label}（Ctrl+S）";
+    }
+    private void RequestOpen(object sender, RoutedEventArgs e) => OpenRequested?.Invoke(this, e);
+    private void FitClick(object sender, RoutedEventArgs e) => Map.Fit(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+    private void ZoomInClick(object sender, RoutedEventArgs e) => Map.ZoomBy(1.2);
+    private void ZoomOutClick(object sender, RoutedEventArgs e) => Map.ZoomBy(1 / 1.2);
+    private void CanvasViewChanged(object? sender, EventArgs e) => ZoomLabel.Text = $"{Map.Zoom:0.#} px";
+
+    private void KeepClick(object sender, RoutedEventArgs e)
+    {
+        var keep = steps.Select((step, index) => (step, index)).FirstOrDefault(item => item.step.Type == 61 && item.step.Offsets.Count > 0);
+        if (keep.step is not null)
+        {
+            markerIndex = null;
+            SelectSteps([keep.index], keep.index);
+            Map.CenterOn(CastleCell.FromOffset(keep.step.Offsets[0]));
+        }
+    }
+
+    private void CellChanged(object? sender, CastleCell? cell)
+    {
+        hover = cell;
+        MapStatus.Text = cell is CastleCell here ? $"X {here.X:00}  ·  Y {here.Y:00}" : "滚轮缩放 · 中键平移";
+    }
+
+    private void LayerChanged(object sender, RoutedEventArgs e)
+    {
+        if (document is null || updating)
+            return;
+        if (ReferenceEquals(sender, ShowMarkers) && ShowMarkers.IsChecked == false && markerIndex is not null)
+        {
+            markerIndex = null;
+            SelectSteps([stepIndex], stepIndex);
+        }
+        else
+            UpdateView();
+    }
+
+    private void ToolChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!updatingTools)
+            UpdateSelectedTool(ToolList.SelectedItem as ToolItem);
+    }
+
+    private void UpdateSelectedTool(ToolItem? item)
+    {
+        if (brushDraft is { } draft && (item is null || CastleCatalog.BrushType(item.Tool.Id) != draft.Type))
+        {
+            if (!ResolveBrushDraft())
+            {
+                updatingTools = true;
+                try { ToolList.SelectedItem = ToolList.Items.OfType<ToolItem>().FirstOrDefault(tool => tool.Tool.Id == Map.Tool?.Id); }
+                finally { updatingTools = false; }
+                return;
+            }
+        }
+        Map.Tool = item?.Tool;
+        ActiveTool.Text = item is not null ? $"当前 · {item.Name}" : "";
+        ActiveTool.ToolTip = item?.Help;
+        Map.InvalidateVisual();
+    }
+
+    private void TimelineSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (updating || document is null)
+            return;
+        if (!ResolveBrushDraft()) { SelectSteps(selection.ToArray(), stepIndex); return; }
+        updating = true;
+        try
+        {
+            markerIndex = null;
+            MarkerList.SelectedIndex = -1;
+            selection.Clear();
+            selection.UnionWith(Timeline.SelectedItems.OfType<StepRow>().Select(row => row.Index));
+            if (e.AddedItems.OfType<StepRow>().LastOrDefault() is { } latest)
+                stepIndex = latest.Index;
+            else if (!selection.Contains(stepIndex) && selection.Count > 0)
+                stepIndex = selection.Max();
+            UpdateDetails();
+        }
+        finally { updating = false; }
+    }
+
+    private void MarkerSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (updating || document is null || MarkerList.SelectedItem is not MarkerRow marker)
+            return;
+        markerIndex = marker.Index;
+        SelectSteps([], stepIndex);
+        if (markers[marker.Index].Offset is >= 0 and <= 9999)
+            Map.CenterOn(CastleCell.FromOffset(markers[marker.Index].Offset));
+    }
+
+    private void FirstStepClick(object sender, RoutedEventArgs e) => Navigate(0);
+    private void PreviousStepClick(object sender, RoutedEventArgs e) => Navigate(Math.Max(0, stepIndex - 1));
+    private void NextStepClick(object sender, RoutedEventArgs e) => Navigate(Math.Min(steps.Count - 1, stepIndex + 1));
+    private void LastStepClick(object sender, RoutedEventArgs e) => Navigate(steps.Count - 1);
+    private void Navigate(int index)
+    {
+        if (!ResolveBrushDraft()) return;
+        markerIndex = null;
+        SelectSteps([index], index);
+    }
+
+    private void CanvasGesture(object? sender, CastleGesture gesture)
+    {
+        if (document is null || !gesture.Start.IsInterior || Map.Tool is not { } tool)
+            return;
+        Run(() =>
+        {
+            switch (tool.Kind)
+            {
+                case CastleToolKind.Select: SelectOnMap(gesture); break;
+                case CastleToolKind.Building or CastleToolKind.Tiles or CastleToolKind.Stairs or CastleToolKind.Marker:
+                    PlaceNew(tool, gesture); break;
+                case CastleToolKind.Delete or CastleToolKind.FloodDelete or CastleToolKind.DeleteMarker:
+                    DeleteAt(tool.Kind, gesture.Start);
+                    break;
+            }
+        });
+    }
+
+    private void SelectOnMap(CastleGesture gesture)
+    {
+        if (!ResolveBrushDraft()) return;
+        CastleCell start = gesture.Start;
+        CastleCell end = gesture.End;
+        bool control = gesture.Modifiers.HasFlag(ModifierKeys.Control);
+        if (start != end && gesture.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            int left = Math.Min(start.X, end.X), right = Math.Max(start.X, end.X);
+            int bottom = Math.Min(start.Y, end.Y), top = Math.Max(start.Y, end.Y);
+            var area = new CastleCellBounds(Math.Max(left, CastleCell.First), Math.Max(bottom, CastleCell.First),
+                Math.Min(right, CastleCell.Last), Math.Min(top, CastleCell.Last));
+            if (area.Left > area.Right || area.Bottom > area.Top)
+                return;
+            if (!control)
+                mergeAreas.Clear();
+            if (!mergeAreas.Contains(area))
+                mergeAreas.Add(area);
+            SetMergeAreas();
+            int[] range = steps.Select((step, index) => (step, index)).Where(item => IsStepShown(item.index) &&
+                item.step.Offsets.Any(offset => offset is >= 0 and <= 9999 && CastleCatalog.Footprint(item.step.Type, CastleCell.FromOffset(offset))
+                    .Any(tile => mergeAreas.Any(bounds => bounds.Contains(tile.Cell)))))
+                .Select(item => item.index).ToArray();
+            markerIndex = null;
+            SelectSteps(range, range.Length == 0 ? stepIndex : range.Max());
+            Message?.Invoke(this, $"已框选 {mergeAreas.Count} 块区域。按 Ctrl+Shift 拖动追加，或点「快捷合并」预览。");
+            return;
+        }
+        if (!control)
+            ClearMergeAreas();
+        int marker = ShowMarkers.IsChecked == true ? FindMarker(start) : -1;
+        if (marker >= 0)
+        {
+            if (start != end)
+                document!.Translate(end.X - start.X, end.Y - start.Y, marker: marker);
+            markerIndex = marker;
+            SelectSteps([], stepIndex);
+            return;
+        }
+        if (!TryGetShownStep(start, out int index))
+        {
+            markerIndex = null;
+            SelectSteps([], stepIndex);
+            return;
+        }
+        var selected = SelectionForDrag(index, control);
+        if (start != end && selected.Count > 0)
+            Translate(end.X - start.X, end.Y - start.Y, selected);
+        markerIndex = null;
+        SelectSteps(selected, index);
+    }
+
+    private void DeleteAt(CastleToolKind kind, CastleCell start)
+    {
+        int marker = ShowMarkers.IsChecked == true ? FindMarker(start) : -1;
+        if (marker >= 0 && kind is CastleToolKind.Delete or CastleToolKind.DeleteMarker)
+        {
+            document!.DeleteMarker(marker);
+            markerIndex = null;
+            SelectSteps([], stepIndex);
+            return;
+        }
+        if (kind == CastleToolKind.DeleteMarker || !TryGetShownStep(start, out int index))
+            return;
+        int type = steps[index].Type;
+        if (kind == CastleToolKind.Delete)
+        {
+            document!.DeleteSteps(new HashSet<int> { index }, new HashSet<int> { start.Offset });
+            return;
+        }
+
+        var visited = new HashSet<CastleCell> { start };
+        var queue = new Queue<(CastleCell Cell, int Index)>();
+        var remove = new HashSet<int>();
+        queue.Enqueue((start, index));
+        while (queue.TryDequeue(out var found))
+        {
+            remove.Add(found.Index);
+            foreach (CastleCell next in CastleGeometry.Neighbors(found.Cell, diagonal: true))
+                if (TryGetShownStep(next, out int adjacent) && steps[adjacent].Type == type && visited.Add(next))
+                    queue.Enqueue((next, adjacent));
+        }
+        document!.DeleteSteps(remove, visited.Select(cell => cell.Offset).ToHashSet());
+    }
+
+    private bool IsStepShown(int index) => ShowFuture.IsChecked == true || index <= stepIndex;
+
+    private bool TryGetShownStep(CastleCell cell, out int index)
+    {
+        if (!occupancy.TryGetValue(cell, out index))
+            return false;
+        if (IsStepShown(index))
+            return true;
+
+        for (index = stepIndex; index >= 0; index--)
+        {
+            CastleStep step = steps[index];
+            if (step.Offsets.Any(offset => offset is >= 0 and <= 9999 && CastleCatalog.Footprint(step.Type, CastleCell.FromOffset(offset))
+                .Any(tile => tile.Cell == cell)))
+                return true;
+        }
+        return false;
+    }
+
+    private int FindMarker(CastleCell cell)
+    {
+        if (markerIndex is int selected && markers[selected].Offset == cell.Offset)
+            return selected;
+        for (int index = markers.Count - 1; index >= 0; index--)
+            if (markers[index].Offset == cell.Offset)
+                return index;
+        return -1;
+    }
+
+    private void PauseChanged(object sender, RoutedEventArgs e)
+    {
+        if (!updating && PauseStep.IsEnabled && document is not null && stepIndex >= 0)
+            Run(() =>
+            {
+                try { document.SetPause(stepIndex, PauseStep.IsChecked == true); }
+                finally
+                {
+                    updating = true;
+                    try { PauseStep.IsChecked = steps[stepIndex].Pause; }
+                    finally { updating = false; }
+                }
+            });
+    }
+
+    private string? PauseAdditionBlock(int index) => index >= CastleDocument.LastPausableStep
+        ? $"游戏只支持在前 {CastleDocument.LastPausableStep} 个步骤设置暂停。"
+        : pauseCount >= CastleDocument.MaxPauses ? "暂停槽已满。请先取消一个已有暂停。" : null;
+
+    public void ApplyPending()
+    {
+        if (document is null)
+            return;
+        string text = PauseDelay.Text.Trim();
+        if (text == displayedDelay)
+            return;
+        if (!int.TryParse(text, out int delay) || delay is < 0 or > short.MaxValue)
+            throw new FormatException("暂停时长需要 0 到 32767 之间的整数。");
+        if (delay != document.PauseDelay)
+            document.SetPauseDelay(delay);
+    }
+
+    private void SetDelayClick(object sender, RoutedEventArgs e) => Run(ApplyPending);
+    private void PauseDelayKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            Run(ApplyPending);
+        }
+    }
+
+    private void MoveStepEarlierClick(object sender, RoutedEventArgs e) => Reorder(stepIndex, stepIndex - 1);
+    private void MoveStepLaterClick(object sender, RoutedEventArgs e) => Reorder(stepIndex, stepIndex + 1);
+    private void Reorder(int from, int to)
+    {
+        if (document is null || from < 0 || to < 0 || to >= steps.Count)
+            return;
+        if ((from == 0 || to == 0) && steps[0].Type == 61)
+        {
+            Message?.Invoke(this, "主堡应保留为第一个施工步骤。");
+            return;
+        }
+        Run(() =>
+        {
+            document.ReorderStep(from, to);
+            Navigate(to);
+        });
+    }
+
+    private void TimelineMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        dragStart = e.GetPosition(Timeline);
+        timelineDrag = TimelineRow(e.OriginalSource);
+    }
+
+    private void TimelineMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || timelineDrag is not int from)
+            return;
+        Vector distance = e.GetPosition(Timeline) - dragStart;
+        if (Math.Abs(distance.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(distance.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+        timelineDrag = null;
+        DragDrop.DoDragDrop(Timeline, new DataObject("NephrenCastleStep", from), DragDropEffects.Move);
+    }
+
+    private void TimelineDrop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData("NephrenCastleStep") is int from && TimelineRow(e.OriginalSource) is int to)
+            Reorder(from, to);
+    }
+
+    private void TimelineDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Left && TimelineRow(e.OriginalSource) is int index)
+        {
+            e.Handled = true;
+            FocusStep(index);
+        }
+    }
+
+    private void TimelineKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && TimelineRow(e.OriginalSource) is int index)
+        {
+            e.Handled = true;
+            FocusStep(index);
+        }
+    }
+
+    private void FocusStep(int index)
+    {
+        Navigate(index);
+        var step = steps[index];
+        var cells = step.Offsets.Where(offset => offset is >= 0 and <= 9999)
+            .SelectMany(offset => CastleCatalog.Footprint(step.Type, CastleCell.FromOffset(offset)))
+            .Where(tile => !tile.Reserved).Select(tile => tile.Cell).ToArray();
+        if (cells.Length > 0)
+            Map.CenterOn(new CastleCell((cells.Min(cell => cell.X) + cells.Max(cell => cell.X)) / 2,
+                (cells.Min(cell => cell.Y) + cells.Max(cell => cell.Y)) / 2));
+    }
+
+    private int? TimelineRow(object origin) => origin is DependencyObject node &&
+        ItemsControl.ContainerFromElement(Timeline, node) is ListBoxItem { Content: StepRow row } ? row.Index : null;
+
+    private void DeleteSelectionClick(object sender, RoutedEventArgs e) => Run(DeleteSelection);
+    private void DeleteSelection()
+    {
+        if (document is null)
+            return;
+        if (markerIndex is int marker)
+        {
+            markerIndex = null;
+            document.DeleteMarker(marker);
+        }
+        else if (selection.Count > 0)
+        {
+            document.DeleteSteps(selection);
+            SelectSteps([], stepIndex);
+        }
+    }
+
+    private void TranslateClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new TranslateWindow { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true)
+            Run(() => Translate(dialog.Dx, dialog.Dy));
+    }
+
+    private void Translate(int dx, int dy, IReadOnlySet<int>? selected = null)
+    {
+        if (selected is not null)
+        {
+            var stationary = OccupiedOutside(selected);
+            foreach (int index in selected)
+            {
+                if (MoveFootprint(steps[index], dx, dy).Any(stationary.Contains))
+                    throw new InvalidDataException("移动会与已有建筑或预留格重叠。");
+            }
+        }
+        document?.Translate(dx, dy, selected);
+    }
+
+    private void MapKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && brushDraft is not null)
+            ConfirmPlacement();
+        else if ((e.Key == Key.Escape && Map.CancelGesture()) || (brushDraft is not null && e.Key is Key.Escape or Key.Delete))
+            CancelPlacement();
+        else if (e.Key == Key.Delete)
+            Run(DeleteSelection);
+        else if (e.Key == Key.Escape)
+        {
+            ClearMergeAreas();
+            SelectDefaultTool();
+            markerIndex = null;
+            SelectSteps([], stepIndex);
+        }
+        else
+        {
+            (int X, int Y) nudge = e.Key switch { Key.Left => (-1, 0), Key.Right => (1, 0), Key.Up => (0, 1), Key.Down => (0, -1), _ => (0, 0) };
+            if (nudge == (0, 0))
+                return;
+            Run(() =>
+            {
+                if (markerIndex is int marker)
+                    document?.Translate(nudge.X, nudge.Y, marker: marker);
+                else if (selection.Count > 0)
+                    Translate(nudge.X, nudge.Y, selection);
+                else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+                    Translate(nudge.X, nudge.Y);
+            });
+        }
+        e.Handled = true;
+    }
+
+    private void Run(Action action)
+    {
+        try { action(); }
+        catch (Exception error) when (error is InvalidDataException or ArgumentException or FormatException)
+        {
+            Message?.Invoke(this, error.Message);
+        }
+    }
+}

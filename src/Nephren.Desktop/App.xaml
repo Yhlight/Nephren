@@ -1,0 +1,191 @@
+<Application x:Class="Nephren.Desktop.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ThemeMode="Dark">
+    <Application.Resources>
+        <ResourceDictionary>
+            <SolidColorBrush x:Key="Background" Color="#111519" />
+            <SolidColorBrush x:Key="Surface" Color="#191F25" />
+            <SolidColorBrush x:Key="Raised" Color="#242C34" />
+            <SolidColorBrush x:Key="Border" Color="#303A43" />
+            <SolidColorBrush x:Key="Text" Color="#E9EDF0" />
+            <SolidColorBrush x:Key="Muted" Color="#A2AEB7" />
+            <SolidColorBrush x:Key="Accent" Color="#D5AF72" />
+            <SolidColorBrush x:Key="AccentDark" Color="#C09960" />
+            <SolidColorBrush x:Key="Warning" Color="#F2BC89" />
+            <SolidColorBrush x:Key="Error" Color="#FF9D91" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#D5AF72" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#C09960" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#AB824C" />
+            <Style TargetType="Window">
+                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                <Setter Property="Background" Value="{StaticResource Background}" />
+                <Setter Property="FontFamily" Value="Segoe UI Variable, Microsoft YaHei UI" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+                <Setter Property="UseLayoutRounding" Value="True" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
+            </Style>
+            <Style x:Key="Heading" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="22" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{StaticResource Text}" />
+            </Style>
+            <Style x:Key="MutedLabel" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="CodeLabel" TargetType="TextBlock" BasedOn="{StaticResource MutedLabel}">
+                <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Microsoft YaHei UI" />
+                <Setter Property="FontSize" Value="11" />
+            </Style>
+            <Style TargetType="ToolTip">
+                <Setter Property="Background" Value="{StaticResource Surface}" />
+                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="10,8" />
+            </Style>
+            <Style x:Key="WorkspaceSplitter" TargetType="GridSplitter">
+                <Setter Property="Background" Value="{StaticResource Border}" />
+                <Setter Property="ShowsPreview" Value="True" />
+                <Setter Property="ResizeBehavior" Value="PreviousAndNext" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Background" Value="{StaticResource AccentDark}" />
+                    </Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Setter Property="Background" Value="{StaticResource AccentDark}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="KeyboardButton" TargetType="Button">
+                <Setter Property="Padding" Value="11,5" />
+                <Setter Property="MinHeight" Value="31" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                <Setter Property="Background" Value="{StaticResource Raised}" />
+                <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Frame" CornerRadius="5" Background="{TemplateBinding Background}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}">
+                                <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" RecognizesAccessKey="True" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Muted}" /></Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Accent}" /></Trigger>
+                                <Trigger Property="IsPressed" Value="True"><Setter TargetName="Frame" Property="Opacity" Value="0.73" /></Trigger>
+                                <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value="0.40" /></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="Button" BasedOn="{StaticResource KeyboardButton}" />
+            <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource KeyboardButton}">
+                <Setter Property="Background" Value="{StaticResource Accent}" />
+                <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+                <Setter Property="Foreground" Value="#171711" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource KeyboardButton}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
+            <Style x:Key="InspectorSection" TargetType="Expander">
+                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                <Setter Property="Margin" Value="0,0,0,5" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Expander">
+                            <StackPanel>
+                                <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                              Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border x:Name="SectionHeader" Background="{StaticResource Raised}" CornerRadius="3" Padding="6,5">
+                                                <DockPanel>
+                                                    <Path x:Name="Chevron" DockPanel.Dock="Left" Data="M 1,1 L 5,5 L 1,9"
+                                                          Stroke="{StaticResource Accent}" StrokeThickness="1.4" VerticalAlignment="Center" Margin="1,0,7,0" />
+                                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                      VerticalAlignment="Center" RecognizesAccessKey="True" />
+                                                </DockPanel>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="Chevron" Property="Data" Value="M 0,3 L 4,7 L 8,3" />
+                                                    <Setter TargetName="Chevron" Property="Margin" Value="0,0,4,0" />
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="SectionHeader" Property="Background" Value="{StaticResource Border}" />
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="SectionHeader" Property="Background" Value="{StaticResource Border}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <ContentPresenter x:Name="SectionContent" Visibility="Collapsed" Margin="1,3,0,0" />
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsExpanded" Value="True">
+                                    <Setter TargetName="SectionContent" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <GroupStyle x:Key="OptionSections">
+                <GroupStyle.ContainerStyle>
+                    <Style TargetType="GroupItem">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="GroupItem">
+                                    <Expander Style="{StaticResource InspectorSection}" IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}">
+                                        <Expander.Header>
+                                            <DockPanel LastChildFill="True">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ItemCount}" Foreground="{StaticResource Muted}"
+                                                           Margin="8,0,4,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Name.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Expander.Header>
+                                        <ItemsPresenter />
+                                    </Expander>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </GroupStyle.ContainerStyle>
+            </GroupStyle>
+            <Style TargetType="ListBoxItem">
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Padding" Value="9,6" />
+                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{StaticResource Raised}" /></Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="#34302A" />
+                                    <Setter TargetName="Row" Property="BorderBrush" Value="#766345" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource Accent}" /></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

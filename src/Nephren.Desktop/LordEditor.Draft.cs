@@ -1,0 +1,149 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using Nephren.Core;
+
+namespace Nephren.Desktop;
+
+public partial class LordEditor
+{
+    private sealed record FieldDraft(string Id, int? Index, string Text);
+    private sealed record MediaDraft(string Tag, string Text);
+    private sealed record EditorDraft(FieldDraft[] Fields, MediaDraft[] Media);
+    private readonly Dictionary<string, FieldDraft> inputDraft = [];
+    public event EventHandler? PendingChanged;
+    internal event EventHandler? ComparisonChanged;
+    internal (LordDocument? Document, string Label) Comparison => (comparison, comparisonLabel);
+    internal bool IsMediaBusy => MediaPane.IsBusy;
+    internal bool HasPendingEdits => CaptureDraft().Length != 0;
+    internal void StopMediaPreview() => MediaPane.StopPreview();
+    internal void ResetProfile() => SetLordProfile(null);
+    internal void OpenProfile()
+    {
+        ClearFilters();
+        RefreshFields("领主属性");
+    }
+
+    private void MediaTextChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => PendingChanged?.Invoke(this, EventArgs.Empty);
+    private static string DraftKey(string id, int? index) => index is int slot ? $"{id}[{slot}]" : id;
+
+    private void RememberInputs()
+    {
+        if (document is null) return;
+        foreach (var input in inputs)
+        {
+            string key = DraftKey(input.Field.Id, input.Index);
+            string text;
+            int? value = null;
+            bool valid = true;
+            try { value = ReadInput(input); }
+            catch (FormatException) { valid = false; }
+            int? original = input.Index is int slot ? document.Value(input.Field.Id, slot) : document.Value(input.Field.Id);
+            if (valid && value == original) { inputDraft.Remove(key); continue; }
+            if (input.Control is ComboBox { SelectedItem: Choice { IsRaw: false } choice })
+                text = choice.Value?.ToString(CultureInfo.CurrentCulture) ?? "";
+            else text = (input.RawInput ?? (TextBox)input.Control).Text;
+            inputDraft[key] = new(input.Field.Id, input.Index, text);
+        }
+        if (flags.Count > 0)
+        {
+            int original = document.Value("use_improved_sieging") ?? 0;
+            int bits = original;
+            foreach (var flag in flags) bits = flag.Control.IsChecked == true ? bits | flag.Mask : bits & ~flag.Mask;
+            if (bits == original) inputDraft.Remove("use_improved_sieging");
+            else inputDraft["use_improved_sieging"] = new("use_improved_sieging", null, bits.ToString(CultureInfo.CurrentCulture));
+        }
+    }
+
+    internal string CaptureDraft()
+    {
+        RememberInputs();
+        var media = PendingMediaEdits().Select(edit => new MediaDraft(edit.Tag, edit.Text)).ToArray();
+        return inputDraft.Count == 0 && media.Length == 0 ? "" : JsonSerializer.Serialize(new EditorDraft(inputDraft.Values.ToArray(), media));
+    }
+
+    internal void RestoreDraft(string? source)
+    {
+        if (string.IsNullOrEmpty(source)) return;
+        var draft = JsonSerializer.Deserialize<EditorDraft>(source);
+        if (draft is null) return;
+        inputDraft.Clear();
+        foreach (var field in draft.Fields) inputDraft[DraftKey(field.Id, field.Index)] = field;
+        var slots = (titles?.Slots ?? []).Concat(MediaPane.TextSlots).ToDictionary(slot => slot.Tag);
+        foreach (var value in draft.Media)
+            if (slots.TryGetValue(value.Tag, out var slot)) slot.Text = value.Text;
+        RefreshFields(rememberInputs: false);
+    }
+
+    internal static void ApplyDraftToDocument(LordDocument target, string source)
+    {
+        var draft = JsonSerializer.Deserialize<EditorDraft>(source);
+        if (draft is not null) target.SetEdits(ParseDraftEdits(draft.Fields));
+    }
+
+    private static IEnumerable<(LordField Field, int? Index, int? Value)> ParseDraftEdits(IEnumerable<FieldDraft> values)
+    {
+        foreach (var draft in values)
+        {
+            var field = LordSchema.Fields.FirstOrDefault(field => field.Id == draft.Id) ?? throw new FormatException("无法识别暂存字段。");
+            if (draft.Text.Length == 0 && field.Optional && draft.Index is null) { yield return (field, null, null); continue; }
+            if (!TryReadNumber(field, draft.Text.Trim(), out int value)) throw new FormatException($"{field.Label}的输入无效，请修正后保存全部。");
+            yield return (field, draft.Index, value);
+        }
+    }
+
+    private void WirePendingInput(SlotInput input)
+    {
+        if (inputDraft.TryGetValue(DraftKey(input.Field.Id, input.Index), out var draft))
+        {
+            if (input.Control is ComboBox combo)
+            {
+                bool numeric = int.TryParse(draft.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int value);
+                var choice = combo.Items.OfType<Choice>().FirstOrDefault(choice => !choice.IsRaw && choice.Value == (numeric ? value : (int?)null));
+                combo.SelectedItem = choice ?? combo.Items.OfType<Choice>().First(choice => choice.IsRaw);
+                if (input.RawInput is not null) input.RawInput.Text = draft.Text;
+            }
+            else ((TextBox)input.Control).Text = draft.Text;
+        }
+        if (input.Control is ComboBox select) select.SelectionChanged += (_, _) => NotifyPending();
+        else if (input.Control is TextBox box) box.TextChanged += (_, _) => NotifyPending();
+        if (input.RawInput is { } raw) raw.TextChanged += (_, _) => NotifyPending();
+    }
+
+    private void NotifyPending()
+    {
+        if (!refreshing) PendingChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RefreshProfileOnly(string? category)
+    {
+        bool previous = refreshing;
+        refreshing = true;
+        try
+        {
+            EmptyPane.Visibility = Visibility.Collapsed;
+            EditorPane.Visibility = Visibility.Visible;
+            DocumentName.Text = profile?.Name ?? "领主属性";
+            BaselineName.Text = "媒体属于当前领主；选择行为文件后可编辑策略";
+            var categories = new[] { new CategoryItem("领主属性", 0, 0), new CategoryItem(LordOptionGroups.Media, 0, MediaPane.EventCount) };
+            currentCategory = category == LordOptionGroups.Media ? category : "领主属性";
+            CategoryList.ItemsSource = categories;
+            CategoryList.SelectedItem = categories.First(item => item.Name == currentCategory);
+            CategoryTitle.Text = currentCategory;
+            inputs.Clear();
+            flags.Clear();
+            InputsPanel.Children.Clear();
+            groups.Clear();
+            NoField.Visibility = Visibility.Collapsed;
+            MediaPane.Visibility = currentCategory == LordOptionGroups.Media ? Visibility.Visible : Visibility.Collapsed;
+            if (currentCategory != LordOptionGroups.Media)
+            {
+                profileCard = new ContentControl { ContentTemplate = (DataTemplate)FindResource("LordProfileCard"),
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = new ProfileCard(profile, titles, new StackPanel()) };
+                InputsPanel.Children.Add(profileCard);
+            }
+        }
+        finally { refreshing = previous; }
+    }
+}
