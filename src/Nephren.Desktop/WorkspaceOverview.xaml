@@ -26,6 +26,7 @@
                     <Button Content="打开文件" Tag="open" Click="Action" Margin="0,0,8,8"/>
                     <Button Content="导入领主 ZIP" Tag="import" Click="Action" Margin="0,0,8,8"/>
                     <Button Content="使用指南与环境检查" Tag="support" Click="Action" Margin="0,0,8,8"/>
+                    <Button Content="恢复草稿或备份" Tag="recovery" Click="Action" Margin="0,0,8,8"/>
                 </WrapPanel>
             </StackPanel>
             <StackPanel x:Name="ContentPane" Visibility="Collapsed">

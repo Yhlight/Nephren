@@ -31,8 +31,13 @@ public sealed class WorkspaceReloadEventArgs(bool preserveDrafts) : EventArgs
 /// <summary>A lord's editable copy. Only WorkspaceCommitService writes back to the source library.</summary>
 public sealed partial class LordWorkspaceSession : IDisposable
 {
+    public const int RecoveryFormatVersion = 3;
+    private sealed record RecoveryState(string Name, WorkspaceFile[] Files);
+    private sealed record RecoveryExtra(string Path, string Hash);
     private sealed record Checkpoint(int Version, Guid Id, string DataDirectory, string? OriginalName, bool IsCustom,
-        string Name, WorkspaceFile[] Baseline, WorkspaceFile[] Files, string PendingState, bool IsNew);
+        string Name, WorkspaceFile[] Baseline, WorkspaceFile[] Files, string PendingState, bool IsNew,
+        RecoveryState[]? History = null, int Revision = 0, RecoveryExtra[]? Extras = null, string? WriterVersion = null);
+    private RecoveryExtra[] recoveryExtras = [];
     private readonly List<LordWorkspaceSnapshot> history = [];
     private readonly Dictionary<Guid, GameDocument> documents = [];
     private readonly Dictionary<GameDocument, Guid> documentIds = [];
@@ -133,17 +138,23 @@ public sealed partial class LordWorkspaceSession : IDisposable
     public static LordWorkspaceSession FromArchived(string dataDirectory, ArchivedCustomLord archived, string name, string? cacheRoot = null)
     {
         if (!Guid.TryParseExact(archived.Key, "N", out _)) throw new InvalidDataException("恢复记录无效。");
-        var session = Make(dataDirectory, name, true, cacheRoot);
+        _ = new LordDeployment(dataDirectory).Destination(archived.Name,true);
         string source = System.IO.Path.Combine(dataDirectory, ".nephren-trash", archived.Key);
+        WorkspaceStorageService.CheckNoLinks(source);
         string lord = System.IO.Path.Combine(source, "CustomLords", archived.Name);
         if (!Directory.Exists(lord)) throw new DirectoryNotFoundException("找不到领主恢复记录。");
-        CopyTree(lord, session.Owner.Directory);
-        CopyTree(System.IO.Path.Combine(source, "CustomMedia", archived.Name), session.WorkingDeployment.MediaDirectory(name));
-        session.IsNew = true;
-        session.Initialize();
-        session.baseline = [];
-        session.SaveCheckpoint();
-        return session;
+        var session = Make(dataDirectory, name, true, cacheRoot);
+        try
+        {
+            CopyTree(lord, session.Owner.Directory);
+            CopyTree(System.IO.Path.Combine(source, "CustomMedia", archived.Name), session.WorkingDeployment.MediaDirectory(name));
+            session.IsNew = true;
+            session.Initialize();
+            session.baseline = [];
+            session.SaveCheckpoint();
+            return session;
+        }
+        catch { session.lease.Dispose(); WorkspaceStorageService.DeleteTree(session.CacheDirectory,cacheRoot ?? DefaultCacheRoot); throw; }
     }
 
     private static LordWorkspaceSession Make(string root, string name, bool custom, string? cacheRoot) => new(root, name, custom, NewCache(cacheRoot));
@@ -330,6 +341,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
     {
         WriteWorking(relative, bytes);
         CaptureFiles([relative]);
+        ForgetReplacedDocuments([relative]);
         Reloaded?.Invoke(this, new(true));
     }
 
@@ -382,6 +394,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
             if (!ReferenceEquals(Current, next)) await Task.Run(() => Rollback(error));
             throw;
         }
+        ForgetReplacedDocuments(files.Keys);
         Reloaded?.Invoke(this, new(true));
 
         void Rollback(Exception original)
@@ -660,9 +673,14 @@ public sealed partial class LordWorkspaceSession : IDisposable
     private void SaveCheckpoint(LordWorkspaceSnapshot? next = null)
     {
         if (history.Count == 0) return;
-        // v2 includes editor drafts older releases cannot interpret (for example pending fragment placement).
-        AtomicFile.WriteText(System.IO.Path.Combine(CacheDirectory, "workspace.json"), JsonSerializer.Serialize(new Checkpoint(2, Id, DataDirectory,
-            OriginalName, IsCustom, Name, baseline, (next ?? Current).Files.ToArray(), pendingState, IsNew)), overwrite: true);
+        AtomicFile.WriteText(System.IO.Path.Combine(CacheDirectory, "workspace.json"), JsonSerializer.Serialize(CreateCheckpoint(next)), overwrite: true);
+    }
+
+    private Checkpoint CreateCheckpoint(LordWorkspaceSnapshot? next = null)
+    {
+        var states = next is null ? history.ToArray() : history.Take(revision + 1).Append(next).TakeLast(65).ToArray();
+        return new(RecoveryFormatVersion,Id,DataDirectory,OriginalName,IsCustom,(next ?? Current).Name,baseline,(next ?? Current).Files.ToArray(),pendingState,IsNew,
+            states.Select(state => new RecoveryState(state.Name,state.Files.ToArray())).ToArray(),next is null ? revision : states.Length - 1,recoveryExtras,CurrentWriterVersion);
     }
 
     public static IReadOnlyList<WorkspaceRecovery> Recoverable(string? cacheRoot = null)
@@ -676,12 +694,14 @@ public sealed partial class LordWorkspaceSession : IDisposable
             {
                 string path = System.IO.Path.Combine(directory, "workspace.json");
                 if (!File.Exists(path)) continue;
+                WorkspaceStorageService.CheckNoLinks(directory);
                 using var cacheLease = new FileStream(System.IO.Path.Combine(directory, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Delete);
-                var value = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllText(path));
-                if (value is { Version: 1 or 2 } && (value.IsNew || value.OriginalName is not null && value.Name != value.OriginalName || value.PendingState.Length != 0 || !Equivalent(value.Files, value.Baseline)))
+                var value = ReadStorageCheckpoint(directory);
+                ValidateRecoveryMetadata(value);
+                if (value.IsNew || value.OriginalName is not null && value.Name != value.OriginalName || value.PendingState.Length != 0 || !Equivalent(value.Files, value.Baseline))
                     result.Add(new(directory, value.Name, File.GetLastWriteTimeUtc(path)));
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+            catch (Exception error) when (RecoveryError(error)) { }
         }
         return result.OrderByDescending(item => item.UpdatedUtc).ToArray();
     }
@@ -691,24 +711,31 @@ public sealed partial class LordWorkspaceSession : IDisposable
 
     public static LordWorkspaceSession Recover(string directory)
     {
-        var checkpoint = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllText(System.IO.Path.Combine(directory, "workspace.json")))
-            ?? throw new InvalidDataException("工作副本恢复记录无效。");
-        if (checkpoint.Version is not (1 or 2)) throw new InvalidDataException("工作副本版本尚不支持。");
+        var checkpoint = ReadStorageCheckpoint(directory);
+        ValidateRecoveryMetadata(checkpoint);
         var session = new LordWorkspaceSession(checkpoint.DataDirectory, checkpoint.Name, checkpoint.IsCustom, directory)
         {
             Id = checkpoint.Id, OriginalName = checkpoint.OriginalName, baseline = checkpoint.Baseline,
-            pendingState = checkpoint.PendingState, IsNew = checkpoint.IsNew
+            pendingState = checkpoint.PendingState, IsNew = checkpoint.IsNew, recoveryExtras = checkpoint.Extras ?? []
         };
         try
         {
             var snapshot = new LordWorkspaceSnapshot(session.Id, checkpoint.Name, checkpoint.IsCustom, checkpoint.Files, session.BlobDirectory);
-            foreach (var file in checkpoint.Files.Concat(checkpoint.Baseline)) { _ = session.Resolve(file.Path); _ = snapshot.Read(file); }
-            if (checkpoint.OriginalName is { } original && (original != checkpoint.Name || !Equivalent(checkpoint.Baseline, checkpoint.Files)))
+            VerifyRecoveryBlocks(directory,checkpoint);
+            if (checkpoint.Version == RecoveryFormatVersion)
             {
-                session.history.Add(new(session.Id, original, checkpoint.IsCustom, checkpoint.Baseline, session.BlobDirectory));
-                session.revision = 1;
+                session.history.AddRange(checkpoint.History!.Select(state => new LordWorkspaceSnapshot(session.Id,state.Name,checkpoint.IsCustom,state.Files,session.BlobDirectory)));
+                session.revision = checkpoint.Revision;
             }
-            session.history.Add(snapshot);
+            else
+            {
+                if (checkpoint.OriginalName is { } original && (original != checkpoint.Name || !Equivalent(checkpoint.Baseline, checkpoint.Files)))
+                {
+                    session.history.Add(new(session.Id, original, checkpoint.IsCustom, checkpoint.Baseline, session.BlobDirectory));
+                    session.revision = 1;
+                }
+                session.history.Add(snapshot);
+            }
             session.Apply(snapshot, force: true);
             return session;
         }
@@ -720,6 +747,12 @@ public sealed partial class LordWorkspaceSession : IDisposable
         foreach (var document in documents.Values) document.Changed -= DocumentChanged;
         documents.Clear();
         documentIds.Clear();
+    }
+    private void ForgetReplacedDocuments(IEnumerable<string> paths)
+    {
+        foreach (string path in paths)
+            if (fileIds.TryGetValue(path,out Guid id) && documents.Remove(id,out var document))
+            { document.Changed -= DocumentChanged; documentIds.Remove(document); }
     }
 
     public void Dispose()

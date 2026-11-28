@@ -16,9 +16,9 @@ internal static class PackageSmoke
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        foreach (string? scenario in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support" })
+        foreach (string? scenario in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery" })
         {
-            string? sample = scenario == "support" ? null : scenario;
+            string? sample = scenario is "support" or "recovery" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -38,13 +38,13 @@ internal static class PackageSmoke
                 if (samplePath is not null) start.ArgumentList.Add(samplePath);
                 process = Process.Start(start) ?? throw new IOException("Cannot start packaged Nephren.");
                 nint window = WaitForWindow(process, samplePath is null ? null : "IndustryDemo");
-                if (scenario == "support")
+                if (scenario is "support" or "recovery")
                 {
                     var rootElement = AutomationElement.FromHandle(window);
-                    var button = rootElement.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"SupportButton"))
-                        ?? throw new IOException("Packaged help entry is missing.");
+                    var button = rootElement.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,scenario == "support" ? "SupportButton" : "RecoveryCenterButton"))
+                        ?? throw new IOException("Packaged public entry is missing: "+scenario);
                     ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-                    nint help = WaitForHelp(process);
+                    nint help = WaitForPublicDialog(process,scenario == "support" ? "Nephren 帮助与环境" : "Nephren 恢复中心",scenario == "support" ? "环境检查" : "还原备份与版本");
                     if (!PostMessage(help,0x0010,0,0)) throw new IOException("Cannot close packaged help.");
                 }
                 if (!PostMessage(window, 0x0010, 0, 0)) throw new IOException("Cannot close packaged Nephren.");
@@ -70,7 +70,7 @@ internal static class PackageSmoke
         }
     }
 
-    private static nint WaitForHelp(Process process)
+    private static nint WaitForPublicDialog(Process process,string expectedTitle,string expectedTab)
     {
         var timeout = Stopwatch.StartNew();
         while (timeout.Elapsed < TimeSpan.FromSeconds(15))
@@ -81,7 +81,7 @@ internal static class PackageSmoke
                 GetWindowThreadProcessId(window,out uint owner);
                 if (owner != process.Id) return true;
                 var title = new StringBuilder(512); GetWindowText(window,title,title.Capacity);
-                if (title.ToString() == "Nephren 帮助与环境") found = window;
+                if (title.ToString() == expectedTitle) found = window;
                 return found == 0;
             },0);
             if (found != 0)
@@ -90,7 +90,7 @@ internal static class PackageSmoke
                 {
                     var help = AutomationElement.FromHandle(found);
                     if (help.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem),
-                        new PropertyCondition(AutomationElement.NameProperty,"环境检查"))) is not null) return found;
+                        new PropertyCondition(AutomationElement.NameProperty,expectedTab))) is not null && help.Current.IsEnabled) return found;
                 }
                 catch (ElementNotAvailableException) { }
             }

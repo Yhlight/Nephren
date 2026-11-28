@@ -398,6 +398,7 @@ public partial class MainWindow
         if (command == "open") { await RunAsync(OpenDialog); return; }
         if (command == "sample") { await RunAsync(OpenDemoWorkspace); return; }
         if (command == "support") { await ShowSupportAsync("start"); return; }
+        if (command == "recovery") { await ShowRecoveryAsync(); return; }
         if (command == "new-lord") { NewLordClick(this, EventArgs.Empty); return; }
         if (command == "import") { ImportBundleClick(this, new RoutedEventArgs()); return; }
         if (command == "new-behavior") { await RunAsync(AddBehavior); return; }
@@ -751,11 +752,10 @@ public partial class MainWindow
         else { FocusCastleEditor(); CastlePane.Locate(related.Path); }
     });
 
-    private void TryRecoverWorkspace()
+    private async Task TryRecoverWorkspace()
     {
         var recoveries = LordWorkspaceSession.Recoverable(WorkspaceCacheRoot);
         if (recoveries.Count == 0 || startupPath is not null) return;
-        var dialog = new WorkspaceChoiceWindow("恢复未保存的作品", recoveries.Select(item => new WorkspaceChoice($"{item.Name} · {item.UpdatedUtc.ToLocalTime():g}", item))) { Owner = DialogOwner };
-        if (dialog.ShowDialog() == true && dialog.Selection is WorkspaceRecovery selected) AdoptWorkspace(LordWorkspaceSession.Recover(selected.Directory));
+        await ShowRecoveryAsync();
     }
 }

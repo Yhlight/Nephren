@@ -172,6 +172,13 @@ public sealed class WorkspaceStorageService
         }
         return result.OrderByDescending(file => file.SavedUtc).ToArray();
     }
+    public static IReadOnlyList<ArchivedWorkspaceFile> RevisionFiles(string root,WorkspaceHistoryEntry entry)
+    {
+        var revision = ReadRevision(root,entry.Key,verify:true);
+        if (revision.Entry.Fingerprint != entry.Fingerprint) throw new IOException("历史记录已变化，请刷新后重试。");
+        return revision.Files.Select(file=>new ArchivedWorkspaceFile(entry.Key,revision.Manifest.Name,file.Path,
+            revision.Manifest.Version == 2 ? Block(root,file.Hash) : Child(Path.Combine(revision.Directory,"before"),file.Path),revision.Manifest.SavedUtc,file.Hash)).ToArray();
+    }
     private static bool StorageError(Exception error) => error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or NullReferenceException;
     public static WorkspaceHistoryUsage InspectHistory(string root)
     {

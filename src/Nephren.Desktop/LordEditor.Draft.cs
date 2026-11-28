@@ -63,6 +63,14 @@ public partial class LordEditor
         return inputDraft.Count == 0 && media.Length == 0 ? "" : JsonSerializer.Serialize(new EditorDraft(inputDraft.Values.ToArray(), media));
     }
 
+    internal static bool CanReadRecoveryDraft(string source)
+    {
+        var draft = JsonSerializer.Deserialize<EditorDraft>(source);
+        return draft is { Fields: not null, Media: not null } && draft.Fields.All(field=>field is not null && field.Id is not null && field.Text is not null &&
+            LordSchema.Fields.Any(schema=>schema.Id == field.Id && (schema.Length == 0 ? field.Index is null : field.Index is >= 0 && field.Index < schema.Length))) &&
+            draft.Media.All(value=>value is not null && value.Tag is not null && value.Text is not null);
+    }
+
     internal void RestoreDraft(string? source)
     {
         if (string.IsNullOrEmpty(source)) return;

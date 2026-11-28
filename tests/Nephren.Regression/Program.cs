@@ -44,6 +44,13 @@ var checks = new (string Name, Action<string> Run)[]
     ("Game file presence and converter discovery do not overstate compatibility", Preview10Checks.GameCapabilities),
     ("Diagnostic preview redacts paths and excludes raw error payloads", Preview10Checks.Redaction),
     ("Reviewed diagnostic ZIP preserves content and rolls back failed output", Preview10Checks.Export),
+    ("Recovery persists bounded undo, redo, raw drafts and saved baseline", Preview11Checks.PersistentHistory),
+    ("Complete workspace backup restores exact files, drafts and deduplicated media", Preview11Checks.BackupRoundTrip),
+    ("Legacy recovery migrates a copy and protects stale or foreign targets", Preview11Checks.Migration),
+    ("Recovery preserves unrecorded files and raw evidence as extra materials", Preview11Checks.ExtraMaterials),
+    ("Backup verification rejects corruption, traversal, duplicates and stale previews", Preview11Checks.BackupProtection),
+    ("Whole history and deleted-project recovery include unchanged attachments", Preview11Checks.FullHistory),
+    ("Recovery inventory protects leases, future formats and persisted undo", Preview11Checks.InventoryProtection),
     ("Incremental editing without reading unchanged media", Preview7Checks.Incremental),
     ("Async commit rollback and retry at every transition", Preview7Checks.AsyncRollback),
     ("Atomic media batch and single-step undo", Preview7Checks.Batch),
@@ -71,7 +78,7 @@ for (int index = 0; index < args.Length; index += 2)
     if (index + 1 < args.Length && args[index] == "--baseline")
     {
         string root = Directory.CreateTempSubdirectory("nephren-baseline-").FullName;
-        try { Preview7Checks.BenchmarkAssembly(root, args[index + 1]); Preview9Checks.PreviousRecoveryFormat(root, args[index + 1]); }
+        try { Preview7Checks.BenchmarkAssembly(root, args[index + 1]); Preview9Checks.PreviousRecoveryFormat(root, args[index + 1]); Preview11Checks.PreviousReader(root,args[index + 1]); }
         finally { Directory.Delete(root, true); }
         continue;
     }

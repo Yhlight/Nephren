@@ -67,7 +67,12 @@ internal static partial class DesktopRegression
                    ("Environment and reviewed diagnostics preserve editor drafts", PublicDiagnosticDrafts),
                    ("Settings diagnosis returns to the relevant repair field", SettingsEnvironmentRepair),
                    ("Public help routes and detached ownership preserve the workspace", PublicHelpRouting),
-                   ("Public help tabs and report preview fit compact layouts", PublicHelpLayout) })
+                   ("Public help tabs and report preview fit compact layouts", PublicHelpLayout),
+                   ("Recovery browsing and complete backup preserve field and brush drafts", RecoveryBackupDrafts),
+                   ("Backup preview rejects stale targets and stages a restore request", RecoveryBackupPreview),
+                   ("Historical document restore refreshes cached files and preserves unrelated inputs", RecoveryHistoricalDocument),
+                   ("Imported backups bind raw drafts and preserve unreadable editor buffers", RecoveryImportedDrafts),
+                   ("Recovery routes, peer restoration and compact controls remain reachable", RecoveryRoutingLayout) })
         {
             string root = Directory.CreateTempSubdirectory("nephren-desktop-regression-").FullName;
             MainWindow? window = null;

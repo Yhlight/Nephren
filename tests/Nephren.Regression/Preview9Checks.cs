@@ -155,7 +155,7 @@ internal static class Preview9Checks
         var roundTrip = CastleDocument.Parse(imported.CaptureSnapshot().ReadText(imported.Snapshot.Files.Single(file => file.Path.EndsWith(".aivjson"))));
         Assert(roundTrip.Steps.Count == 4 && roundTrip.Markers.Count == 2 && roundTrip.ToGameData().Length > 0,"ZIP round-trip lost pasted steps or markers.");
         string checkpoint = Path.Combine(session.CacheDirectory,"workspace.json");
-        Assert(JsonNode.Parse(File.ReadAllText(checkpoint))!["Version"]!.GetValue<int>() == 2,"New editor drafts were not marked with their recovery version.");
+        Assert(JsonNode.Parse(File.ReadAllText(checkpoint))!["Version"]!.GetValue<int>() == LordWorkspaceSession.RecoveryFormatVersion,"New editor drafts were not marked with their recovery version.");
         string cache = session.CacheDirectory;
         session.Dispose();
         var legacy = JsonNode.Parse(File.ReadAllText(checkpoint))!;
@@ -166,7 +166,7 @@ internal static class Preview9Checks
             Assert(CastleDocument.Load(recovered.Resolve("lord/城堡蓝图.aivjson")).Steps.Count == 4,"Previous recovery format is no longer readable.");
             recovered.SetPendingState("legacy draft edited in preview9");
         }
-        Assert(JsonNode.Parse(File.ReadAllText(checkpoint))!["Version"]!.GetValue<int>() == 2,"A legacy recovery checkpoint was not upgraded when edited.");
+        Assert(JsonNode.Parse(File.ReadAllText(checkpoint))!["Version"]!.GetValue<int>() == LordWorkspaceSession.RecoveryFormatVersion,"A legacy recovery checkpoint was not upgraded when edited.");
     }
     internal static void PreviewPerformance(string root)
     {
@@ -211,7 +211,7 @@ internal static class Preview9Checks
             var checkpoint = JsonNode.Parse(File.ReadAllText(path))!; checkpoint["Version"] = 1;
             File.WriteAllText(path,checkpoint.ToJsonString());
             Assert(Offered() == 1,"Compatibility fixture did not exercise preview.8's real recovery reader.");
-            Console.WriteLine("INFO Actual preview.8 reader rejected v2 drafts and still offered the v1 compatibility fixture.");
+            Console.WriteLine("INFO Actual preview.8 reader rejected newer drafts and still offered the v1 compatibility fixture.");
         }
         finally { context.Unload(); }
     }

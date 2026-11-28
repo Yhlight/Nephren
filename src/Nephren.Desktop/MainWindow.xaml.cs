@@ -99,7 +99,11 @@ public partial class MainWindow : Window
     {
         Run(RefreshLibrary);
         UpdateState();
-        if (startupPath is null) Run(TryRecoverWorkspace);
+        if (startupPath is null)
+        {
+            try { await TryRecoverWorkspace(); }
+            catch (Exception error) { ShowError(error); }
+        }
         await OpenStartupFile();
         await RestoreArtworkAsync();
     }

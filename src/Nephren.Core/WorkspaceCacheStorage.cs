@@ -14,8 +14,8 @@ public sealed partial class LordWorkspaceSession
     {
         WorkspaceStorageService.CheckNoLinks(directory);
         string path = WorkspaceStorageService.Child(directory, "workspace.json");
-        var checkpoint = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllText(path));
-        if (checkpoint is not { Version: 1 or 2 } || checkpoint.Files is null || checkpoint.Baseline is null || checkpoint.PendingState is null ||
+        var checkpoint = JsonSerializer.Deserialize<Checkpoint>(ReadCheckpointText(directory));
+        if (checkpoint is not { Version: 1 or 2 or 3 } || checkpoint.Files is null || checkpoint.Baseline is null || checkpoint.PendingState is null ||
             !System.IO.Path.IsPathFullyQualified(checkpoint.DataDirectory)) throw new InvalidDataException("工作区恢复记录无效。");
         _ = new LordDeployment(checkpoint.DataDirectory).Destination(checkpoint.Name, checkpoint.IsCustom);
         return checkpoint;
@@ -30,9 +30,11 @@ public sealed partial class LordWorkspaceSession
     }
     private static HashSet<string> ValidateCache(string directory, Checkpoint checkpoint, IEnumerable<WorkspaceFile>? extra = null)
     {
-        var refs = checkpoint.Files.Concat(checkpoint.Baseline).Concat(extra ?? []).ToArray();
+        ValidateRecoveryMetadata(checkpoint);
+        var refs = RecoveryReferences(checkpoint).Concat(extra ?? []).ToArray();
         foreach (var file in refs) _ = WorkingPath(directory, checkpoint, file);
         var live = refs.Select(file => file.Hash).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        live.UnionWith((checkpoint.Extras ?? []).Select(item=>item.Hash));
         foreach (string hash in live)
         {
             if (!WorkspaceStorageService.IsHash(hash)) throw new InvalidDataException("工作区内容指纹无效。");
@@ -56,6 +58,7 @@ public sealed partial class LordWorkspaceSession
             string relative = System.IO.Path.GetRelativePath(directory, file).Replace('\\', '/');
             if (relative is "workspace.json" or "session.lock" || relative.StartsWith("working/", StringComparison.Ordinal)) continue;
             if (relative.StartsWith("blobs/", StringComparison.Ordinal) && !relative[6..].Contains('/') && WorkspaceStorageService.IsHash(relative[6..])) continue;
+            if ((checkpoint.Extras ?? []).Any(item => relative == "recovery-material/" + item.Path && WorkspaceStorageService.HashFile(file) == item.Hash)) continue;
             throw new IOException("缓存含未知文件，已保护此工作区。\n" + relative);
         }
         return live;
@@ -64,6 +67,7 @@ public sealed partial class LordWorkspaceSession
     {
         if (File.GetLastWriteTimeUtc(System.IO.Path.Combine(directory, "workspace.json")) > DateTime.UtcNow.AddDays(-7) || checkpoint.IsNew ||
             checkpoint.PendingState.Length != 0 || checkpoint.OriginalName is null || checkpoint.Name != checkpoint.OriginalName || !Equivalent(checkpoint.Files, checkpoint.Baseline)) return false;
+        if (checkpoint.History is { Length: > 1 } || checkpoint.Extras is { Length: > 0 }) return false;
         if (Directory.Exists(System.IO.Path.Combine(checkpoint.DataDirectory, ".nephren-workspace-pending")) || Directory.Exists(System.IO.Path.Combine(checkpoint.DataDirectory, ".nephren-pending"))) return false;
         foreach (string block in Directory.EnumerateFiles(System.IO.Path.Combine(directory, "blobs")))
             if (WorkspaceStorageService.HashFile(block) != System.IO.Path.GetFileName(block)) return false;

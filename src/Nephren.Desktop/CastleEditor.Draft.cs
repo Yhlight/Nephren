@@ -15,6 +15,15 @@ public partial class CastleEditor
     internal string CaptureDraft() => !HasPendingEdits ? "" : JsonSerializer.Serialize(new CanvasDraft(brushDraft, stepIndex,
         PauseDelay.Text.Trim() == displayedDelay ? null : PauseDelay.Text, pasteDraft));
 
+    internal static bool CanReadRecoveryDraft(string source)
+    {
+        var draft = JsonSerializer.Deserialize<CanvasDraft>(source);
+        if (draft is null) return false;
+        if (draft.Brush is { } brush && (brush.Steps is null || brush.Steps.Any(step=>step is null || step.Offsets is null))) return false;
+        if (draft.Paste is { } paste) _ = CastleFragment.Parse(paste.Fragment);
+        return true;
+    }
+
     internal void RestoreDraft(string? source)
     {
         if (string.IsNullOrEmpty(source) || document is null) return;
