@@ -129,6 +129,13 @@ internal static class Preview9Checks
         var empty = """{"version":1,"source":"x","pauseDelay":100,"frames":[],"miscItems":[]}""";
         Reject(() => CastleFragment.Parse(empty));
         Reject(() => CastleFragment.Parse(new string(' ',32*1024*1024+1)));
+        var largeTargetJson = JsonNode.Parse(CastleDocument.New().ToJson())!;
+        largeTargetJson["retainedMetadata"] = new string('x',24*1024*1024);
+        var largeFragmentJson = JsonNode.Parse(Wall().ToJson())!;
+        largeFragmentJson["frames"]![0]!["retainedMetadata"] = new string('y',9*1024*1024);
+        var largeTarget = CastleDocument.Parse(largeTargetJson.ToJsonString());
+        var largeFragment = CastleFragment.Parse(largeFragmentJson.ToJsonString());
+        AssertRejected(largeTarget,largeFragment,1,new(20,20),"JSON 超过 32 MiB");
     }
     internal static void Workspace(string root)
     {

@@ -47,6 +47,7 @@ public abstract class GameDocument
     public event EventHandler? Changed;
 
     public string ToJson() => IsDirty ? Root.ToJsonString(Pretty) + "\n" : savedSource;
+    protected static long EncodedSaveLength(JsonObject value) => Encoding.UTF8.GetByteCount(value.ToJsonString(Pretty)) + 1L;
     public abstract IReadOnlyList<DocumentIssue> Validate();
 
     internal void EnsurePublishable(string? fileName = null)

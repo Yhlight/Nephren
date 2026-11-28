@@ -225,6 +225,16 @@ public sealed partial class CastleDocument
             marker["number"] = number;
             if (cell.IsInterior && number >= 0) shiftedMarkers.Add(new(value.Type, cell.Offset, number));
         }
+        if (problems.Count == 0)
+        {
+            var combined = (JsonObject)root.DeepClone();
+            var combinedFrames = RequireArray(combined, "frames");
+            var combinedMarkers = RequireArray(combined, "miscItems");
+            for (int index = 0; index < addedFrames.Count; index++) combinedFrames.Insert(insertIndex + index, addedFrames[index]!.DeepClone());
+            foreach (var marker in addedMarkers) combinedMarkers.Add(marker!.DeepClone());
+            if (EncodedSaveLength(combined) > CastleFragment.MaximumBytes)
+                Problem("粘贴后蓝图 JSON 超过 32 MiB，无法安全保存并重新打开。请减少选中的步骤。");
+        }
         return Finish();
 
         PastePlan Finish() => new(new(shiftedSteps.AsReadOnly(), shiftedMarkers.AsReadOnly(), cells.ToArray(), problems.AsReadOnly(), insertIndex, differentDelay), addedFrames, addedMarkers);
