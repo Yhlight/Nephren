@@ -59,7 +59,7 @@ public partial class CastleEditor
         if (brushDraft is not { } draft) return;
         if (Map.IsDragging) throw new InvalidOperationException("请先松开鼠标，再提交绘图草稿。");
         if (draft.Steps.SelectMany(step => step.Offsets).Any(offset => !CastleCell.FromOffset(offset).IsInterior || occupancy.ContainsKey(CastleCell.FromOffset(offset))))
-            throw new InvalidDataException("绘图草稿与当前布局冲突。草稿仍保留，请调整或取消。");
+            throw new InvalidDataException("绘图草稿与当前布局冲突，请调整或取消。");
         int index = document!.InsertSteps(stepIndex + 1, draft.Steps);
         CancelPlacement();
         Navigate(index);

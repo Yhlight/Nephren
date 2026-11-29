@@ -34,7 +34,7 @@ public partial class MainWindow
             }));
             if (!CanReadRecoveredDraft(restored.PendingState))
             {
-                if (WorkspaceMessageBox.Show(DialogOwner,"原始输入草稿无法由当前界面读取，文件与原文仍保留。\n是否将原文存入额外恢复资料，仅打开文件内容？","保留无法识别的草稿",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes)
+                if (WorkspaceMessageBox.Show(DialogOwner,"无法读取编辑草稿。\n是否将原文另存到恢复资料，并打开作品文件？","恢复编辑草稿",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes)
                 { restored.Dispose(); return; }
                 restored.PreservePendingInput();
             }
@@ -46,7 +46,7 @@ public partial class MainWindow
                     if(ignored.Failures.Count > 0) DiagnosticLog.Error("更新已恢复记录的提醒",new IOException(string.Join("；",ignored.Failures)));
                 }
                 catch(Exception error) when(error is IOException or InvalidDataException or UnauthorizedAccessException) { DiagnosticLog.Error("更新已恢复记录的提醒",error); }
-            Status.Text = request.ContinueOriginal ? "已在新工作副本中继续原保存目标；保存前会重新检查原作品。源记录保留。" : "已恢复为独立工作副本，保存全部后安装。源记录与备份保留。";
+            Status.Text = "已恢复 · "+restored.Name;
         }
         catch (Exception error) { ShowError(error); }
     }
@@ -76,7 +76,7 @@ public partial class MainWindow
             byte[] bytes = await Task.Run(()=>WorkspaceCommitService.ReadArchivedFile(file));
             await workspace.PutFilesAsync(new Dictionary<string,byte[]> { [file.Path] = bytes },progress);
         });
-        Status.Text = "历史文件已暂存，可撤销；其他原始输入保持。保存全部后生效。";
+        Status.Text = "已恢复历史文件 · "+file.Path;
         return Task.CompletedTask;
     }
 }

@@ -52,7 +52,7 @@ internal sealed class WorkspaceOutputWindow : EditorDialog
     internal WorkspaceOutputWindow(LordWorkspaceSnapshot snapshot, string sourceRoot, string dataRoot, string? currentTarget) : base("输出当前作品", 720)
     {
         AddTitle("输出当前作品");
-        AddNote().Text = $"来源 · {snapshot.Name}\n工作区 · {sourceRoot}\n内容 · {snapshot.Files.Count} 个文件（包含当前暂存修改）";
+        AddNote().Text = $"来源 · {snapshot.Name}\n内容 · {snapshot.Files.Count} 个文件";
         name = TextField("目标自定义领主名称", snapshot.Name);
         var destination = AddNote();
         var replacement = new CheckBox { Content = "替换目标领主的全部内容，并备份旧版本", Margin = new Thickness(0, 10, 0, 8) };
@@ -61,7 +61,7 @@ internal sealed class WorkspaceOutputWindow : EditorDialog
         System.Windows.Automation.AutomationProperties.SetName(rows, "输出文件预览");
         Panel.Children.Add(rows);
         var note = AddNote();
-        note.Text = "只写入此处列出的目标。输出到其他领主后，当前作品仍保留原保存位置。";
+        note.Text = "选择目标名称，查看下方文件清单。";
         var error = AddNote();
         var accept = AddActions("确认输出", () =>
         {

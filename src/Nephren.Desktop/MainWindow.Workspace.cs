@@ -149,8 +149,8 @@ public partial class MainWindow
         activeCastleFile ??= Choose(".aivjson", previous?.ElementAtOrDefault(1));
         Guid? Choose(string extension, string? preferred)
         {
-            var candidates = files.Where(file => file.Path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)).ToArray();
-            return candidates.FirstOrDefault(file => file.Path == preferred)?.Id ?? (candidates.Length == 1 ? candidates[0].Id : null);
+            var candidates = files.Where(file => file.Path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)).OrderBy(file=>Path.GetFileName(file.Path),StringComparer.CurrentCultureIgnoreCase).ToArray();
+            return candidates.FirstOrDefault(file => file.Path == preferred)?.Id ?? candidates.FirstOrDefault()?.Id;
         }
     }
 
@@ -302,7 +302,9 @@ public partial class MainWindow
         if (workspace is null) return Save(ActiveDocument);
         if (!PrepareWorkspaceSnapshot()) return false;
         LordPane.StopMediaPreview();
+        string previousLibraryKey=WorkspaceLibraryKey;
         OperationWindow.Run(DialogOwner, "保存全部", progress => workspaceCommit.CommitAsync(workspace, progress: progress));
+        RenameLibraryOrder(previousLibraryKey);
         foreach (var file in workspace.Snapshot.Files.Where(file => file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase)))
             if (!comparisons.TryGetValue(file.Id, out var state) || !state.Custom)
                 comparisons[file.Id] = (LordDocument.Parse(workspace.Snapshot.ReadText(file)), "上次保存的值", false);
@@ -323,7 +325,7 @@ public partial class MainWindow
         if (WorkspaceMessageBox.ShowDialog(picker, DialogOwner) != true) return false;
         GameDocument copy = document is LordDocument ? LordDocument.Parse(document.ToJson()) : CastleDocument.Parse(document.ToJson());
         OperationWindow.Run(DialogOwner, "另存文件副本", _ => deployment.SaveDocumentAsync(copy, picker.FileName));
-        Status.Text = "已另存副本，当前作品的保存目标保持为 " + workspace!.Name;
+        Status.Text = "已另存副本";
         return true;
     }
 
@@ -372,7 +374,7 @@ public partial class MainWindow
             RedoButton.IsEnabled = workspace?.CanRedo ?? ActiveDocument?.CanRedo == true;
             DeployButton.IsEnabled = ValidationButton.IsEnabled = workspace is not null || lord is not null || castle is not null;
             var changes = workspace?.Changes().ToList() ?? [];
-            if (inputs || editorDrafts.Count > 0) changes.Insert(0, new(Guid.Empty, "尚未提交的输入或绘图", "保存全部时统一处理；可继续编辑。"));
+            if (inputs || editorDrafts.Count > 0) changes.Insert(0, new(Guid.Empty, "未提交的输入或绘图", "保存全部时应用"));
             WorkspaceChanges.ItemsSource = changes;
             PendingSummary.Text = dirty ? $"{changes.Count} 项变更 · 所有作品内容均先暂存" : "全部修改已保存";
             ReviewToggle.Content = $"改动 {changes.Count} · 问题 {diagnostics.Count}";

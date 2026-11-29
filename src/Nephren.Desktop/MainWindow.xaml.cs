@@ -43,7 +43,7 @@ public partial class MainWindow : Window
     private sealed record Settings(string? GamePath, string? DataDirectory, Dictionary<int, GameAssetRef>? ArtworkBindings = null,
         string? FfmpegPath = null, bool WorkOffline = false, double? WindowWidth = null, double? WindowHeight = null,
         double? LibraryWidth = null, double? FilesHeight = null, bool ReviewOpen = false, Dictionary<string, string[]>? LastFiles = null,
-        bool WorkspaceInfoCollapsed = false);
+        bool WorkspaceInfoCollapsed = false,Dictionary<string,string[]>? LibraryOrders = null);
     private sealed record LibraryEntry(string Label, string Note, LordIdentity? Identity, LocalLord? Local,
         BitmapSource? Portrait, BitmapSource? PortraitBackground = null, ArchivedCustomLord? Archive = null)
     {
@@ -70,6 +70,7 @@ public partial class MainWindow : Window
             ? data : GameLibrary.UserDataDirectory());
         artworkBindings = settings.ArtworkBindings ?? [];
         workspaceSelections = settings.LastFiles ?? [];
+        libraryOrders = new(settings.LibraryOrders ?? [],StringComparer.OrdinalIgnoreCase);
         InitializeComponent();
         LibraryList.ContextMenu = new ContextMenu();
         LibraryFiles.ContextMenu = new ContextMenu();
@@ -185,11 +186,13 @@ public partial class MainWindow : Window
                 CastleArtwork.CustomLordPortrait(local)))).ToList();
         if (workspace is not null && workspace.IsCustom)
         {
-            library.RemoveAll(entry => entry.Local?.IsCustom == true && entry.Local.Name == workspace.OriginalName);
-            library.Add(new LibraryEntry(workspace.Name, workspace.IsDirty ? "暂存修改" : "自定义", null, workspace.Owner, CastleArtwork.CustomLordPortrait(workspace.Owner)));
+            int index=library.FindIndex(entry=>entry.Local?.IsCustom == true && string.Equals(entry.Local.Name,workspace.OriginalName,StringComparison.OrdinalIgnoreCase));
+            var current=new LibraryEntry(workspace.Name,workspace.IsDirty ? "未保存" : "自定义",null,workspace.Owner,CastleArtwork.CustomLordPortrait(workspace.Owner));
+            if(index >= 0) library[index]=current; else library.Add(current);
         }
         else if (workspace is not null)
             library = library.Select(entry => entry.Identity?.Directory == workspace.Name ? entry with { Local = workspace.Owner } : entry).ToList();
+        library=ArrangeLibrary(library);
         if (recoveryMode) RefreshRecoveryEntries();
         FilterLibrary();
         UpdateLordProfile();
@@ -211,16 +214,16 @@ public partial class MainWindow : Window
             })
             .Where(entry => entry.Label.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 entry.Note.Contains(search, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(entry => entry.Local?.IsCustom == true).ToArray();
+            .ToArray();
         LibraryCount.Text = filtered.Length == 0
             ? library.Count == 0 ? "暂无领主，可打开本地文件" : "没有匹配的领主"
             : $"{filtered.Length} 位领主";
         LibraryList.ItemsSource = filtered;
-        LibraryList.SelectedItem = filtered.FirstOrDefault(entry => selected is not null && entry.Label == selected.Label && entry.Note == selected.Note)
+        LibraryList.SelectedItem = filtered.FirstOrDefault(entry => selected is not null && string.Equals(LibraryEntryKey(entry),LibraryEntryKey(selected),StringComparison.OrdinalIgnoreCase))
             ?? filtered.FirstOrDefault();
         LibrarySelectionChanged(LibraryList, null!);
         if (selectedFile is not null && LibraryList.SelectedItem is LibraryEntry restored &&
-            restored.Label == selected?.Label && restored.Note == selected.Note &&
+            selected is not null && string.Equals(LibraryEntryKey(restored),LibraryEntryKey(selected),StringComparison.OrdinalIgnoreCase) &&
             LibraryFiles.Items.OfType<LibraryFile>().FirstOrDefault(file => file == selectedFile) is { } matching)
             LibraryFiles.SelectedItem = matching;
     }
@@ -894,7 +897,7 @@ public partial class MainWindow : Window
         {
             Status.Text = "已保存行为配置，称号和字幕待保存";
             Status.ToolTip = path;
-            throw new IOException($"行为配置已保存。称号和字幕的修改仍保留在编辑器中，可以重试。\n{error.Message}", error);
+            throw new IOException($"行为配置已保存，称号和字幕保存失败。\n{error.Message}", error);
         }
         CompleteSave(document, path);
         return true;

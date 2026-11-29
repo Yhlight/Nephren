@@ -17,9 +17,9 @@ internal static class PackageSmoke
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        foreach (string? scenario in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery" })
+        foreach (string? scenario in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library" })
         {
-            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" ? null : scenario;
+            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -29,6 +29,17 @@ internal static class PackageSmoke
                 File.WriteAllText(settings, JsonSerializer.Serialize(new { WorkOffline = true, DataDirectory = data }));
                 if(scenario == "protected-configuration") File.WriteAllText(settings,"{\"corrupt\":");
                 string originalSettings=Hash(settings);
+                string? firstLibraryBlueprint=null;
+                Dictionary<string,string>? libraryData=null;
+                if(scenario == "library")
+                {
+                    var deployment=new LordDeployment(data);
+                    foreach(string name in new[]{"Alpha","Beta"}) deployment.CreateCustom(name,LordDocument.Load(Path.Combine(directory,"samples","IndustryDemo.lordjson")),CastleDocument.New());
+                    CastleDocument.New().Save(Path.Combine(deployment.Destination("Alpha",true),"Alpha first.aivjson"));
+                    firstLibraryBlueprint=Path.GetFileNameWithoutExtension(new LocalLord("Alpha",true,deployment.Destination("Alpha",true)).Files(".aivjson").First());
+                    libraryData=Directory.GetFiles(data,"*",SearchOption.AllDirectories).ToDictionary(path=>path,Hash);
+                    File.WriteAllText(settings,JsonSerializer.Serialize(new { WorkOffline=true,DataDirectory=data,LibraryOrders=new Dictionary<string,string[]> { [data]=["custom:Beta","custom:Alpha"] } }));
+                }
                 if(scenario == "ignored-recovery")
                 {
                     string cache=Path.Combine(root,"workspaces");
@@ -52,6 +63,7 @@ internal static class PackageSmoke
                 if (samplePath is not null) start.ArgumentList.Add(samplePath);
                 process = Process.Start(start) ?? throw new IOException("Cannot start packaged Nephren.");
                 nint window = WaitForWindow(process, samplePath is null ? null : "IndustryDemo");
+                if(scenario == "library") CheckLibrary(process,window,firstLibraryBlueprint!);
                 if (scenario is "support" or "recovery" or "configuration")
                 {
                     var rootElement = AutomationElement.FromHandle(window);
@@ -70,8 +82,10 @@ internal static class PackageSmoke
                 if(scenario == "protected-configuration" && Hash(settings) != originalSettings) throw new IOException("Packaged exit overwrote a corrupt protected configuration.");
                 if(scenario == "ignored-recovery" && (LordWorkspaceSession.Recoverable(Path.Combine(root,"workspaces")).Count != 2 || LordWorkspaceSession.PendingRecoveryReminders(Path.Combine(root,"workspaces")).Count != 0))
                     throw new IOException("Packaged startup/exit changed ignored drafts or their reminder state.");
-                if (Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
+                if (scenario != "library" && Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
                     throw new IOException("Offline package smoke unexpectedly installed game data.");
+                if(libraryData is not null && (Directory.GetFiles(data,"*",SearchOption.AllDirectories).Length != libraryData.Count || libraryData.Any(pair=>!File.Exists(pair.Key) || Hash(pair.Key) != pair.Value)))
+                    throw new IOException("Packaged library browsing modified installed data.");
                 Console.WriteLine("PASS Packaged offline " + (scenario ?? "first startup"));
             }
             finally
@@ -118,6 +132,41 @@ internal static class PackageSmoke
         }
         throw new TimeoutException("Packaged help did not become accessible.");
     }
+    private static AutomationElement[] LibraryRows(nint window)
+    {
+        var library=AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"LibraryList"));
+        return library?.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem)).Cast<AutomationElement>().ToArray() ?? [];
+    }
+    private static void CheckLibrary(Process process,nint window,string expectedBlueprint)
+    {
+        var timer=Stopwatch.StartNew(); AutomationElement[] rows=[];
+        while(timer.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            rows=LibraryRows(window);
+            if(rows.Length == 2 && rows.All(row=>row.Current.BoundingRectangle.Width > 0)) break;
+            if(process.HasExited) throw new IOException("Packaged library closed before testing."); Thread.Sleep(150);
+        }
+        if(!rows.Select(row=>row.Current.Name).SequenceEqual(new[]{"Beta","Alpha"})) throw new IOException("Packaged library did not load its saved order.");
+        var rect=rows[1].Current.BoundingRectangle;
+        var point=new NativePoint { X=(int)(rect.Left+rect.Width/2),Y=(int)(rect.Top+rect.Height/2) };
+        if(!ScreenToClient(window,ref point)) throw new IOException("Cannot locate packaged library row.");
+        nint coordinate=(nint)((point.Y<<16)|(point.X&0xFFFF));
+        PostMessage(window,0x0201,1,coordinate); PostMessage(window,0x0202,0,coordinate); PostMessage(window,0x0203,1,coordinate); PostMessage(window,0x0202,0,coordinate);
+        timer.Restart();
+        while(timer.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            var root=AutomationElement.FromHandle(window);
+            var title=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"WorkspaceTitle"));
+            var files=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"WorkspaceFilesLabel"));
+            if(title?.Current.Name == "Alpha" && files?.Current.Name.Contains(expectedBlueprint,StringComparison.Ordinal) == true)
+            {
+                if(!LibraryRows(window).Select(row=>row.Current.Name).SequenceEqual(new[]{"Beta","Alpha"})) throw new IOException("Packaged double-click reordered the library.");
+                return;
+            }
+            if(process.HasExited) throw new IOException("Packaged library closed during opening."); Thread.Sleep(150);
+        }
+        throw new TimeoutException("Packaged double-click did not open the first blueprint.");
+    }
 
     private static nint WaitForWindow(Process process, string? expectedDocument)
     {
@@ -159,6 +208,8 @@ internal static class PackageSmoke
 
     private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
     private delegate bool WindowCallback(nint window, nint parameter);
+    [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X; public int Y; }
+    [DllImport("user32.dll")] private static extern bool ScreenToClient(nint window,ref NativePoint point);
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, nint parameter);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint processId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint window, StringBuilder title, int length);

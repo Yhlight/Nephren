@@ -11,7 +11,7 @@
 | 内容 | 默认位置与范围 |
 | --- | --- |
 | 程序与自带文档/示例 | 你解压的版本目录，可并存多个版本。 |
-| preview.12 配置 | `%LOCALAPPDATA%\Nephren\settings-v1.json`，包含目录、窗口偏好、素材绑定与文件选择。 |
+| preview.12 起的配置 | `%LOCALAPPDATA%\Nephren\settings-v1.json`，包含目录、窗口偏好、素材绑定、文件选择与各作品目录的领主排序。 |
 | 旧版配置 | 同目录的 `settings.json`。preview.12 首次保存时复制迁移并保留它。旧程序仍使用旧文件。 |
 | 配置原始备份 | `settings-v1.json.backups` 下按 SHA-256 命名的原始 JSON；包括写入前的有效文件，也可能包括需保留核对的损坏原件。不会自动删除。 |
 | 工作区及草稿 | 配置文件旁的 `workspaces`，包含恢复记录、暂存内容和持久撤销。 |

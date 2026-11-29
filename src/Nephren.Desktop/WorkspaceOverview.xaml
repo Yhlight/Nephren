@@ -53,7 +53,6 @@
                 <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,12,0,0">
                     <StackPanel>
                         <TextBlock Text="行为与城堡文件" Style="{StaticResource Heading}" FontSize="18"/>
-                        <TextBlock Text="选择文件继续编辑。切换文件保留其他文件的修改；保存全部统一提交当前领主。" Style="{StaticResource MutedLabel}" Margin="0,5,0,9"/>
                         <WrapPanel>
                             <Button Content="新增行为" Tag="new-behavior" Click="Action" Margin="0,0,6,6"/>
                             <Button Content="新建蓝图" Tag="new-castle" Click="Action" Margin="0,0,6,6"/>

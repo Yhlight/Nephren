@@ -18,7 +18,7 @@ internal sealed partial class RecoveryWindow
     {
         var selected=SelectedRecords();
         var result=OperationWindow.Run(this,"更新启动提醒",_=>Task.Run(()=>LordWorkspaceSession.SetRecoveryReminders(selected,cacheRoot,ignore)));
-        RefreshRecords(); ShowBatchResult(ignore ? "已忽略启动提醒，记录仍保留" : "已恢复启动提醒",result);
+        RefreshRecords(); ShowBatchResult(ignore ? "已忽略启动提醒" : "已恢复启动提醒",result);
     }
     private void IgnoreAllAndClose()
     {

@@ -30,10 +30,12 @@ internal static partial class DesktopRegression
             PackageSmoke.Run(directory, commit, version);
             return;
         }
-        if (args.Length != 0) throw new ArgumentException("Use --package <directory> <commit> <version>, or no arguments for workflow regression.");
+        string? filter=args is ["--filter",string query] ? query : null;
+        if (args.Length != 0 && filter is null) throw new ArgumentException("Use --package <directory> <commit> <version>, --filter <name>, or no arguments for all checks.");
         string theme = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestTheme.xaml")).Replace("x:Class=\"Nephren.Desktop.App\"", "");
         var app = (Application)XamlReader.Parse(theme);
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
                  { ("Media workspace without active behavior", MediaOnly), ("All edits stage then save together", SaveAll),
                    ("Multiple files retain pending input", MultipleFiles), ("Invalid input survives category changes", InvalidInput),
@@ -81,8 +83,16 @@ internal static partial class DesktopRegression
                    ("Recovery multi-selection dismisses and restores reminders without losing drafts", RecoveryMultiSelect),
                    ("Recovery batch backup and removal preserve active and protected records", RecoveryBatchActions),
                    ("Ignoring existing startup records prevents repeated recovery popups", RecoveryIgnoreOnStartup),
-                   ("Compact behavior header retains save and comparison information in tooltips", CompactBehaviorHeader) })
+                   ("Compact behavior header retains save and comparison information in tooltips", CompactBehaviorHeader),
+                   ("Library opening and dirty refresh retain stable positions and identity", LibraryStableOpening),
+                   ("Library moves persist through filters and restart without publishing drafts", LibraryMovePersistence),
+                   ("Library position survives rename, save and undo", LibraryRenameOrder),
+                   ("Library order backup and output-directory scopes remain independent", LibraryOrderScopes),
+                   ("Library opens the first blueprint and remembers valid previous choices", LibraryBlueprintDefault),
+                   ("Library routed drag/drop rejects foreign data and rolls back failed persistence", LibraryDragRouting) })
         {
+            if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
+            selectedChecks++;
             string root = Directory.CreateTempSubdirectory("nephren-desktop-regression-").FullName;
             MainWindow? window = null;
             try
@@ -115,6 +125,7 @@ internal static partial class DesktopRegression
                 if (Path.GetFileName(root).StartsWith("nephren-desktop-regression-", StringComparison.Ordinal)) Directory.Delete(root, true);
             }
         }
+        Assert(selectedChecks > 0,"No desktop checks matched the filter.");
         app.Shutdown();
     }
 

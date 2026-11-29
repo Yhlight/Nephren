@@ -41,7 +41,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
         this.dataRoot = dataRoot; this.cacheRoot = cacheRoot; this.active = active;
         ((Border)Content).Background = (System.Windows.Media.Brush)FindResource("Background");
         AddTitle("恢复中心");
-        AddNote().Text = "恢复到工作副本，保存后生效。可多选备份、移除或忽略启动提醒；忽略会保留记录，内容变化后重新提醒。";
+        AddNote().Text = "选择记录恢复，或多选整理备份和启动提醒。";
         var tabs = new TabControl { Height = 380, Margin = new Thickness(0,9,0,7) };
         Panel.Children.Add(tabs);
         StackPanel Tab(string title)
@@ -65,7 +65,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
         unignoreRecord=AddButton(selectionTools,"恢复启动提醒",()=>ApplySelectedReminders(false));
         details = TextArea(drafts,105,"恢复记录与变更对比");
         var saved = Tab("已保存的历史");
-        AddNote(saved).Text = "每份记录保留完整旧版本，包括未变化媒体。可恢复整份为新作品，或将所选文件恢复到当前作品。";
+        AddNote(saved).Text = "选择历史版本，恢复整份作品或单个文件。";
         histories = List(saved,105,"已保存的历史版本");
         historyFiles = List(saved,100,"历史版本文件"); historyFiles.DisplayMemberPath = nameof(ArchivedWorkspaceFile.Path);
         restoreHistory = AddButton(saved,"整份历史恢复为新作品",RestoreHistory);
@@ -73,23 +73,25 @@ internal sealed partial class RecoveryWindow : EditorDialog
         var trash = Tab("已删除的领主");
         deleted = List(trash,190,"已删除的领主"); deleted.DisplayMemberPath = nameof(ArchivedCustomLord.Name);
         restoreDeleted = AddButton(trash,"恢复为新作品",RestoreDeleted);
-        AddNote(trash).Text = "删除归档继续保留；配置、蓝图、媒体和附件复制到新的工作区。";
+        AddNote(trash).Text = "输入新名称恢复领主。";
         var backups = Tab("还原备份与版本");
         AddButton(backups,"选择工作区备份…",SelectBackup);
-        backupInfo = AddNote(backups); backupInfo.Text = "支持 .nephren-backup。先校验内容，再选择名称和目标。备份含完整作品与草稿，适合自行保管。";
+        backupInfo = AddNote(backups); backupInfo.Text = "选择 .nephren-backup 文件查看内容。";
         restoreBackup = AddButton(backups,"还原已校验的备份",RestoreBackup);
-        AddNote(backups).Text = "当前恢复格式：3（preview.11）。可读取格式 1、2 并迁移到新副本，源记录不改写；旧格式无法重建从未保存的撤销历史。较新格式或损坏记录会保留并显示原因，请使用支持该格式的版本处理。工作区备份不包含整个领主库、全局历史池或程序设置。";
+        AddNote(backups).Text = "支持恢复格式 1–3。工作区备份包含文件、媒体、草稿和撤销记录。";
         var transactions = Tab("中断事务");
         transactionInfo = AddNote(transactions);
         AddButton(transactions,"尝试恢复中断写入",RecoverTransactions);
-        AddNote(transactions).Text = "按原事务记录回滚或完成清理；外部修改、冲突或未知格式会阻止操作并保留副本。不会借此提交当前作品的草稿。";
+        AddNote(transactions).Text = "处理上次未完成的写入。";
         AddButton(drafts,"打开选中记录所在目录",()=> { if (records.SelectedItem is WorkspaceRecoveryEntry entry) OpenFolder(entry.Directory); });
         AddLabel("恢复副本名称");
         name = new TextBox { Text = "恢复作品",Padding = new Thickness(7),Margin = new Thickness(0,4,0,5) };
         System.Windows.Automation.AutomationProperties.SetName(name,"恢复副本名称"); Panel.Children.Add(name);
-        continueOriginal = new CheckBox { Content = "继续原保存目标（仅适用于可核对的工作区或备份，且作品目录相同）",Margin = new Thickness(0,3,0,6) };
+        continueOriginal = new CheckBox { Content = "继续保存到原领主",ToolTip="原作品目录与当前目录相同时可用。",Margin = new Thickness(0,3,0,6) };
+        ToolTipService.SetShowOnDisabled(continueOriginal,true);
         Panel.Children.Add(continueOriginal);
-        AddNote().Text = "副本保存目录："+dataRoot+"\n额外或未记录的原始资料会保留在新工作区的 recovery-material 中，供核对后手动导入。";
+        var destination=AddNote(); destination.Text = "保存目录："+dataRoot;
+        destination.ToolTip="额外恢复资料位于工作区的 recovery-material 文件夹。";
         status = AddNote();
         var close = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right,Margin = new Thickness(0,9,0,0) };
         AddButton(close,"忽略这些记录并关闭",IgnoreAllAndClose);
@@ -224,13 +226,13 @@ internal sealed partial class RecoveryWindow : EditorDialog
         if (selected.Length != 1 || selected[0] is not { CanBackup: true } entry) throw new InvalidOperationException("请选择一份可备份的工作区；多选时请使用批量备份。");
         OperationWindow.Run(this,"备份完整工作区",progress=>Task.Run(()=>
         { if (entry.Active && active is not null) active.ExportBackup(path,progress); else LordWorkspaceSession.ExportRecoveryBackup(entry,path,progress); }));
-        status.Text = "备份已保存到 "+path+"。当前作品和原记录保持原样。";
+        status.Text = "备份已保存到 "+path;
     }
     private void RemoveSelected()
     {
         var selected=SelectedRecords(); int count=selected.Count(entry=>entry.CanRemove && !entry.Active);
         if(count == 0) return;
-        if (WorkspaceMessageBox.Show(this,$"移除选中的 {count} 份有效工作区记录？\n草稿和这些记录的撤销历史将被移除，已保存作品不变。需要保留时请先备份。\n当前或受保护的 {selected.Length-count} 份记录将跳过。","移除恢复记录",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (WorkspaceMessageBox.Show(this,$"移除所选 {count} 份记录及其草稿、撤销历史？\n{selected.Length-count} 份当前或无法移除的记录将跳过。","移除恢复记录",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) != MessageBoxResult.Yes) return;
         RemoveSelectedRecords();
     }
     private void ShowHistory()
@@ -247,7 +249,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
     private void RestoreFile()
     {
         if (active is null || historyFiles.SelectedItem is not ArchivedWorkspaceFile file) return;
-        if (WorkspaceMessageBox.Show(this,$"从“{file.Owner}”恢复 {file.Path} 到当前作品“{active.Name}”？\n当前文件内容可通过撤销恢复，其他原始输入会保留。保存全部后生效。","恢复历史文件",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (WorkspaceMessageBox.Show(this,$"将 {file.Path}\n从“{file.Owner}”恢复到“{active.Name}”？\n此操作将替换当前文件，可撤销。","恢复历史文件",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes) return;
         Request = new("file",active.Name,File:file); DialogResult = true;
     }
     private void RestoreDeleted()

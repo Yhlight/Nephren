@@ -32,6 +32,9 @@ public partial class MainWindow
         }
         if(settings.LastFiles is { } files && (files.Count > 4096 || files.Any(pair=>pair.Value is null || pair.Value.Length > 8 || pair.Value.Any(item=>item is null))))
             throw new InvalidDataException("配置中的文件选择记录无效。");
+        if(settings.LibraryOrders is { } orders && (orders.Count > 256 || orders.Any(pair=>!Path.IsPathFullyQualified(pair.Key) || pair.Value is null || pair.Value.Length > 10000 ||
+            pair.Value.Any(key=>string.IsNullOrEmpty(key) || key.Length > 1024) || pair.Value.Distinct(StringComparer.OrdinalIgnoreCase).Count() != pair.Value.Length)))
+            throw new InvalidDataException("领主排序配置无效。");
     }
     private Settings LoadSettings()
     {
@@ -46,7 +49,7 @@ public partial class MainWindow
         var settings=new Settings(install,dataDirectory,bindings,converter,offline,
             RestoreBounds.Width > 0 ? RestoreBounds.Width : Width,RestoreBounds.Height > 0 ? RestoreBounds.Height : Height,
             LibraryColumn.ActualWidth >= 228 ? LibraryColumn.ActualWidth : null,LibraryFilesHeight.ActualHeight >= 100 ? LibraryFilesHeight.ActualHeight : null,
-            ReviewPane.Visibility == Visibility.Visible,workspaceSelections,WorkspaceInfo.Visibility == Visibility.Collapsed);
+            ReviewPane.Visibility == Visibility.Visible,workspaceSelections,WorkspaceInfo.Visibility == Visibility.Collapsed,libraryOrders);
         try { configurationState=configurationStore.Save(configurationState,JsonSerializer.SerializeToNode(settings)!.AsObject()); }
         catch(Exception error) when(error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -59,9 +62,9 @@ public partial class MainWindow
     {
         bool blocked=!configurationState.CanWrite || configurationRestartRequired;
         ConfigurationButton.Content=configurationRestartRequired ? "配置待重启" : blocked ? "配置已保护" : "配置备份";
-        ConfigurationButton.ToolTip=(configurationRestartRequired ? "配置已恢复到磁盘，重启程序后应用；当前不会覆盖恢复结果。" : configurationState.Message)+"\n配置："+settingsPath;
+        ConfigurationButton.ToolTip=(configurationRestartRequired ? "重启后应用已恢复的配置。" : configurationState.Message)+"\n配置："+settingsPath;
         ConfigurationNotice.Visibility=blocked ? Visibility.Visible : Visibility.Collapsed;
-        ConfigurationNoticeText.Text=configurationRestartRequired ? "配置已恢复，重启后生效。请先保存当前作品；本次运行不会覆盖恢复后的配置。" : configurationState.Message;
+        ConfigurationNoticeText.Text=configurationRestartRequired ? "配置已恢复，重启后生效。" : configurationState.Message;
     }
     private void RequireConfigurationWritable()
     {

@@ -61,7 +61,7 @@ public partial class MainWindow
         for (int index = 2; names.Contains(name); index++) name = "产业示例 " + index;
         var session = LordWorkspaceSession.Create(deployment.DataDirectory,name,behavior,blueprint,cacheRoot:WorkspaceCacheRoot);
         AdoptWorkspace(session);
-        Status.Text = "已创建独立示例作品。可编辑并点击检查；保存全部后写入作品目录，包内示例保持原样。";
+        Status.Text = "已创建示例作品 · "+name;
         return Task.CompletedTask;
     }
 }

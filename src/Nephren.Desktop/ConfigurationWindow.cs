@@ -27,7 +27,7 @@ internal sealed class ConfigurationWindow:EditorDialog
         this.store=store;
         ((Border)Content).Background=(System.Windows.Media.Brush)FindResource("Background");
         AddTitle("配置备份与恢复");
-        AddNote().Text="配置包括游戏/作品目录、转码位置、窗口偏好、文件选择与素材绑定。导出的是已保存配置，含私有路径；不包含作品、工作区草稿或素材原文件。恢复只写入配置，重启后生效。";
+        AddNote().Text="备份游戏与作品目录、窗口偏好、领主顺序和素材绑定。恢复后重启生效。";
         summary=AddNote();
         var actions=new WrapPanel(); Panel.Children.Add(actions);
         AddButton(actions,"重新检查",Refresh);
@@ -41,8 +41,8 @@ internal sealed class ConfigurationWindow:EditorDialog
         System.Windows.Automation.AutomationProperties.SetName(preview,"配置备份预览"); Panel.Children.Add(preview);
         var recoveryActions=new WrapPanel(); Panel.Children.Add(recoveryActions);
         restore=AddButton(recoveryActions,"恢复选中配置…",Restore);
-        reset=AddButton(recoveryActions,"保留原件并重置配置…",Reset);
-        AddNote().Text="改变配置前保留按内容指纹命名的原始文件，同一内容只保留一份，不自动清理。损坏备份和较新格式会保护；较新配置请使用匹配版本或独立 --settings 路径。恢复不会搬迁作品，换电脑时请核对目录。";
+        reset=AddButton(recoveryActions,"重置配置…",Reset);
+        AddNote().Text="原始配置备份位于上方目录。配置文件含本机路径，换电脑后可在设置中更改。";
         status=AddNote();
         var close=new StackPanel { HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,9,0,0) };
         AddButton(close,"关闭",Close); Panel.Children.Add(close); FitToWorkArea(close);
@@ -69,7 +69,7 @@ internal sealed class ConfigurationWindow:EditorDialog
         backups.SelectedIndex=-1; Select(null);
         export.IsEnabled=state.CanWrite;
         reset.IsEnabled=!state.Future && state.Fingerprint is not null;
-        status.Text=inspected.Item2.Count == 0 ? "尚无原始备份。首次改变已有配置前会自动保留原件，也可先导出当前已保存配置。" : "已核对 "+inspected.Item2.Count+" 份原始备份。";
+        status.Text=inspected.Item2.Count == 0 ? "暂无配置备份。" : "已核对 "+inspected.Item2.Count+" 份原始备份。";
     }
     private void Select(ConfigurationBackup? backup)
     {
@@ -83,7 +83,7 @@ internal sealed class ConfigurationWindow:EditorDialog
         preview.Text=$"格式 {verified.Version} · 写入版本 {verified.Writer}\n备份：{verified.Path}\nSHA-256：{verified.Fingerprint}\n"+
             "游戏目录："+Value(values,"GamePath")+"\n作品目录："+Value(values,"DataDirectory")+"\n转码程序："+Value(values,"FfmpegPath")+
             "\n离线工作："+Value(values,"WorkOffline")+"\n素材绑定："+((values["ArtworkBindings"] as JsonObject)?.Count ?? 0)+"\n文件选择组："+((values["LastFiles"] as JsonObject)?.Count ?? 0)+
-            "\n恢复后需重启，不会搬迁作品或读取目标游戏。";
+            "\n领主排序："+((values["LibraryOrders"] as JsonObject)?.Count ?? 0)+" 组\n恢复后重启生效。";
         restore.IsEnabled=!state.Future && state.Fingerprint is not null;
     }
     private static string Value(JsonObject values,string name) => values[name]?.ToString() ?? "未设置";
@@ -93,7 +93,7 @@ internal sealed class ConfigurationWindow:EditorDialog
         if(WorkspaceMessageBox.ShowDialog(picker,this) == true) ExportTo(picker.FileName);
     }
     private void ExportTo(string path)
-    { store.Export(state,path); status.Text="已导出保存配置到 "+path+"。请自行保管其中的私有路径。"; }
+    { store.Export(state,path); status.Text="配置已导出到 "+path; }
     private void ChooseBackup()
     {
         var picker=new OpenFileDialog { Title="选择配置备份",Filter="Nephren 配置与原始备份|*.nephren-settings;*.json" };
@@ -104,7 +104,7 @@ internal sealed class ConfigurationWindow:EditorDialog
     private void Restore()
     {
         if(selected is null || !restore.IsEnabled) return;
-        if(WorkspaceMessageBox.Show(this,"恢复预览中的配置？\n当前原始文件会先备份；目录与偏好在重启后应用，当前作品不会搬迁。请先核对预览中的作品目录。","恢复配置",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if(WorkspaceMessageBox.Show(this,"恢复所选配置？\n作品目录、素材绑定、领主顺序和界面偏好将在重启后应用。","恢复配置",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes) return;
         ApplyBackup();
     }
     private void ApplyBackup()
@@ -114,7 +114,7 @@ internal sealed class ConfigurationWindow:EditorDialog
     }
     private void Reset()
     {
-        if(WorkspaceMessageBox.Show(this,"保留原始文件并重置配置？\n游戏/作品目录、素材绑定、窗口偏好和文件选择会在重启后使用默认值。作品与工作区文件保持原样。","重置配置",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if(WorkspaceMessageBox.Show(this,"重置配置？\n游戏与作品目录、素材绑定、领主顺序和界面偏好将恢复默认值。","重置配置",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) != MessageBoxResult.Yes) return;
         state=store.Reset(state); Changed=true; DialogResult=true;
     }
     private void OpenDirectory()

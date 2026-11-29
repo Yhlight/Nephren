@@ -49,14 +49,15 @@ public partial class WorkspaceOverview : UserControl
         int voices = snapshot.Files.Count(file => file.Path.StartsWith("media/", StringComparison.Ordinal) && file.Path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase));
         int videos = snapshot.Files.Count(file => file.Path.StartsWith("media/", StringComparison.Ordinal) && file.Path.EndsWith(".webm", StringComparison.OrdinalIgnoreCase));
         Summary.Text = $"{behaviors} 份行为 · {castles} 份蓝图 · 语音 {voices}/32 · 表情 {videos}/4";
-        Completeness.Text = behaviors == 0 || castles == 0 ? "作品尚不完整：自定义领主需要行为和蓝图配套，才能完整导出并被游戏选用。"
-            : session.IsDirty ? "当前有暂存改动。保存全部后写入目标目录；导出使用当前工作内容。" : "作品已保存。可以继续编辑、检查或导出。";
+        Completeness.Text = behaviors == 0 && castles == 0 ? "尚无行为配置和蓝图" : behaviors == 0 ? "缺少行为配置" : castles == 0 ? "缺少城堡蓝图" : session.IsDirty ? "有未保存的修改" : "";
+        Completeness.Visibility=Completeness.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         Destination.Text = "保存位置 · " + session.TargetDirectory;
         Portrait.Source = CastleArtwork.CustomLordPortrait(session.Owner);
         string? selected = (Files.SelectedItem as OverviewFile)?.Path;
         var changes = session.Changes().ToLookup(change => change.Path, StringComparer.OrdinalIgnoreCase);
         var files = snapshot.Files.Where(file => file.Path.StartsWith("lord/", StringComparison.Ordinal) &&
             (file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) || file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(file=>file.Path.EndsWith(".lordjson",StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(file=>Path.GetFileName(file.Path),StringComparer.CurrentCultureIgnoreCase)
             .Select(file => new OverviewFile(Path.GetFileNameWithoutExtension(file.Path), file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) ? "行为" : "蓝图",
                 string.Join(" · ", changes[file.Path].Select(change => change.Description)) is { Length: > 0 } text ? text : "已保存",
                 session.Resolve(file.Path), session.DisplayPath(session.Resolve(file.Path)))).ToArray();

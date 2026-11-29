@@ -6,6 +6,9 @@
         WindowStartupLocation="CenterScreen" PreviewKeyDown="WindowKeyDown" Closing="WindowClosing"
         AllowDrop="True" PreviewDragOver="WindowDragOver" PreviewDrop="WindowDrop">
     <Window.Resources>
+        <Style x:Key="LibraryEntryStyle" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+        </Style>
         <DataTemplate x:Key="LibraryRow">
             <DockPanel LastChildFill="True">
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" Margin="8,0,0,0" FontSize="11"
@@ -196,8 +199,11 @@
                         </DockPanel>
                     </StackPanel>
                     <ListBox x:Name="LibraryList" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                             AllowDrop="True" PreviewMouseLeftButtonDown="LibraryDragMouseDown" PreviewMouseMove="LibraryDragMouseMove"
+                             PreviewDragOver="LibraryDragOver" PreviewDragLeave="LibraryDragLeave" PreviewDrop="LibraryDrop"
+                             ToolTip="拖拽领主调整顺序" AutomationProperties.Name="领主列表"
                              MouseDoubleClick="LibraryLordDoubleClick" KeyDown="LibraryLordKeyDown"
-                             ItemTemplate="{StaticResource LordLibraryRow}" SelectionChanged="LibrarySelectionChanged"
+                             ItemTemplate="{StaticResource LordLibraryRow}" ItemContainerStyle="{StaticResource LibraryEntryStyle}" SelectionChanged="LibrarySelectionChanged"
                              PreviewMouseRightButtonDown="LibraryRightDown" ContextMenuOpening="LibraryContextOpening"
                              VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
                     <GridSplitter x:Name="LibraryFilesSplitter" Grid.Row="2" ResizeDirection="Rows" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
@@ -292,7 +298,7 @@
                                             Message="EditorMessage" SaveRequested="SaveBlueprintClick" />
                         <StackPanel x:Name="DetachedCastlePlaceholder" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20">
                             <TextBlock Text="蓝图正在独立窗口中编辑" Style="{StaticResource Heading}"/>
-                            <TextBlock Text="保存、撤销和绘图草稿与当前作品保持同步。" Style="{StaticResource MutedLabel}" Margin="0,8,0,16"/>
+                            <TextBlock Text="蓝图已在独立窗口中打开。" Style="{StaticResource MutedLabel}" Margin="0,8,0,16"/>
                             <WrapPanel>
                                 <Button Content="显示蓝图窗口" Click="ShowBlueprintWindowClick" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
                                 <Button Content="停靠回主窗口" Click="DockBlueprintClick"/>

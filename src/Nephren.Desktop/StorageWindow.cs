@@ -25,7 +25,7 @@ internal sealed class StorageWindow : EditorDialog
         this.cacheRoot = cacheRoot;
         this.workspace = workspace;
         AddTitle("存储空间");
-        AddNote().Text = "查看当前数据目录和本机工作区。缓存清理会保留草稿、保存基准及可撤销的操作；历史版本由你选择删除。";
+        AddNote().Text = "查看空间占用，清理缓存或管理历史版本。";
         summary = AddNote();
         AddNote().Text = "数据目录：" + dataRoot + "\n工作区目录：" + cacheRoot;
         var actions = new WrapPanel { Margin = new Thickness(0, 12, 0, 8) };
@@ -40,8 +40,8 @@ internal sealed class StorageWindow : EditorDialog
         delete = AddButton(Panel, "删除选中历史…", DeleteSelected);
         delete.IsEnabled = false;
         histories.SelectionChanged += (_, _) => delete.IsEnabled = histories.SelectedItems.Count > 0;
-        AddNote().Text = "相同内容在历史中只占一份空间。删除历史后将无法从这些记录恢复文件；其他历史仍引用的内容会保留。旧版程序不会显示共享格式历史。";
-        AddLabel("保留与保护说明");
+        AddNote().Text = "按 Ctrl / Shift 多选历史版本。删除前会列出所选记录。";
+        AddLabel("清理详情");
         protectedItems = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Height = 100, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Margin = new Thickness(0, 4, 0, 0) };
         Panel.Children.Add(protectedItems);
@@ -121,7 +121,7 @@ internal sealed class StorageWindow : EditorDialog
     {
         var result = OperationWindow.Run(this, "优化旧历史", progress => Task.Run(() => storage.OptimizeHistory(dataRoot, progress)));
         RefreshStorage();
-        status.Text = $"历史文件内容已保留，释放 {Size(result.ReclaimedBytes)}。";
+        status.Text = $"已释放 {Size(result.ReclaimedBytes)}。";
     }
     private void DeleteSelected()
     {
