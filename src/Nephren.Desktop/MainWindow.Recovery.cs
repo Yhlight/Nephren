@@ -39,6 +39,13 @@ public partial class MainWindow
                 restored.PreservePendingInput();
             }
             AdoptWorkspace(restored);
+            if(request.Kind == "record" && request.Entry is { } original)
+                try
+                {
+                    var ignored=LordWorkspaceSession.SetRecoveryReminders([original],WorkspaceCacheRoot,true);
+                    if(ignored.Failures.Count > 0) DiagnosticLog.Error("更新已恢复记录的提醒",new IOException(string.Join("；",ignored.Failures)));
+                }
+                catch(Exception error) when(error is IOException or InvalidDataException or UnauthorizedAccessException) { DiagnosticLog.Error("更新已恢复记录的提醒",error); }
             Status.Text = request.ContinueOriginal ? "已在新工作副本中继续原保存目标；保存前会重新检查原作品。源记录保留。" : "已恢复为独立工作副本，保存全部后安装。源记录与备份保留。";
         }
         catch (Exception error) { ShowError(error); }

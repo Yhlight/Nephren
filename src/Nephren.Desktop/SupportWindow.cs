@@ -62,6 +62,7 @@ internal sealed class SupportWindow : EditorDialog
         Note(help,"常用快捷键","Ctrl+O 打开 · Ctrl+S 保存全部 · Ctrl+Shift+S 另存副本\nCtrl+Z / Ctrl+Y 撤销重做 · Ctrl+0～3 切换工作页\nF2 文件改名 · Delete 移除 · Enter 打开/定位\n蓝图：Shift 框选，Ctrl+Shift 追加，Ctrl+C/Ctrl+V 复制粘贴，Enter 放置，Esc 取消；墙组按完整施工步复制。\n滚轮缩放，中键平移；独立蓝图窗口 F11 全屏。");
         Note(help,"游戏路径或版本改变","游戏安装用于读取模板和素材，作品输出目录用于保存领主。二者应分别选择。环境检查根据模块指纹判断默认行为模板适配，不把安装存在等同于全部功能已验证。未适配版本仍可编辑已有 JSON 与离线示例。");
         Note(help,"恢复与历史","恢复中心汇集未保存工作区、完整历史、删除归档和备份还原；恢复后主动保存才安装到目标目录。设置 → 存储空间可查看缓存、优化旧历史或删除选中历史。格式 2 需要 preview.9 或更新版本；格式 3 需要 preview.11 或更新版本，旧版会跳过较新格式。");
+        Note(help,"批量整理与启动提醒","恢复列表可用 Ctrl / Shift 多选或全选，批量备份、移除或忽略提醒。忽略会保留草稿，仍可手动恢复；记录内容变化后重新提醒。也可点击“忽略这些记录并关闭”，下次启动不再提示这些旧记录。选中记录可恢复提醒；恢复作品一次选择一份。");
         Button(help,"打开恢复中心",()=>Choose("recovery"),allowStart);
         Button(help,"配置备份与恢复",()=>Choose("configuration"),allowStart);
         Note(help,"更新与回退","preview.12 使用独立 settings-v1.json，旧 settings.json 只读取迁移并保留。配置备份含目录、偏好和素材绑定；作品及草稿请另做工作区备份。恢复配置后先保存作品，再重启。旧程序不应读取新版本配置文件；版本回退请保留各自的配置与工作区格式。");

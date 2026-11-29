@@ -133,7 +133,7 @@ public partial class LordEditor
             EmptyPane.Visibility = Visibility.Collapsed;
             EditorPane.Visibility = Visibility.Visible;
             DocumentName.Text = profile?.Name ?? "领主属性";
-            BaselineName.Text = "媒体属于当前领主；选择行为文件后可编辑策略";
+            DocumentName.ToolTip = "媒体属于当前领主；选择行为文件后可编辑策略";
             var categories = new[] { new CategoryItem("领主属性", 0, 0), new CategoryItem(LordOptionGroups.Media, 0, MediaPane.EventCount) };
             currentCategory = category == LordOptionGroups.Media ? category : "领主属性";
             CategoryList.ItemsSource = categories;

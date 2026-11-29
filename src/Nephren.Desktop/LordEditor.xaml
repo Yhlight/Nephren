@@ -112,14 +112,12 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,9">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="比较文件" Click="CompareClick" Margin="0,0,7,0" ToolTip="选择另一份行为文件作为对照，并在各字段旁显示比较值。" />
+                    <Button x:Name="CompareFileButton" Content="比较文件" Click="CompareClick" Margin="0,0,7,0" ToolTip="选择另一份行为文件作为对照，并在各字段旁显示比较值。" />
                     <Button x:Name="EditorDefault" Content="导入默认行为" Click="RequestDefault" ToolTip="从游戏读取所选模板，在当前领主中新增行为副本。" />
                     <Button x:Name="SaveConfigButton" Content="保存全部" Click="RequestSave" Style="{StaticResource PrimaryButton}" Margin="7,0,0,0" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,0">
                     <TextBlock x:Name="DocumentName" Style="{StaticResource Heading}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="SaveLocation" Style="{StaticResource MutedLabel}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                    <TextBlock x:Name="BaselineName" Style="{StaticResource MutedLabel}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                 </StackPanel>
             </DockPanel>
             <Border Grid.Row="1" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1"

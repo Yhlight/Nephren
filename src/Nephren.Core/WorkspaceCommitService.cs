@@ -278,18 +278,28 @@ public sealed class WorkspaceCommitService
         ValidateForPublication(snapshot);
         var deployment = new LordDeployment(dataDirectory);
         string destination = deployment.Destination(name, true);
-        if (Directory.Exists(destination) && replaceExisting)
+        string temporary=Directory.CreateTempSubdirectory("nephren-output-").FullName;
+        bool clean=false;
+        try
         {
-            using var target = LordWorkspaceSession.Open(dataDirectory, new(name, true, destination));
-            try { target.ReplaceContents(snapshot); Commit(target, expectedTargetFingerprint); }
-            catch { target.Discard(); throw; }
-            return destination;
+            if (Directory.Exists(destination) && replaceExisting)
+            {
+                using var target = LordWorkspaceSession.Open(dataDirectory, new(name, true, destination),temporary);
+                try { target.ReplaceContents(snapshot); Commit(target, expectedTargetFingerprint); clean=true; }
+                catch { target.Discard(); clean=true; throw; }
+                return destination;
+            }
+            using var copy = LordWorkspaceSession.Clone(dataDirectory, snapshot, name,temporary);
+            try { ValidateDocuments(copy.CaptureSnapshot(), complete: true); Commit(copy, expectedTargetFingerprint); clean=true; }
+            catch { copy.Discard(); clean=true; throw; }
+            return copy.TargetDirectory;
         }
-        using var copy = LordWorkspaceSession.Clone(dataDirectory, snapshot, name);
-        ValidateDocuments(copy.CaptureSnapshot(), complete: true);
-        try { Commit(copy, expectedTargetFingerprint); }
-        catch { copy.Discard(); throw; }
-        return copy.TargetDirectory;
+        finally
+        {
+            if(clean)
+                try { WorkspaceStorageService.DeleteTree(temporary,System.IO.Path.GetTempPath()); }
+                catch(Exception error) when(error is IOException or UnauthorizedAccessException) { System.Diagnostics.Trace.TraceWarning("清理输出临时工作区："+error.Message); }
+        }
     }
 
     public static string TargetFingerprint(string root, string name)

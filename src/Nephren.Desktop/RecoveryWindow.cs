@@ -10,7 +10,7 @@ namespace Nephren.Desktop;
 internal sealed record RecoveryRequest(string Kind,string Name,bool ContinueOriginal = false,WorkspaceRecoveryEntry? Entry = null,
     string? BackupPath = null,WorkspaceBackupInfo? Backup = null,WorkspaceHistoryEntry? History = null,ArchivedCustomLord? Deleted = null,ArchivedWorkspaceFile? File = null);
 
-internal sealed class RecoveryWindow : EditorDialog
+internal sealed partial class RecoveryWindow : EditorDialog
 {
     private readonly string dataRoot;
     private readonly string cacheRoot;
@@ -41,7 +41,7 @@ internal sealed class RecoveryWindow : EditorDialog
         this.dataRoot = dataRoot; this.cacheRoot = cacheRoot; this.active = active;
         ((Border)Content).Background = (System.Windows.Media.Brush)FindResource("Background");
         AddTitle("恢复中心");
-        AddNote().Text = "恢复先进入新工作副本，保存全部后才写入作品目录。旧记录和备份文件继续保留。工作区备份包含完整文件、未知附件、原始输入、保存基准和已记录的撤销/重做；游戏 ZIP 用于分享游戏文件。";
+        AddNote().Text = "恢复到工作副本，保存后生效。可多选备份、移除或忽略启动提醒；忽略会保留记录，内容变化后重新提醒。";
         var tabs = new TabControl { Height = 380, Margin = new Thickness(0,9,0,7) };
         Panel.Children.Add(tabs);
         StackPanel Tab(string title)
@@ -56,8 +56,14 @@ internal sealed class RecoveryWindow : EditorDialog
         backupRecord = AddButton(actions,"备份工作区…",BackupSelected);
         restoreRecord = AddButton(actions,"恢复 / 迁移",RestoreSelected);
         removeRecord = AddButton(actions,"移除记录…",RemoveSelected);
+        var selectionTools=new WrapPanel(); drafts.Children.Add(selectionTools);
         records = List(drafts,140,"工作区恢复记录");
-        details = TextArea(drafts,130,"恢复记录与变更对比");
+        records.SelectionMode=SelectionMode.Extended;
+        AddButton(selectionTools,"全选",()=>records.SelectAll());
+        AddButton(selectionTools,"取消选择",()=>records.UnselectAll());
+        ignoreRecord=AddButton(selectionTools,"忽略启动提醒",()=>ApplySelectedReminders(true));
+        unignoreRecord=AddButton(selectionTools,"恢复启动提醒",()=>ApplySelectedReminders(false));
+        details = TextArea(drafts,105,"恢复记录与变更对比");
         var saved = Tab("已保存的历史");
         AddNote(saved).Text = "每份记录保留完整旧版本，包括未变化媒体。可恢复整份为新作品，或将所选文件恢复到当前作品。";
         histories = List(saved,105,"已保存的历史版本");
@@ -85,7 +91,8 @@ internal sealed class RecoveryWindow : EditorDialog
         Panel.Children.Add(continueOriginal);
         AddNote().Text = "副本保存目录："+dataRoot+"\n额外或未记录的原始资料会保留在新工作区的 recovery-material 中，供核对后手动导入。";
         status = AddNote();
-        var close = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right,Margin = new Thickness(0,9,0,0) };
+        var close = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right,Margin = new Thickness(0,9,0,0) };
+        AddButton(close,"忽略这些记录并关闭",IgnoreAllAndClose);
         AddButton(close,"关闭",Close); Panel.Children.Add(close); FitToWorkArea(close);
         records.SelectionChanged += (_,_)=>ShowRecord();
         histories.SelectionChanged += (_,_)=>Safe(ShowHistory);
@@ -132,6 +139,7 @@ internal sealed class RecoveryWindow : EditorDialog
     }
     private void RefreshRecords()
     {
+        var selection=SelectedRecords().Select(entry=>entry.Directory).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var inventory = OperationWindow.Run(this,"检查恢复资料",progress=>Task.Run(()=>
         {
             progress.Report(new("核对工作区记录与内容"));
@@ -141,7 +149,10 @@ internal sealed class RecoveryWindow : EditorDialog
             var trash = new LordDeployment(dataRoot).ArchivedCustomLords();
             return (caches,versions,trash);
         }));
-        records.ItemsSource = inventory.caches; records.SelectedIndex = inventory.caches.Count > 0 ? 0 : -1;
+        records.ItemsSource = inventory.caches;
+        foreach(var entry in inventory.caches.Where(entry=>selection.Contains(entry.Directory))) records.SelectedItems.Add(entry);
+        if(records.SelectedItems.Count == 0 && inventory.caches.Count > 0) records.SelectedIndex=0;
+        ShowRecord();
         histories.ItemsSource = inventory.versions.Entries; historyFiles.ItemsSource = null; restoreHistory.IsEnabled = restoreFile.IsEnabled = false;
         deleted.ItemsSource = inventory.trash; restoreDeleted.IsEnabled = false;
         transactionInfo.Text = string.Join("\n",new[]{".nephren-pending",".nephren-workspace-pending"}.Select(folder=>folder+"："+(Directory.Exists(Path.Combine(dataRoot,folder)) ? "发现记录，可尝试恢复" : "无待处理事务")));
@@ -150,9 +161,23 @@ internal sealed class RecoveryWindow : EditorDialog
     private void ShowRecord()
     {
         continueOriginal.IsChecked = false;
-        if (records.SelectedItem is not WorkspaceRecoveryEntry entry) { restoreRecord.IsEnabled = backupRecord.IsEnabled = removeRecord.IsEnabled = false; details.Clear(); return; }
-        restoreRecord.IsEnabled = entry.CanRestore; backupRecord.IsEnabled = entry.CanBackup; removeRecord.IsEnabled = entry.CanRemove;
-        details.Text = $"{entry.Name}\n{entry.Status}\n恢复格式 {entry.Format} · 写入版本 {entry.Writer}\n{entry.FileCount} 个文件 · 可撤销 {entry.UndoCount} 步 · 可重做 {entry.RedoCount} 步 · 原始输入{(entry.HasDraft ? "已保留" : "无")}\n原作品目录：{entry.DataDirectory}\n恢复记录：{entry.Directory}\n\n与保存基准比较：\n"+
+        var selected=SelectedRecords();
+        backupRecord.IsEnabled=selected.Any(entry=>entry.CanBackup);
+        removeRecord.IsEnabled=selected.Any(entry=>entry.CanRemove && !entry.Active);
+        ignoreRecord.IsEnabled=selected.Any(entry=>CanSetReminder(entry) && !entry.Ignored);
+        unignoreRecord.IsEnabled=selected.Any(entry=>CanSetReminder(entry) && entry.Ignored);
+        backupRecord.Content=selected.Length > 1 ? "批量备份…" : "备份工作区…";
+        removeRecord.Content=selected.Length > 1 ? "批量移除…" : "移除记录…";
+        restoreRecord.IsEnabled=selected.Length == 1 && selected[0].CanRestore;
+        continueOriginal.IsEnabled=false;
+        if(selected.Length != 1)
+        {
+            details.Text=selected.Length == 0 ? "可使用 Ctrl / Shift 多选记录。" : $"已选择 {selected.Length} 份记录。恢复作品时请选择一份；备份、移除和提醒设置可批量处理。\n"+
+                string.Join("\n",selected.Take(30).Select(entry=>entry.Name+" · "+(entry.Ignored ? "已忽略提醒 · " : "")+entry.Status));
+            return;
+        }
+        var entry=selected[0];
+        details.Text = $"{entry.Name}\n{entry.Status}{(entry.Ignored ? " · 已忽略启动提醒" : "")}\n恢复格式 {entry.Format} · 写入版本 {entry.Writer}\n{entry.FileCount} 个文件 · 可撤销 {entry.UndoCount} 步 · 可重做 {entry.RedoCount} 步 · 原始输入{(entry.HasDraft ? "已保留" : "无")}\n原作品目录：{entry.DataDirectory}\n恢复记录：{entry.Directory}\n\n与保存基准比较：\n"+
             string.Join("\n",entry.Changes.Take(100).Select(change=>change.Description+" · "+change.Path));
         continueOriginal.IsEnabled = entry.CanContinue && string.Equals(Path.GetFullPath(entry.DataDirectory),Path.GetFullPath(dataRoot),StringComparison.OrdinalIgnoreCase);
         SuggestName(entry.Name);
@@ -175,28 +200,38 @@ internal sealed class RecoveryWindow : EditorDialog
         Directory.Exists(deployment.MediaDirectory(value)) || File.Exists(deployment.MediaDirectory(value));
     private void RestoreSelected()
     {
-        if (records.SelectedItem is not WorkspaceRecoveryEntry { CanRestore: true } entry) return;
+        var selected=SelectedRecords();
+        if (selected.Length != 1 || selected[0] is not { CanRestore: true } entry) return;
         bool original = continueOriginal.IsChecked == true && continueOriginal.IsEnabled;
         Request = new("record",original ? entry.Name : SelectedName(),original,Entry:entry); DialogResult = true;
     }
     private void BackupSelected()
     {
-        if (records.SelectedItem is not WorkspaceRecoveryEntry { CanBackup: true }) return;
+        var selected=SelectedRecords();
+        if(!selected.Any(entry=>entry.CanBackup)) return;
+        if(selected.Length > 1)
+        {
+            var folder=new OpenFolderDialog { Title="选择批量备份保存目录" };
+            if(folder.ShowDialog(this) == true) BackupSelectedBatchTo(folder.FolderName);
+            return;
+        }
         var picker = new SaveFileDialog { Title = "保存完整工作区备份",Filter = "Nephren 工作区备份|*.nephren-backup",FileName = "Nephren-workspace-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".nephren-backup" };
         if (WorkspaceMessageBox.ShowDialog(picker,this) == true) BackupSelectedTo(picker.FileName);
     }
     private void BackupSelectedTo(string path)
     {
-        if (records.SelectedItem is not WorkspaceRecoveryEntry { CanBackup: true } entry) throw new InvalidOperationException("请选择可备份的工作区。");
+        var selected=SelectedRecords();
+        if (selected.Length != 1 || selected[0] is not { CanBackup: true } entry) throw new InvalidOperationException("请选择一份可备份的工作区；多选时请使用批量备份。");
         OperationWindow.Run(this,"备份完整工作区",progress=>Task.Run(()=>
         { if (entry.Active && active is not null) active.ExportBackup(path,progress); else LordWorkspaceSession.ExportRecoveryBackup(entry,path,progress); }));
         status.Text = "备份已保存到 "+path+"。当前作品和原记录保持原样。";
     }
     private void RemoveSelected()
     {
-        if (records.SelectedItem is not WorkspaceRecoveryEntry { CanRemove: true } entry) return;
-        if (WorkspaceMessageBox.Show(this,$"移除“{entry.Name}”的这份工作区记录？\n草稿和该记录中的撤销历史将被移除，已保存作品不变。需要保留时请先备份。","移除恢复记录",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        OperationWindow.Run(this,"移除恢复记录",_=>Task.Run(()=>LordWorkspaceSession.RemoveRecovery(entry,cacheRoot))); RefreshRecords();
+        var selected=SelectedRecords(); int count=selected.Count(entry=>entry.CanRemove && !entry.Active);
+        if(count == 0) return;
+        if (WorkspaceMessageBox.Show(this,$"移除选中的 {count} 份有效工作区记录？\n草稿和这些记录的撤销历史将被移除，已保存作品不变。需要保留时请先备份。\n当前或受保护的 {selected.Length-count} 份记录将跳过。","移除恢复记录",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        RemoveSelectedRecords();
     }
     private void ShowHistory()
     {

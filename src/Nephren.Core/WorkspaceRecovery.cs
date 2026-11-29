@@ -6,9 +6,9 @@ namespace Nephren.Core;
 
 public sealed record WorkspaceRecoveryEntry(string Directory,string Name,DateTime UpdatedUtc,int Format,string Writer,
     string DataDirectory,int FileCount,int UndoCount,int RedoCount,bool HasDraft,bool Active,bool CanRestore,bool CanContinue,bool CanBackup,bool CanRemove,
-    string Status,string Fingerprint,IReadOnlyList<WorkspaceChange> Changes)
+    string Status,string Fingerprint,IReadOnlyList<WorkspaceChange> Changes,bool Ignored = false)
 {
-    public override string ToString() => $"{Name} · {UpdatedUtc.ToLocalTime():yyyy-MM-dd HH:mm} · {Status}";
+    public override string ToString() => $"{Name} · {UpdatedUtc.ToLocalTime():yyyy-MM-dd HH:mm} · {(Ignored ? "已忽略提醒 · " : "")}{Status}";
 }
 
 public sealed partial class LordWorkspaceSession
@@ -139,13 +139,12 @@ public sealed partial class LordWorkspaceSession
             catch (Exception error) when (RecoveryError(error))
             { result.Add(new(directory,name,Directory.GetLastWriteTimeUtc(directory),format,"未知","",0,0,0,false,current,false,false,false,false,"已保护："+error.Message,fingerprint,[])); }
         }
-        return result.OrderByDescending(item=>item.Active).ThenByDescending(item=>item.UpdatedUtc).ToArray();
+        var ignored=IgnoredRecoveries(cacheRoot);
+        return result.Select(item=>item with { Ignored=IgnoredRecovery(ignored,item.Directory,item.Fingerprint) }).OrderByDescending(item=>item.Active).ThenByDescending(item=>item.UpdatedUtc).ToArray();
     }
     public static void RemoveRecovery(WorkspaceRecoveryEntry entry,string cacheRoot)
     {
-        string parent = System.IO.Path.GetFullPath(cacheRoot), directory = System.IO.Path.GetFullPath(entry.Directory);
-        if (!string.Equals(System.IO.Path.GetDirectoryName(directory),parent,StringComparison.OrdinalIgnoreCase) || !Guid.TryParseExact(System.IO.Path.GetFileName(directory),"N",out _)) throw new InvalidDataException("恢复记录不在指定工作区目录。");
-        WorkspaceStorageService.CheckNoLinks(directory);
+        string parent = System.IO.Path.GetFullPath(cacheRoot), directory = RecoveryDirectory(entry,cacheRoot);
         using var cacheLease = new FileStream(System.IO.Path.Combine(directory,"session.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Delete);
         if (WorkspaceStorageService.HashFile(System.IO.Path.Combine(directory,"workspace.json")) != entry.Fingerprint) throw new IOException("恢复记录在预览后已变化，请刷新后重试。");
         var checkpoint = ReadStorageCheckpoint(directory);

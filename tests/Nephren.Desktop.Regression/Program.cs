@@ -77,7 +77,11 @@ internal static partial class DesktopRegression
                    ("Corrupt and future configurations remain visible and protected on exit", ConfigurationProtection),
                    ("Configuration backup and preview preserve raw field and blueprint drafts", ConfigurationDrafts),
                    ("Configuration recovery waits for restart and leaves project saving available", ConfigurationRestore),
-                   ("Configuration routes and compact recovery controls remain reachable", ConfigurationLayout) })
+                   ("Configuration routes and compact recovery controls remain reachable", ConfigurationLayout),
+                   ("Recovery multi-selection dismisses and restores reminders without losing drafts", RecoveryMultiSelect),
+                   ("Recovery batch backup and removal preserve active and protected records", RecoveryBatchActions),
+                   ("Ignoring existing startup records prevents repeated recovery popups", RecoveryIgnoreOnStartup),
+                   ("Compact behavior header retains save and comparison information in tooltips", CompactBehaviorHeader) })
         {
             string root = Directory.CreateTempSubdirectory("nephren-desktop-regression-").FullName;
             MainWindow? window = null;

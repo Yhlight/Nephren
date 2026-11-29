@@ -1,6 +1,6 @@
 # 发布验收记录
 
-当前 **0.2.0-preview.12** 见 [配置保护与发布准备验收](preview12-validation.md)，新用户见 [快速开始](getting-started.md) 及 [安装、更新与回退](updating-and-recovery.md)。[preview.11 恢复与备份](preview11-validation.md)、[preview.10 公开使用与排障](preview10-validation.md)、[preview.9 蓝图复制粘贴](preview9-validation.md)、[preview.8 存储治理](preview8-validation.md) 和 [preview.7 后台操作、音频与性能](preview7-validation.md) 保留各批记录。构建、Git 基线和包验证见 [发布基线说明](release-baseline.md)，实际运行结果记录在包内 `build-info.json` 及包旁验证日志。较早版本的验收记录保留在本目录，其中的原版绿地与柔和显示已移除。下面保留 0.1.2 的历史验收，不能代替新版本验证。
+当前 **0.2.0-preview.13** 见 [恢复批量处理与提醒验收](preview13-validation.md)，新用户见 [快速开始](getting-started.md) 及 [安装、更新与回退](updating-and-recovery.md)。[preview.12 配置保护](preview12-validation.md)、[preview.11 恢复与备份](preview11-validation.md)、[preview.10 公开使用与排障](preview10-validation.md)、[preview.9 蓝图复制粘贴](preview9-validation.md)、[preview.8 存储治理](preview8-validation.md) 和 [preview.7 后台操作、音频与性能](preview7-validation.md) 保留各批记录。构建、Git 基线和包验证见 [发布基线说明](release-baseline.md)，实际运行结果记录在包内 `build-info.json` 及包旁验证日志。较早版本的验收记录保留在本目录，其中的原版绿地与柔和显示已移除。下面保留 0.1.2 的历史验收，不能代替新版本验证。
 
 ## 0.1.2 候选版历史记录
 

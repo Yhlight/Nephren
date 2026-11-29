@@ -754,7 +754,7 @@ public partial class MainWindow
 
     private async Task TryRecoverWorkspace()
     {
-        var recoveries = LordWorkspaceSession.Recoverable(WorkspaceCacheRoot);
+        var recoveries = LordWorkspaceSession.PendingRecoveryReminders(WorkspaceCacheRoot);
         if (recoveries.Count == 0 || startupPath is not null) return;
         await ShowRecoveryAsync();
     }

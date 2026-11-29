@@ -136,9 +136,7 @@ public partial class LordEditor : UserControl
 
     internal void SetSaveLocation(string label, string destination)
     {
-        SaveLocation.Text = label;
-        SaveLocation.ToolTip = destination;
-        SaveConfigButton.ToolTip = $"{label}（Ctrl+S）";
+        SaveConfigButton.ToolTip = $"{label}（Ctrl+S）\n{destination}";
     }
 
     internal void OpenMedia()
@@ -217,7 +215,7 @@ public partial class LordEditor : UserControl
         {
             DocumentName.Text = document.Title;
             DocumentName.ToolTip = document.FilePath;
-            BaselineName.Text = $"对比来源 · {comparisonLabel}";
+            CompareFileButton.ToolTip = $"当前对照：{comparisonLabel}\n选择另一份行为文件作为对照，并在各字段旁显示比较值。";
             string query = SearchBox.Text.Trim();
             bool filtering = query.Length > 0 || OnlyChanged.IsChecked == true;
             var match = LordSchema.Fields.Where(field =>

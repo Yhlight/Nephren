@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Windows.Automation;
+using Nephren.Core;
 
 internal static class PackageSmoke
 {
@@ -16,9 +17,9 @@ internal static class PackageSmoke
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        foreach (string? scenario in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration" })
+        foreach (string? scenario in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery" })
         {
-            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" ? null : scenario;
+            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -28,6 +29,17 @@ internal static class PackageSmoke
                 File.WriteAllText(settings, JsonSerializer.Serialize(new { WorkOffline = true, DataDirectory = data }));
                 if(scenario == "protected-configuration") File.WriteAllText(settings,"{\"corrupt\":");
                 string originalSettings=Hash(settings);
+                if(scenario == "ignored-recovery")
+                {
+                    string cache=Path.Combine(root,"workspaces");
+                    for(int index=0;index<2;index++)
+                    {
+                        using var draft=LordWorkspaceSession.Create(data,"Ignored "+index,LordDocument.Load(Path.Combine(directory,"samples","IndustryDemo.lordjson")),CastleDocument.New(),cacheRoot:cache);
+                        draft.SetPendingState("unsubmitted input");
+                    }
+                    var ignored=LordWorkspaceSession.SetRecoveryReminders(LordWorkspaceSession.InspectRecoveries(cache),cache,true);
+                    if(ignored.Succeeded != 2) throw new IOException("Cannot prepare ignored recovery startup fixture.");
+                }
                 string? samplePath = sample is null ? null : Path.Combine(directory, "samples", sample);
                 string? originalHash = samplePath is null ? null : Hash(samplePath);
                 var start = new ProcessStartInfo(executable)
@@ -56,6 +68,8 @@ internal static class PackageSmoke
                 if (samplePath is not null && Hash(samplePath) != originalHash)
                     throw new IOException("Opening a packaged sample modified its contents.");
                 if(scenario == "protected-configuration" && Hash(settings) != originalSettings) throw new IOException("Packaged exit overwrote a corrupt protected configuration.");
+                if(scenario == "ignored-recovery" && (LordWorkspaceSession.Recoverable(Path.Combine(root,"workspaces")).Count != 2 || LordWorkspaceSession.PendingRecoveryReminders(Path.Combine(root,"workspaces")).Count != 0))
+                    throw new IOException("Packaged startup/exit changed ignored drafts or their reminder state.");
                 if (Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
                     throw new IOException("Offline package smoke unexpectedly installed game data.");
                 Console.WriteLine("PASS Packaged offline " + (scenario ?? "first startup"));
@@ -128,10 +142,10 @@ internal static class PackageSmoke
                     var element = AutomationElement.FromHandle(found);
                     if (expectedDocument is null)
                     {
-                        if (element.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "WorkspaceTitle")) is not null)
+                        if (element.Current.IsEnabled && element.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "WorkspaceTitle")) is not null)
                             return found;
                     }
-                    else if (element.FindFirst(TreeScope.Descendants, new AndCondition(
+                    else if (element.Current.IsEnabled && element.FindFirst(TreeScope.Descendants, new AndCondition(
                                  new PropertyCondition(AutomationElement.AutomationIdProperty, "DocumentName"),
                                  new PropertyCondition(AutomationElement.NameProperty, expectedDocument))) is not null)
                         return found;
