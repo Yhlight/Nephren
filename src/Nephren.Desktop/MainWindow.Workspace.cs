@@ -322,7 +322,7 @@ public partial class MainWindow
             if (inputs || editorDrafts.Count > 0) changes.Insert(0, new(Guid.Empty, "未提交的输入或绘图", "保存全部时应用"));
             WorkspaceChanges.ItemsSource = changes;
             PendingSummary.Text = workspace?.HasUnstagedChanges == true ? "部分修改尚未暂存，仅保留在内存中；请解除文件占用或磁盘故障后重试保存。"
-                : dirty ? $"{changes.Count} 项变更 · 所有作品内容均先暂存" : "全部修改已保存";
+                : dirty ? $"{changes.Count} 项未保存变更" : "全部修改已保存";
             ReviewToggle.Content = $"改动 {changes.Count} · 问题 {diagnostics.Count}";
             OverviewPane.ShowWorkspace(workspace, lord is not null || castle is not null);
             if (workspace is not null)

@@ -549,7 +549,6 @@ internal sealed class DeploymentWindow : EditorDialog
         target = AddNote();
         writeList = new StackPanel { Margin = new Thickness(0, 3, 0, 5) };
         Panel.Children.Add(writeList);
-        AddNote().Text = "这里写入所选配置、蓝图和头像。称号、字幕、语音和表情视频在领主媒体区保存。";
         error = AddNote();
         createAvatar.Click += (_, _) => MakeAvatar(avatar, avatarError, gameDirectory);
         AddActions(gameDirectory is null ? "输出文件" : "部署", Accept);

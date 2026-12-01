@@ -1,6 +1,6 @@
 # 当前候选版独立环境验收
 
-完整解压 `Nephren-0.2.0-rc.1-win-x64-acceptance.zip`。`application` 是完整应用，`runner` 是自包含验收程序，均不要求另装 .NET、游戏、FFmpeg 或 SDK。`baseline`（如果提供）仅用于旧版格式往返。运行系统自带 Windows PowerShell 5.1 或 PowerShell 7：
+完整解压 `Nephren-0.2.0-rc.2-win-x64-acceptance.zip`。`application` 是完整应用，`runner` 是自包含验收程序，均不要求另装 .NET、游戏、FFmpeg 或 SDK。`baseline`（如果提供）仅用于旧版格式往返。运行系统自带 Windows PowerShell 5.1 或 PowerShell 7：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-EnvironmentAcceptance.ps1
@@ -33,7 +33,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-EnvironmentAcceptan
 
 ## 更新、回退与 DPI
 
-1. 使用作品及配置副本，从 preview.15 更新至 rc.1，再回到 preview.15；保留旧程序、原始设置和恢复目录，不在唯一的真实作品上测试。自动往返结果只覆盖核心格式读写，仍需核对两个真实 EXE 的完整流程。
+1. 使用作品及配置副本，从 rc.1 更新至 rc.2，再回到 rc.1；保留旧程序、原始设置和恢复目录，不在唯一的真实作品上测试。自动往返结果只覆盖核心格式读写，仍需核对两个真实 EXE 的完整流程。
 2. 分别在 100%、150%、200% 缩放下验证主窗口、设置、恢复、头像和独立蓝图窗口。检查按钮可达、文字、列表拖动、双击、画布命中、全屏及停靠。
 3. 在缩放不同的显示器之间往返移动，切换最大化、还原、F11，保存并关闭重开。单显示器上的布局测试不能记为跨屏通过。
 
@@ -42,6 +42,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-EnvironmentAcceptan
 1. 在恢复中心分别右键工作区记录、历史、历史文件和已删除领主，核对菜单对应当前记录，恢复与备份条件和按钮一致。Ctrl / Shift 多选后右键已选行，选择组保持不变；右键空白处不出现恢复/移除旧选择的操作。
 2. 使用 Shift+F10 或菜单键，核对使用当前选择；没有活动作品时历史单文件恢复禁用。
 3. 切换恢复标签与记录，核对详情从顶部显示、短标签没有固定大块留白、底部按钮可达。查看总览“行为与城堡”标题和按钮间距，窄窗口换行后仍有间距。
+
+## 行为参数与称号
+
+1. 浏览全部属性与行为分类，农场 8 槽、始终出售 15 槽及攻城主力 24 槽均直接展示；确认只剩“更多称号”可折叠。
+2. 输入未保存值后切换分类、搜索和定位，再保存重开，核对输入、隐藏开局槽及未知字段仍保留。窄窗口核对滚动和保存入口。
+3. 查看购买阈值、防御兵力和机动巡逻的说明。研究记录说明的是核对版本的本体分支与隔离调用，不是新完成的实际对局验收。
 
 ## 游戏运行期间的可选专项
 

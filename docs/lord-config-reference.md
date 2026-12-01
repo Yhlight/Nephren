@@ -2,7 +2,7 @@
 
 基线为游戏 V2.8.2（Steam Build 24816905）与编辑器 V1.11（Steam Build 24595650）。对照表沿用 `.lordjson` 的字段拼写，解释依据当前 XAML、属性写入代码、游戏转换入口和模板值。涉及具体对局表现的条目沿用控件提示的含义，实战结果仍需在游戏中验证。
 
-所有字段位于根对象的 `lord` 下，均为整数或定长整数数组。数组下标从零开始，表中的长度是文件结构。当前游戏读取 118 个字段，原版编辑器模型声明 117 个，界面的 264 个可编辑控件对应其中 114 个不同字段。攻城的两个复选框共用一个字段。下列属性可在 `PnlEditLord.xaml` 及 `PnlEditLordViewModel` 中按名称定位。数字编号的属性范围包含两端，依次对应从零开始的槽。
+所有字段位于根对象的 `lord` 下，均为整数或定长整数数组。数组下标从零开始，表中的长度是文件结构。详细分支及静态/隔离验证范围见 [字段行为研究](lord-behavior-research.md)。当前游戏读取 118 个字段，原版编辑器模型声明 117 个，界面的 264 个可编辑控件对应其中 114 个不同字段。攻城的两个复选框共用一个字段。下列属性可在 `PnlEditLord.xaml` 及 `PnlEditLordViewModel` 中按名称定位。数字编号的属性范围包含两端，依次对应从零开始的槽。
 
 ## 领主通用属性
 
@@ -30,16 +30,16 @@ Nephren 的两个身份下拉使用游戏内置领主的姓名和 ID。语音身
 | 双倍口粮阈值 | `ration_boost` | `DoubleRationThreshold` | 决定是否考虑加倍口粮的最低粮食库存。 |
 | 麦酒使用 | `use_of_ale` | `SelectedAleAllowance`（隐藏） | 当前 UI 隐藏，代码枚举 `0` 无、`1` 低、`2` 高。本体传输该值。 |
 | 宗教使用 | `use_of_religion` | `SelectedReligionAllowance`（隐藏） | 当前 UI 隐藏，代码枚举 `0` 无、`1` 低、`2` 高。本体传输该值。 |
-| 单次购买食物量 | `buy_food_amount` | `FoodPurchaseAmount` | 库存单位数。 |
-| 单次购买武器量 | `buy_weapons` | `WeaponPurchaseAmount` | 武器单位数。 |
+| 单次食物购买量 | `buy_food_amount` | `FoodPurchaseAmount` | 库存单位数。 |
+| 单次武器购买量 | `buy_weapons` | `WeaponPurchaseAmount` | 武器单位数。 |
 | 向盟友请求物资间隔 | `pester_for_goods_delay` | `PesterGoodsDelay` | 提示单位为 tick。 |
 | 向盟友发送物资的保留量 | `send_goods_margin` | `GoodsSendMargin` | 发送后需保有的库存。 |
 | 食物出售阈值 | `sell_food_at` | `SellFoodMargin` | 库存阈值。 |
-| 苹果购买阈值 | `buy_apples_at` | `AppleBuyMargin` | 官方模板中存在 `-1`。 |
-| 奶酪购买阈值 | `buy_cheese_at` | `CheeseBuyMargin` | 官方模板中存在 `-1`。 |
-| 面包购买阈值 | `buy_bread_at` | `BreadBuyMargin` | 官方模板中存在 `-1`。 |
-| 小麦购买阈值 | `buy_wheat_at` | `WheatBuyMargin` | 官方模板中存在 `-1`。 |
-| 啤酒花购买阈值 | `buy_hops_at` | `HopBuyMargin` | 官方模板中存在 `-1`。 |
+| 苹果购买阈值 | `buy_apples_at` | `AppleBuyMargin` | `-1` 跳过此项自动购买；库存低于正阈值时安排购买。 |
+| 奶酪购买阈值 | `buy_cheese_at` | `CheeseBuyMargin` | `-1` 跳过此项自动购买；库存低于正阈值时安排购买。 |
+| 面包购买阈值 | `buy_bread_at` | `BreadBuyMargin` | `-1` 跳过此项自动购买；库存低于正阈值时安排购买。 |
+| 小麦购买阈值 | `buy_wheat_at` | `WheatBuyMargin` | `-1` 跳过此项自动购买；库存低于正阈值时安排购买。 |
+| 啤酒花购买阈值 | `buy_hops_at` | `HopBuyMargin` | `-1` 跳过此项自动购买；库存低于正阈值时安排购买。 |
 | 木材出售阈值 | `trade_wood_at` | `WoodSellMargin` | 库存阈值。 |
 | 石料出售阈值 | `trade_stone_at` | `StoneSellMargin` | 库存阈值。 |
 | 通用物资出售阈值 | `trade_resources_at` | `MiscSellMargin` | 其他物资使用的通用阈值。 |
@@ -69,9 +69,9 @@ Nephren 的两个身份下拉使用游戏内置领主的姓名和 ID。语音身
 | 铁矿上限 | `max_mines` | `MaximumIronMineAmount` | 已有铁矿后才检查上限。 |
 | 沥青坑上限 | `max_pitch_dugouts` | `MaximumPitchDugoutAmount` | 已有沥青坑后才检查上限。 |
 | 农场类型与顺序 | `farm_types` | `SelectedFarm1`–`SelectedFarm8` | 8 槽。`0` 空，`30` 小麦，`31` 啤酒花，`32` 苹果，`33` 奶牛。可重复，走到空槽或列表末尾会回到首槽。 |
-| 铁匠生产 | `blacksmiths_make` | `SelectedBlackSmithMode` | `21` 链锤，`22` 剑，`-999` 两者。 |
+| 铁匠铺生产 | `blacksmiths_make` | `SelectedBlackSmithMode` | `21` 链锤，`22` 剑，`-999` 两者。 |
 | 制弓匠生产 | `fletchers_make` | `SelectedFletcherMode` | `17` 弓，`18` 弩，`-999` 两者。 |
-| 长矛工匠生产 | `poleturners_make` | `SelectedPoleturnerMode` | `19` 长矛，`20` 长枪，`-999` 两者。 |
+| 长矛工坊生产 | `poleturners_make` | `SelectedPoleturnerMode` | `19` 长矛，`20` 长枪，`-999` 两者。 |
 | 始终出售的物资 | `sell_all` | `BannedResource1`–`BannedResource15` | 15 槽，每槽存资源 ID，`0` 空。内置模板普遍有中间空槽，因此按原位置保存。 |
 
 `sell_all` 的下拉选项对应 `GameResources`，本体使用 `Enums.Goods`。这些选项为 `0` 无、`2` 木材、`3` 啤酒花、`4` 石料、`5` 牛皮、`6` 铁、`7` 沥青、`9` 小麦、`10` 面包、`11` 奶酪、`12` 肉、`13` 苹果、`14` 麦酒、`16` 面粉、`17` 弓、`18` 弩、`19` 长矛、`20` 长枪、`21` 链锤、`22` 剑、`23` 皮甲、`24` 金属甲。当前汉化把 `5` 和 `23` 都显示为皮甲，游戏枚举分别是 `STORED_COW_HIDES` 和 `STORED_LEATHER_ARMOUR`。资源上限、允许购买、常卖、工坊生产和城堡布局可以跨面板交叉检查。手册中以铁矿为例，AIC 决定铁矿建造条件，AIV 可提供工业建筑链所需的城镇和工坊占地。
@@ -92,34 +92,34 @@ V2.8.2 游戏本体的自动建设分支使用以下条件，另有建造成本�
 
 | 界面含义 | JSON 字段 | 原版绑定属性 | 值与实现规则 |
 | --- | --- | --- | --- |
-| 防御兵招募概率 | `chance_of_defensive` | `WeakDefenseModeProb`、`NormalDefenseModeProb`、`StrongDefenseModeProb` | 3 槽，对应普通、弱、强。 |
-| 骚扰兵招募概率 | `chance_of_harrasment` | `WeakHarassModeProb`、`NormalHarassModeProb`、`StrongHarassModeProb` | 3 槽，对应普通、弱、强。 |
-| 攻城兵招募概率 | `chance_of_seiging` | `WeakSiegeModeProb`、`NormalSiegeModeProb`、`StrongSiegeModeProb` | 3 槽，对应普通、弱、强。 |
+| 防御兵招募权重 | `chance_of_defensive` | `WeakDefenseModeProb`、`NormalDefenseModeProb`、`StrongDefenseModeProb` | 3 槽，对应普通、弱、强。 |
+| 骚扰兵招募权重 | `chance_of_harrasment` | `WeakHarassModeProb`、`NormalHarassModeProb`、`StrongHarassModeProb` | 3 槽，对应普通、弱、强。 |
+| 攻城兵招募权重 | `chance_of_seiging` | `WeakSiegeModeProb`、`NormalSiegeModeProb`、`StrongSiegeModeProb` | 3 槽，对应普通、弱、强。 |
 | 尝试招募间隔 | `troop_production_rate` | `WeakRecruitIntervalProb`、`NormalRecruitIntervalProb`、`StrongRecruitIntervalProb` | 3 槽，对应普通、弱、强。值 `0` 每天两次、`1` 每天一次、`4` 每周一次、`8` 每两周一次。 |
 
 界面列顺序为弱、普通、强，写回索引依次为 `1, 0, 2`。原生招募例程先取当前势态的三个值，以总和作为抽选范围。例如防御、骚扰、攻城填 `75／15／5` 时，初始占比按 `75／95`、`15／95` 和 `5／95` 计算。三项全零时跳过抽选，由游戏内置条件决定。实际出兵还取决于兵力、库存和对局条件。
 
-领主配置中的「显示说明」可展开选项用途和相关参数。已知取值来自原版控件、游戏字段或转换结果。具体库存哨兵值、麦酒和宗教档位在对局中如何触发，仍需专项实测。
+领主配置中的「显示说明」可展开选项用途和相关参数。已知取值来自原版控件、游戏字段或转换结果。购买阈值的负值与防御兵力分配已补充本体分支核查，见 [字段行为研究](lord-behavior-research.md)。麦酒和宗教仍只确认了枚举与传输，没有据此声明具体对局效果。
 
 ## 防御部队
 
 | 界面含义 | JSON 字段 | 原版绑定属性 | 值与实现规则 |
 | --- | --- | --- | --- |
-| 防御单位类型 | `defensive_troops` | `DefensiveUnitType1`–`DefensiveUnitType8` | 8 个兵种槽，存兵种 ID。 |
-| 城堡内防御者数量 | `defensive_trigger_level` | `TotalDefensiveTroopCount` | XAML 标签为 `Defenders in Castle Count`。 |
-| 防御者总数 | `defense_patrol_trigger_level` | `CastleWallTroopCount` | XAML 标签为 `Total Defenders Count`。 |
-| 机动巡逻速度或间隔 | `move_mobile_defenders` | `WaypointPatrolInterval` | 原版与机动巡逻队数并列。 |
+| 防御兵种 | `defensive_troops` | `DefensiveUnitType1`–`DefensiveUnitType8` | 8 个兵种槽，存兵种 ID。 |
+| 城内驻防分配阈值 | `defensive_trigger_level` | `TotalDefensiveTroopCount` | 原版标签为 `Defenders in Castle Count`，实际按防御兵总数分配新兵：低于阈值送驻军点，否则转保护巡逻；不是独立的城内人数计数。 |
+| 防御兵力招募目标 | `defense_patrol_trigger_level` | `CastleWallTroopCount` | 常规防御招募的总人数目标，包含驻军与保护巡逻；达到目标停止该分支的招募。 |
+| 机动巡逻间隔 | `move_mobile_defenders` | `WaypointPatrolInterval` | 更新计数达到此值后推进巡逻计数，与机动巡逻队数配合。 |
 | 机动巡逻队数 | `max_mobile_groups` | `WaypointPatrolGroupCount` | 原版滑条 `0–5`。 |
 | 防御器械购买金币阈值 | `buy_defense_machines_at` | `SiegeEngineGoldThreshold` | 金币。 |
 | 防御器械建造间隔 | `buy_defense_machines_delay` | `SiegeEnginePurchaseInterval` | 原版提示单位为 tick。 |
 | 保护巡逻风格 | `defense_patrol_style` | `SelectedMobilePatrolMode` | `0` 固定、`1` 机动。 |
 | 保护巡逻间隔 | `defense_patrol_delay` | `ProtectionPatrolInterval` | 搭配保护巡逻风格。 |
 | 保护巡逻队数 | `defense_patrols` | `ProtectionPatrolGroups` | 原版滑条 `0–5`。 |
-| 经济区防御单位 | `economy_protection_type` | `SelectedEconomyDefenseTroop` | 使用反应部队兵种列表。原版提示其会到遇袭工人所在位置警戒。 |
+| 经济区防御兵种 | `economy_protection_type` | `SelectedEconomyDefenseTroop` | 使用反应部队兵种列表。原版提示其会到遇袭工人所在位置警戒。 |
 | 经济区防御出动人数 | `economy_protection_number` | `EconomyDefenseTroopCount` | 队伍出动所需人数。 |
-| 护卫防御单位 | `bodyguard_type` | `SelectedBodyguardTroop` | 使用反应部队兵种列表。原版提示其应对攻击建筑的敌方单位。 |
+| 护卫兵种 | `bodyguard_type` | `SelectedBodyguardTroop` | 使用反应部队兵种列表。原版提示其应对攻击建筑的敌方单位。 |
 | 护卫防御人数 | `bodyguard_number` | `BodyguardTroopCount` | 单位数。 |
-| 防御挖掘单位 | `moat_digger_type` | `SelectedDiggerTroop` | 使用挖掘兵种列表。 |
+| 防御挖掘兵种 | `moat_digger_type` | `SelectedDiggerTroop` | 使用挖掘兵种列表。 |
 | 防御挖掘人数 | `moat_diggers` | `DiggerTroopCount` | 单位数。 |
 | 狗笼触发值 | `dog_points_count` | `DogCageTriggerLevel` | 依附近敌军类型累计的触发点数。 |
 | 狗笼释放等待 | `dog_release_timing` | `DogCageReleaseDelayLevel` | 原版提示单位为 tick。 |
@@ -196,9 +196,9 @@ V2.8.2 游戏本体的自动建设分支使用以下条件，另有建造成本�
 
 | 游戏模式 | JSON 字段 | 属性前缀 | 长度 |
 | --- | --- | --- | --- |
-| 普通 | `starting_troops_normal` | `Normal` | 28 |
-| 十字军 | `starting_troops_crusader` | `Crusader` | 28 |
-| 死斗 | `starting_troops_deathmatch` | `Deathmatch` | 28 |
+| 普通模式 | `starting_troops_normal` | `Normal` | 28 |
+| 十字军模式 | `starting_troops_crusader` | `Crusader` | 28 |
+| 死斗模式 | `starting_troops_deathmatch` | `Deathmatch` | 28 |
 
 三种模式采用同一索引表。每个槽存数量。配置、AIV 标记和运行时兵种 ID 分别独立。表中的兵种 ID 是 `AllTroops` 使用的原版值，便于关联招募选项。把模式前缀和对应下标的后缀拼接即可得到完整属性名，例如 `NormalCrossbowmanStartingAmount` 写入 `starting_troops_normal[1]`。
 

@@ -142,7 +142,6 @@ public partial class LordEditor
             inputs.Clear();
             flags.Clear();
             InputsPanel.Children.Clear();
-            groups.Clear();
             NoField.Visibility = Visibility.Collapsed;
             MediaPane.Visibility = currentCategory == LordOptionGroups.Media ? Visibility.Visible : Visibility.Collapsed;
             if (currentCategory != LordOptionGroups.Media)

@@ -1,0 +1,235 @@
+{
+  "gameSteamBuild": "24816905",
+  "nativeSha256": "FBCB93195FC7EFCA9BDAC5204852EFDD76F9818F59A6711750D77C9CEF2831E2",
+  "checks": [
+    {
+      "name": "apple_negative_skip",
+      "rva": "0x2a448",
+      "bytes": "8b840a9cfaffff85c07819"
+    },
+    {
+      "name": "cheese_nonpositive_skip",
+      "rva": "0x2a46c",
+      "bytes": "8b840aa0faffff85c07e19"
+    },
+    {
+      "name": "bread_nonpositive_skip",
+      "rva": "0x2a490",
+      "bytes": "8b840aa4faffff85c07e19"
+    },
+    {
+      "name": "wheat_nonpositive_skip",
+      "rva": "0x2a4b4",
+      "bytes": "8b840aa8faffff85c07e19"
+    },
+    {
+      "name": "hops_nonpositive_skip",
+      "rva": "0x2a4d8",
+      "bytes": "8b840aacfaffff85c07e19"
+    },
+    {
+      "name": "defense_total_target_word_93",
+      "rva": "0x40880",
+      "bytes": "8b942874010000"
+    },
+    {
+      "name": "defense_recruitment_stops_at_target",
+      "rva": "0x408be",
+      "bytes": "3bca0f8da3040000eb3c"
+    },
+    {
+      "name": "castle_allocation_threshold_word_97",
+      "rva": "0x40c9f",
+      "bytes": "8b842884010000398416b8de79038bd37c07e87a87feffeb2c"
+    },
+    {
+      "name": "below_threshold_calls_castle_assignment",
+      "rva": "0x40cb8",
+      "bytes": "e83385feff"
+    }
+  ],
+  "purchaseProbe": [
+    {
+      "field": "buy_apples_at",
+      "threshold": -1,
+      "stock": 0,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_apples_at",
+      "threshold": -1,
+      "stock": 4,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_apples_at",
+      "threshold": 0,
+      "stock": 0,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_apples_at",
+      "threshold": 5,
+      "stock": 4,
+      "plannedPurchase": 7
+    },
+    {
+      "field": "buy_apples_at",
+      "threshold": 5,
+      "stock": 5,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_apples_at",
+      "threshold": 5,
+      "stock": 6,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_cheese_at",
+      "threshold": -1,
+      "stock": 0,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_cheese_at",
+      "threshold": -1,
+      "stock": 4,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_cheese_at",
+      "threshold": 0,
+      "stock": 0,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_cheese_at",
+      "threshold": 5,
+      "stock": 4,
+      "plannedPurchase": 7
+    },
+    {
+      "field": "buy_cheese_at",
+      "threshold": 5,
+      "stock": 5,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_cheese_at",
+      "threshold": 5,
+      "stock": 6,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_bread_at",
+      "threshold": -1,
+      "stock": 0,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_bread_at",
+      "threshold": -1,
+      "stock": 4,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_bread_at",
+      "threshold": 0,
+      "stock": 0,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_bread_at",
+      "threshold": 5,
+      "stock": 4,
+      "plannedPurchase": 7
+    },
+    {
+      "field": "buy_bread_at",
+      "threshold": 5,
+      "stock": 5,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_bread_at",
+      "threshold": 5,
+      "stock": 6,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_wheat_at",
+      "threshold": -1,
+      "stock": 0,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_wheat_at",
+      "threshold": -1,
+      "stock": 4,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_wheat_at",
+      "threshold": 0,
+      "stock": 0,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_wheat_at",
+      "threshold": 5,
+      "stock": 4,
+      "plannedPurchase": 7
+    },
+    {
+      "field": "buy_wheat_at",
+      "threshold": 5,
+      "stock": 5,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_wheat_at",
+      "threshold": 5,
+      "stock": 6,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_hops_at",
+      "threshold": -1,
+      "stock": 0,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_hops_at",
+      "threshold": -1,
+      "stock": 4,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_hops_at",
+      "threshold": 0,
+      "stock": 0,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_hops_at",
+      "threshold": 5,
+      "stock": 4,
+      "plannedPurchase": 7
+    },
+    {
+      "field": "buy_hops_at",
+      "threshold": 5,
+      "stock": 5,
+      "plannedPurchase": 0
+    },
+    {
+      "field": "buy_hops_at",
+      "threshold": 5,
+      "stock": 6,
+      "plannedPurchase": 0
+    }
+  ],
+  "actualGameMatchTested": false,
+  "checkedDate": "2026-12-02"
+}

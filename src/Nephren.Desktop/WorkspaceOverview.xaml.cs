@@ -48,7 +48,7 @@ public partial class WorkspaceOverview : UserControl
         int castles = snapshot.Files.Count(file => file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase));
         int voices = snapshot.Files.Count(file => file.Path.StartsWith("media/", StringComparison.Ordinal) && file.Path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase));
         int videos = snapshot.Files.Count(file => file.Path.StartsWith("media/", StringComparison.Ordinal) && file.Path.EndsWith(".webm", StringComparison.OrdinalIgnoreCase));
-        Summary.Text = $"{behaviors} 份行为 · {castles} 份蓝图 · 语音 {voices}/32 · 表情 {videos}/4";
+        Summary.Text = $"{behaviors} 份行为 · {castles} 份蓝图 · 语音 {voices}/32 · 表情视频 {videos}/4";
         Completeness.Text = behaviors == 0 && castles == 0 ? "尚无行为配置和蓝图" : behaviors == 0 ? "缺少行为配置" : castles == 0 ? "缺少城堡蓝图" : session.IsDirty ? "有未保存的修改" : "";
         Completeness.Visibility=Completeness.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         Destination.Text = "保存位置 · " + session.TargetDirectory;

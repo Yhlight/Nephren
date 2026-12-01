@@ -156,7 +156,7 @@ public partial class LordMediaEditor : UserControl
         foreach (MediaSlot row in rows)
             row.RefreshFile();
         Availability.Text = $"语音 {rows.Count(row => !row.IsVideo && row.Installed)} / {CustomLordMedia.Audio.Count}"
-            + $" · 视频 {rows.Count(row => row.IsVideo && row.Installed)} / {CustomLordMedia.Video.Count}";
+            + $" · 表情视频 {rows.Count(row => row.IsVideo && row.Installed)} / {CustomLordMedia.Video.Count}";
         ApplyFilters();
         InspectRows();
     }

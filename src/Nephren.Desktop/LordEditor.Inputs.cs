@@ -131,7 +131,8 @@ public partial class LordEditor
             title += $" · {LordSchema.SlotLabel(field, slot)}";
         var help = new StackPanel { MaxWidth = 365 };
         help.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        help.Children.Add(new TextBlock { Text = field.Description, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        if (!string.IsNullOrWhiteSpace(field.Description))
+            help.Children.Add(new TextBlock { Text = field.Description, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
         target.ToolTip = help;
         ToolTipService.SetShowDuration(target, 20000);
         ToolTipService.SetInitialShowDelay(target, 350);

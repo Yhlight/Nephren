@@ -23,10 +23,7 @@ public partial class LordEditor : UserControl
     private bool refreshing;
     private readonly List<SlotInput> inputs = [];
     private readonly List<(int Mask, bool Original, CheckBox Control)> flags = [];
-    private readonly Dictionary<(string Category, string Group), bool> groupExpansion = [];
-    private readonly Dictionary<string, bool> arrayExpansion = [];
     private readonly Dictionary<string, FrameworkElement> fieldElements = [];
-    private readonly List<Expander> groups = [];
     private readonly WorkspacePane categoriesPane;
 
     private sealed class CategoryItem(string name, int fieldCount, int initialMediaCount) : INotifyPropertyChanged
@@ -174,8 +171,6 @@ public partial class LordEditor : UserControl
 
         ClearFilters();
         string category = LordOptionGroups.CategoryOf(match);
-        groupExpansion[(category, LordOptionGroups.For(match))] = true;
-        arrayExpansion[match.Id] = true;
         RefreshFields(category);
         int? slot = path.IndexOf('[') is var bracket && bracket >= 0 && path.EndsWith(']') &&
             int.TryParse(path.AsSpan(bracket + 1, path.Length - bracket - 2), out int index) ? index : null;
@@ -217,7 +212,6 @@ public partial class LordEditor : UserControl
             DocumentName.ToolTip = document.FilePath;
             CompareFileButton.ToolTip = $"当前对照：{comparisonLabel}\n选择另一份行为文件作为对照，并在各字段旁显示比较值。";
             string query = SearchBox.Text.Trim();
-            bool filtering = query.Length > 0 || OnlyChanged.IsChecked == true;
             var match = LordSchema.Fields.Where(field =>
                 (field.Id.Contains(query, StringComparison.OrdinalIgnoreCase) || field.Label.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 field.Aliases.Contains(query, StringComparison.OrdinalIgnoreCase) || field.Group.Contains(query, StringComparison.OrdinalIgnoreCase) ||
@@ -244,29 +238,25 @@ public partial class LordEditor : UserControl
             inputs.Clear();
             flags.Clear();
             fieldElements.Clear();
-            groups.Clear();
             FieldError.Text = "";
             if (currentCategory is { } category)
                 foreach (var group in match[category].GroupBy(LordOptionGroups.For))
-                    AddGroup(category, group, filtering);
+                    AddGroup(group);
 
-            UpdateGroupsButton();
             FieldScroll.ScrollToVerticalOffset(scroll);
         }
         finally { refreshing = wasRefreshing; }
     }
 
-    private void AddGroup(string category, IGrouping<string, LordField> fields, bool filtering)
+    private void AddGroup(IGrouping<string, LordField> fields)
     {
-        var key = (category, fields.Key);
         bool isProfile = fields.Key == LordOptionGroups.Profile;
         var form = new StackPanel { Margin = isProfile ? new Thickness(0, 3, 0, 4) : new Thickness(8, 3, 8, 4) };
-        bool singleArray = fields.Count() == 1 && fields.Single().Length > 0;
-        if (category == "招募策略" && fields.Any(field => field.Id != "troop_production_rate"))
-            form.Children.Add(new TextBlock { Text = "弱、普通、强各自计算。防御／骚扰／攻城填 75／15／5 时，防御的初始占比是 75 ÷ 95，约为 79%。同一势态的三项全为 0 时，由游戏的内置条件决定。",
+        if (fields.Any(field => field.Id == "chance_of_defensive"))
+            form.Children.Add(new TextBlock { Text = "各势态独立计算，按三项权重之和分配招募比例；三项全为 0 时使用游戏默认判断。",
                 Style = (Style)FindResource("MutedLabel"), Margin = new Thickness(0, 1, 0, 5) });
         foreach (LordField field in fields)
-            form.Children.Add(CreateField(field, singleArray));
+            form.Children.Add(CreateField(field));
 
         FrameworkElement content = form;
         if (isProfile)
@@ -276,43 +266,18 @@ public partial class LordEditor : UserControl
                 Content = new ProfileCard(profile, titles, form) };
             content = profileCard;
         }
-        var expander = new Expander
+        var section = new StackPanel();
+        section.Children.Add(new TextBlock
         {
-            Header = fields.Key,
-            Content = content,
-            Style = (Style)FindResource("InspectorSection"),
-            IsExpanded = filtering || groupExpansion.GetValueOrDefault(key, true),
-            Margin = new Thickness(0)
-        };
-        expander.Expanded += (_, e) => GroupExpansionChanged(e, expander, key);
-        expander.Collapsed += (_, e) => GroupExpansionChanged(e, expander, key);
-        groups.Add(expander);
+            Text = fields.Key, Style = (Style)FindResource("SectionHeading"), FontSize = 14,
+            Margin = new Thickness(8, 4, 8, 6)
+        });
+        section.Children.Add(content);
         InputsPanel.Children.Add(new Border
         {
-            Child = expander, BorderBrush = (Brush)FindResource("Border"), BorderThickness = new Thickness(1),
+            Child = section, BorderBrush = (Brush)FindResource("Border"), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(4)
         });
-    }
-
-    private void GroupExpansionChanged(RoutedEventArgs args, Expander expander, (string Category, string Group) key)
-    {
-        if (!ReferenceEquals(args.OriginalSource, expander))
-            return;
-        groupExpansion[key] = expander.IsExpanded;
-        UpdateGroupsButton();
-    }
-
-    private void UpdateGroupsButton()
-    {
-        ToggleGroups.IsEnabled = groups.Count > 0;
-        ToggleGroups.Content = groups.Count > 0 && groups.All(group => group.IsExpanded) ? "收起全部" : "展开全部";
-    }
-
-    private void ToggleGroupsClick(object sender, RoutedEventArgs e)
-    {
-        bool expand = groups.Any(group => !group.IsExpanded);
-        foreach (var group in groups)
-            group.IsExpanded = expand;
     }
 
     private void CategoryChanged(object sender, SelectionChangedEventArgs e)
@@ -335,7 +300,7 @@ public partial class LordEditor : UserControl
             RefreshFields(resetScroll: true);
     }
 
-    private FrameworkElement CreateField(LordField field, bool singleArray)
+    private FrameworkElement CreateField(LordField field)
     {
         var region = new StackPanel { Margin = new Thickness(0, 4, 0, 5) };
         fieldElements.Add(field.Id, region);
@@ -391,24 +356,13 @@ public partial class LordEditor : UserControl
             AddValueRow(slots, new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center },
                 CreateInput(field, index, title), field, index);
         }
-        if (singleArray || order.Count <= 3)
-            region.Children.Add(slots);
-        else
-        {
-            var expander = new Expander
-            {
-                Header = $"编辑 {order.Count} 个槽", Content = slots, Style = (Style)FindResource("InspectorSection"),
-                IsExpanded = arrayExpansion.GetValueOrDefault(field.Id), Margin = new Thickness(0, 4, 0, 0)
-            };
-            expander.Expanded += (_, _) => arrayExpansion[field.Id] = true;
-            expander.Collapsed += (_, _) => arrayExpansion[field.Id] = false;
-            region.Children.Add(expander);
-        }
+        region.Children.Add(slots);
         return region;
     }
 
     private void AddFieldDescription(Panel region, LordField field)
     {
+        if (string.IsNullOrWhiteSpace(field.Description)) return;
         var detail = new TextBlock { Text = field.Description, TextWrapping = TextWrapping.Wrap,
             Style = (Style)FindResource("MutedLabel"), Margin = new Thickness(0, 1, 0, 4) };
         detail.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(CheckBox.IsChecked))

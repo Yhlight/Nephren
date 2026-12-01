@@ -53,8 +53,6 @@
         <TextBlock x:Name="Unavailable" Text="打开自定义领主工作区即可管理媒体，无需先选择行为配置。"
                    Style="{StaticResource MutedLabel}" Margin="7,3,7,8" />
         <StackPanel x:Name="MediaContent" Visibility="Collapsed">
-            <TextBlock Text="录音、表情、字幕和称号均先暂存，保存全部后统一写入领主目录。"
-                       Style="{StaticResource MutedLabel}" Margin="0,0,0,6" />
             <DockPanel Margin="0,0,0,7">
                 <Button Content="转码设置…" DockPanel.Dock="Right" Click="ConverterSettingsClick"
                         Style="{StaticResource QuietButton}" Margin="6,0,0,0" />

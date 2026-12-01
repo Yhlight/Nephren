@@ -108,7 +108,8 @@ internal static partial class DesktopRegression
                    ("Staging recovery backup retries on the UI thread and saves current data", StagingBackupRetry),
                    ("Capacity rejection preserves raw UI input and unknown data", CapacityUiDraft),
                    ("Recovery spacing visual audit", SpacingVisualAudit),
-                   ("Recovery context menus respect clicked rows, multi-selection and protected records", RecoveryContextMenus) })
+                   ("Recovery context menus respect clicked rows, multi-selection and protected records", RecoveryContextMenus),
+                   ("Behavior sections and every array stay expanded while titles retain their toggle", ExpandedBehaviorFields) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

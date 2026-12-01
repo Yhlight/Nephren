@@ -116,23 +116,23 @@ public static class IndustryAnalysis
         {
             if (cycleIsKnown && !cycle.Contains(Wheat))
                 Warn("lord.farm_types[0]", "蓝图有风车，农场轮换未安排小麦。若依赖开局库存或外购，请确认原料供给。");
-            Sale(9, "风车需要的小麦已列为常卖，建议检查小麦供给。");
+            Sale(9, "风车需要的小麦已列为始终出售，建议检查小麦供给。");
         }
         if (bakery)
         {
-            Sale(16, "面包房需要的面粉已列为常卖，建议检查面粉供给。");
-            Sale(10, "面包房生产的面包已列为常卖。若要留作口粮，请核对出售设置。");
+            Sale(16, "面包房需要的面粉已列为始终出售，建议检查面粉供给。");
+            Sale(10, "面包房生产的面包已列为始终出售。若要留作口粮，请核对出售设置。");
         }
         if (brewery)
         {
             if (cycleIsKnown && !cycle.Contains(Hops))
                 Warn("lord.farm_types[0]", "蓝图有酿酒厂，农场轮换未安排啤酒花。若依赖开局库存或外购，请确认原料供给。");
-            Sale(3, "酿酒厂需要的啤酒花已列为常卖，建议检查啤酒花供给。");
+            Sale(3, "酿酒厂需要的啤酒花已列为始终出售，建议检查啤酒花供给。");
         }
         if (inn)
-            Sale(14, "酒馆需要的麦酒已列为常卖，建议检查麦酒供给。");
+            Sale(14, "酒馆需要的麦酒已列为始终出售，建议检查麦酒供给。");
         if (steps.Contains(83) || steps.Contains(84))
-            Sale(6, "铁匠铺或制甲匠需要的铁已列为常卖，建议确认有足够的铁用于加工。");
+            Sale(6, "铁匠铺或制甲匠需要的铁已列为始终出售，建议确认有足够的铁用于加工。");
 
         int pitchStep = steps[PitchTiles].FirstOrDefault(-1);
         if (pitchStep >= 0)
@@ -140,7 +140,7 @@ public static class IndustryAnalysis
             string use = $"蓝图第 {pitchStep + 1} 步铺设沥青";
             if (lord.Value(PitchThreshold) is <= 0)
                 Warn($"frames[{pitchStep}]", $"{use}，当前领主的自动开采已关闭。请检查库存或其他供给来源。");
-            Sale(7, $"{use}，沥青已列为常卖，建议确认防御地块的供给。");
+            Sale(7, $"{use}，沥青已列为始终出售，建议确认防御地块的供给。");
         }
 
         void Missing(int type, string message)

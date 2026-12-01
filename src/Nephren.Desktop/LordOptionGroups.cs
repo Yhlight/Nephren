@@ -26,14 +26,14 @@ internal static class LordOptionGroups
             "trade_minimum" or "base_gold_reserves" => "物资与金币储备",
             "sell_food_at" => "市场出售",
             var id when id.StartsWith("trade_", StringComparison.Ordinal) => "市场出售",
-            var id when id.StartsWith("buy_", StringComparison.Ordinal) => "市场采购",
+            var id when id.StartsWith("buy_", StringComparison.Ordinal) => "市场购买",
             _ => "民望、税收与消费"
         },
         "建造与生产" => field.Id switch
         {
             "build_rate" or "crushed_building_delay" => "施工与维修",
             "farm_types" or "people_to_farm_ratio" or "max_farms" => "农业",
-            "sell_all" => "成品出售",
+            "sell_all" => "始终出售",
             var id when id.EndsWith("_make", StringComparison.Ordinal) => "武器生产",
             _ => "原料开采"
         },
@@ -41,7 +41,7 @@ internal static class LordOptionGroups
         "开局部队" => field.Label,
         "防御部队" => field.Id switch
         {
-            "defensive_troops" or "defensive_trigger_level" or "defense_patrol_trigger_level" => "驻军与出动门槛",
+            "defensive_troops" or "defensive_trigger_level" or "defense_patrol_trigger_level" => "防御招募与分配",
             "dog_points_count" or "dog_release_timing" or "buy_defense_machines_at" or "buy_defense_machines_delay" => "器械与战犬",
             "economy_protection_type" or "economy_protection_number" or "bodyguard_type" or "bodyguard_number" => "经济区与护卫",
             "moat_digger_type" or "moat_diggers" => "挖掘分队",

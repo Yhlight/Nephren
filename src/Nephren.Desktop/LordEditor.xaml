@@ -159,7 +159,6 @@
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <DockPanel Margin="2,0,0,7">
-                            <Button x:Name="ToggleGroups" DockPanel.Dock="Right" Content="收起全部" Click="ToggleGroupsClick" Style="{StaticResource QuietButton}" />
                             <TextBlock x:Name="CategoryTitle" Style="{StaticResource Heading}" FontSize="18" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <ScrollViewer x:Name="FieldScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
