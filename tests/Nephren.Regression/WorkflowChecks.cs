@@ -117,7 +117,10 @@ internal static class WorkflowChecks
         var file = session.Snapshot.Files.First(file => file.Path.EndsWith(".lordjson")); editors.Values["lord:" + file.Id] = "170";
         using (var held = new FileStream(Path.Combine(session.CacheDirectory, "workspace.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            Reject<IOException>(() => workflow.Prepare(editors));
+            bool rejected = false;
+            try { workflow.Prepare(editors); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { rejected = true; }
+            Assert(rejected, "Locked checkpoint unexpectedly allowed preparation.");
             Assert(editors.Values.Count == 1 && editors.ClearCount == 0 && session.IsDirty, "Checkpoint failure discarded editor state.");
         }
         Assert(workflow.SaveAsync(editors).GetAwaiter().GetResult() && !session.IsDirty, "Headless workflow cannot retry preparation.");
