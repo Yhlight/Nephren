@@ -32,4 +32,4 @@
 
 ## 验证产物
 
-正式脚本在干净提交上生成 `Nephren-0.2.0-preview.15-win-x64`、应用 ZIP、校验文件、验证日志及 `-acceptance.zip`。实际提交、测试数量和执行结果见应用 `build-info.json`、包旁日志及验收包 `validation/environment-results.json`；重要失败现场保持独立目录，不合并为通过记录。
+正式脚本在干净提交上生成 `Nephren-0.2.0-preview.15-win-x64`、应用 ZIP、校验文件、验证日志及 `-acceptance.zip`。实际提交、测试数量和执行结果见应用 `build-info.json`、包旁日志及验收包 `validation/automated/environment-results.json`；重要失败现场保持独立目录，不合并为通过记录。
