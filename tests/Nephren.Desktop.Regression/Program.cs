@@ -106,7 +106,9 @@ internal static partial class DesktopRegression
                    ("Staging UI retains failed edits, cancels leaving and retries current data", StagingUiRetry),
                    ("Staging detached brush retry saves once without replay", StagingBrushRetry),
                    ("Staging recovery backup retries on the UI thread and saves current data", StagingBackupRetry),
-                   ("Capacity rejection preserves raw UI input and unknown data", CapacityUiDraft) })
+                   ("Capacity rejection preserves raw UI input and unknown data", CapacityUiDraft),
+                   ("Recovery spacing visual audit", SpacingVisualAudit),
+                   ("Recovery context menus respect clicked rows, multi-selection and protected records", RecoveryContextMenus) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

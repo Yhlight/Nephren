@@ -977,7 +977,7 @@ public partial class MainWindow : Window
         {
             if (!PrepareWorkspaceSnapshot()) return;
             if (!PreparePublicationAudio()) return;
-            var snapshot = workspace.CaptureSnapshot();
+            var snapshot = Workflow.CaptureOutputSnapshot();
             OperationWindow.Run(DialogOwner, "检查输出内容", _ => Task.Run(() => WorkspaceCommitService.ValidateForPublication(snapshot)));
             var name = new WorkspaceOutputWindow(snapshot, workspace.TargetDirectory, deployment.DataDirectory,
                 workspace.IsCustom && !workspace.IsNew ? workspace.TargetDirectory : null) { Owner = DialogOwner };
@@ -987,7 +987,7 @@ public partial class MainWindow : Window
                 if (SaveWorkspace()) Status.Text = "已将当前作品全部保存到领主目录";
                 return;
             }
-            string target = OperationWindow.Run(DialogOwner, "输出领主", progress => workspaceCommit.DeployAsync(snapshot, deployment.DataDirectory, name.TargetName, name.ReplaceExisting, name.TargetFingerprint, progress));
+            string target = OperationWindow.Run(DialogOwner, "输出领主", progress => Workflow.DeployAsync(snapshot, new(deployment.DataDirectory, name.TargetName, name.ReplaceExisting, name.TargetFingerprint), progress));
             Status.Text = "已输出当前作品 · " + target;
             RefreshLibrary();
             return;

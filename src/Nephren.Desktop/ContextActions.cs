@@ -46,6 +46,33 @@ internal static class ContextActions
             list.SelectedItem = row.Content;
     }
 
+    public static void AttachListMenu(ListBox list, Action<ContextMenu, bool> populate)
+    {
+        list.ContextMenu = new ContextMenu();
+        bool rowUnderPointer = false;
+        list.PreviewMouseRightButtonDown += (_, e) =>
+        {
+            rowUnderPointer = e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(list, source) is ListBoxItem;
+            if (rowUnderPointer) SelectRow(list, e);
+        };
+        list.ContextMenuOpening += (_, e) =>
+        {
+            if (OperationWindow.IsBusy || WorkspaceMessageBox.IsShowing) { e.Handled = true; return; }
+            bool keyboard = e.CursorLeft < 0 && e.CursorTop < 0;
+            list.ContextMenu.Items.Clear();
+            populate(list.ContextMenu, (keyboard || rowUnderPointer) && list.SelectedItems.Count > 0);
+            if (list.ContextMenu.Items.Count == 0) e.Handled = true;
+        };
+    }
+
+    public static void FromButton(ContextMenu menu, Button button, string command)
+    {
+        var item = new MenuItem { Header = button.Content, Tag = command, IsEnabled = button.IsEnabled, ToolTip = button.ToolTip };
+        ToolTipService.SetShowOnDisabled(item, true);
+        item.Click += (_, _) => { if (button.IsEnabled && !OperationWindow.IsBusy && !WorkspaceMessageBox.IsShowing) button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); };
+        menu.Items.Add(item);
+    }
+
     public static void OpenBelow(ContextMenu menu, FrameworkElement target)
     {
         menu.PlacementTarget = target;

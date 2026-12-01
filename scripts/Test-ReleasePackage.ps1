@@ -17,6 +17,10 @@ $assembly = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root 'Neph
 if ($assembly.ProductVersion -ne "$($info.version)+$($info.source.commit)") { throw 'Assembly version differs from build metadata.' }
 if ($info.validation.packageStartup -notlike 'passed:*') { throw 'Package startup verification was not completed.' }
 if (@($info.validation.steps | Where-Object exitCode -ne 0).Count -ne 0) { throw 'Build metadata contains a failed check.' }
+if ($info.version -match '-rc\.') {
+    $policy = & (Join-Path $PSScriptRoot 'Test-ReleasePolicy.ps1') -ExpectedVersion $info.version -PolicyPath (Join-Path $root 'docs/release-policy.json')
+    if (($policy | ConvertTo-Json -Depth 12 -Compress) -cne ($info.releasePolicy | ConvertTo-Json -Depth 12 -Compress)) { throw 'Packaged RC scope differs from build metadata.' }
+}
 $listed = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($line in Get-Content (Join-Path $root 'SHA256SUMS.txt')) {
     if ($line -notmatch '^([0-9A-F]{64})  (.+)$') { throw "Invalid checksum entry: $line" }

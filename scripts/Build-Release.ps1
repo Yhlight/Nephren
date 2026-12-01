@@ -25,6 +25,14 @@ try {
     [xml]$project = Get-Content src/Nephren.Desktop/Nephren.Desktop.csproj -Raw
     $version = [string]$project.Project.PropertyGroup.Version
     if ($version -notmatch '^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$') { throw "Invalid package version: $version" }
+    $releasePolicy = $null
+    if ($version -match '-rc\.') {
+        $releasePolicy = & (Join-Path $PSScriptRoot 'Test-ReleasePolicy.ps1') -ExpectedVersion $version
+        $previousZip = Join-Path $repoRoot "artifacts/Nephren-$($releasePolicy.previousVersion.version)-win-x64.zip"
+        if (Test-Path -LiteralPath $previousZip) {
+            if ((Get-FileHash -LiteralPath $previousZip -Algorithm SHA256).Hash -ne $releasePolicy.previousVersion.zipSha256) { throw 'Previous-version validation package changed.' }
+        }
+    }
     $packageName = "Nephren-$version-win-x64"
     $outputRoot = Join-Path $repoRoot 'artifacts'
     $finalDirectory = Join-Path $outputRoot $packageName
@@ -110,6 +118,7 @@ try {
             assemblySignature = [string](Get-AuthenticodeSignature -LiteralPath (Join-Path $stagedDirectory 'Nephren.dll')).Status }
         build = [ordered]@{ createdUtc = [datetime]::UtcNow.ToString('o'); sdk = $sdk; configuration = 'Release'; runtimeIdentifier = 'win-x64'; selfContained = $true; frameworks = $frameworks }
         compatibilityBaseline = [ordered]@{ gameVersion = 'V2.8.2'; gameSteamBuild = '24816905'; editorVersion = 'V1.11'; editorSteamBuild = '24595650'; revalidatedByThisRelease = $false }
+        releasePolicy = $releasePolicy
         validation = [ordered]@{ steps = @($steps.ToArray()); packageContents = 'passed'; packageStartup = 'pending'; hashes = 'SHA256SUMS.txt'
             environmentAcceptance = [ordered]@{ artifact = "$packageName-acceptance.zip"; standaloneRunner = $true; independentEnvironmentRevalidated = $false }
             notes = @(Get-Content (Join-Path $logs '04-desktop.log') | Where-Object { $_.StartsWith('INFO ') })
@@ -156,7 +165,8 @@ try {
     [IO.File]::Move("$stagedZip.sha256", "$finalZip.sha256")
     [IO.Directory]::Move($logs, "$finalDirectory-validation")
     $kit = Join-Path $runRoot "$packageName-acceptance"
-    & (Join-Path $PSScriptRoot 'New-AcceptanceKit.ps1') -PackageDirectory $finalDirectory -OutputDirectory $kit -BaselineDirectory (Join-Path $outputRoot 'Nephren-0.2.0-preview.14-win-x64')
+    $baselineVersion = if ($null -ne $releasePolicy) { $releasePolicy.previousVersion.version } else { '0.2.0-preview.14' }
+    & (Join-Path $PSScriptRoot 'New-AcceptanceKit.ps1') -PackageDirectory $finalDirectory -OutputDirectory $kit -BaselineDirectory (Join-Path $outputRoot "Nephren-$baselineVersion-win-x64")
     foreach ($directory in @($kit, "$finalDirectory-acceptance")) {
         if (-not [IO.Path]::GetFullPath($directory).StartsWith([IO.Path]::GetFullPath($outputRoot) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Acceptance move escaped the artifact root.' }
     }

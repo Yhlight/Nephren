@@ -24,6 +24,11 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Headless workflow saves multiple drafts, media and selection", WorkflowChecks.SaveAndSelection),
+    ("Headless leave handles save, discard, cancellation, busy and failure", WorkflowChecks.LeaveAndCancellation),
+    ("Headless file selection shares ordering and preserves foreign drafts", WorkflowChecks.FileSelection),
+    ("Headless output validates current snapshots and preserves save targets", WorkflowChecks.SnapshotOutputs),
+    ("Headless preparation retains raw buffers on checkpoint failure", WorkflowChecks.CheckpointFailure),
     ("Staging failures retain edits and retry one history operation", Preview15Checks.StagingFailures),
     ("Staging retry protects external edits and explicit discard restores baseline", Preview15Checks.StagingConflicts),
     ("Multiple failed documents retry without replaying brush commands", Preview15Checks.MultipleDocuments),

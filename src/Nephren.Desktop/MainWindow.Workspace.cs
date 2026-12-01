@@ -81,22 +81,14 @@ public partial class MainWindow
     {
         if (workspace is null) return true;
         if (LordPane.IsMediaBusy) { Status.Text = "请等待媒体导入完成。"; return false; }
-        StoreEditorDrafts();
-        if (!workspace.IsDirty) return true;
-        return WorkspaceMessageBox.Show(DialogOwner, $"“{workspace.Name}”有尚未保存的作品修改。\n是否保存全部后继续？",
+        return Workflow.TryLeave(WorkspaceEditors, name => WorkspaceMessageBox.Show(DialogOwner, $"“{name}”有尚未保存的作品修改。\n是否保存全部后继续？",
             "未保存的作品", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) switch
-        {
-            MessageBoxResult.Yes => SaveWorkspace(),
-            MessageBoxResult.No => DiscardWorkspace(),
-            _ => false
-        };
+            { MessageBoxResult.Yes => WorkspaceLeaveChoice.Save, MessageBoxResult.No => WorkspaceLeaveChoice.Discard, _ => WorkspaceLeaveChoice.Cancel }, SaveWorkspace);
     }
 
     private bool DiscardWorkspace()
     {
-        editorDrafts.Clear();
-        workspace!.Discard();
-        return true;
+        return Workflow.Discard(WorkspaceEditors);
     }
 
     private void AdoptWorkspace(LordWorkspaceSession session, bool overview = true)
@@ -137,21 +129,13 @@ public partial class MainWindow
         UpdateState();
     }
 
-    private string SelectionKey => workspace is null ? "" : workspace.DataDirectory + "|" + (workspace.OriginalName ?? workspace.Name);
+    private string SelectionKey => workspace is null ? "" : Workflow.SelectionKey;
     private void ChooseWorkspaceFiles()
     {
         if (workspace is null) return;
-        var files = workspace.Snapshot.Files;
-        if (!files.Any(file => file.Id == activeLordFile)) activeLordFile = null;
-        if (!files.Any(file => file.Id == activeCastleFile)) activeCastleFile = null;
-        var previous = workspaceSelections.GetValueOrDefault(SelectionKey);
-        activeLordFile ??= Choose(".lordjson", previous?.ElementAtOrDefault(0));
-        activeCastleFile ??= Choose(".aivjson", previous?.ElementAtOrDefault(1));
-        Guid? Choose(string extension, string? preferred)
-        {
-            var candidates = files.Where(file => file.Path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)).OrderBy(file=>Path.GetFileName(file.Path),StringComparer.CurrentCultureIgnoreCase).ToArray();
-            return candidates.FirstOrDefault(file => file.Path == preferred)?.Id ?? candidates.FirstOrDefault()?.Id;
-        }
+        var selected = Workflow.ChooseFiles(new(activeLordFile, activeCastleFile), workspaceSelections.GetValueOrDefault(SelectionKey));
+        activeLordFile = selected.Lord;
+        activeCastleFile = selected.Castle;
     }
 
     private void RebindWorkspace()
@@ -209,22 +193,20 @@ public partial class MainWindow
     private void OpenWorkspaceFile(string path)
     {
         if (workspace is null || !workspace.Owns(path)) throw new InvalidOperationException("请先打开文件所属的领主工作区。");
-        LordPane.SaveMediaText();
-        workspace.CaptureFiles(["media/text.txt"]);
-        StoreEditorDrafts();
+        var selection = Workflow.SelectFile(WorkspaceEditors, path);
         var file = workspace.Snapshot.Files.First(item => item.Path.Equals(workspace.RelativePath(path), StringComparison.OrdinalIgnoreCase));
         bindingWorkspace = true;
         try
         {
             if (IsLordPath(path))
             {
-                activeLordFile = file.Id;
+                activeLordFile = selection.Lord;
                 BindWorkspaceLord(file, true);
                 LordPane.RestoreDraft(editorDrafts.GetValueOrDefault("lord:" + file.Id));
             }
             else
             {
-                activeCastleFile = file.Id;
+                activeCastleFile = selection.Castle;
                 SetCastle((CastleDocument)workspace.OpenDocument(path), activate: true);
                 CastlePane.RestoreDraft(editorDrafts.GetValueOrDefault("castle:" + file.Id));
             }
@@ -237,8 +219,7 @@ public partial class MainWindow
     private void RememberWorkspaceSelection()
     {
         if (workspace is null) return;
-        workspaceSelections[SelectionKey] = [workspace.Snapshot.Files.FirstOrDefault(file => file.Id == activeLordFile)?.Path ?? "",
-            workspace.Snapshot.Files.FirstOrDefault(file => file.Id == activeCastleFile)?.Path ?? ""];
+        workspaceSelections[SelectionKey] = Workflow.RememberSelection(new(activeLordFile, activeCastleFile));
     }
 
     private void RefreshWorkspaceLibrary()
@@ -259,44 +240,7 @@ public partial class MainWindow
         else RefreshLibrary();
     }
 
-    private bool PrepareWorkspaceSnapshot()
-    {
-        if (workspace is null) return true;
-        if (LordPane.IsMediaBusy) throw new InvalidOperationException("请等待媒体导入完成。");
-        StoreEditorDrafts();
-        var savedLord = activeLordFile;
-        var savedCastle = activeCastleFile;
-        foreach (var pair in editorDrafts.ToArray())
-        {
-            if (!pair.Key.StartsWith("lord:", StringComparison.Ordinal)) continue;
-            if (Guid.TryParse(pair.Key[5..], out Guid id) && workspace.Snapshot.Files.FirstOrDefault(file => file.Id == id) is { } file)
-            {
-                try { LordEditor.ApplyDraftToDocument((LordDocument)workspace.OpenDocument(workspace.Resolve(file.Path)), pair.Value); }
-                catch (FormatException) { OpenWorkspaceFile(workspace.Resolve(file.Path)); throw; }
-            }
-        }
-        foreach (var pair in editorDrafts.ToArray())
-        {
-            if (!pair.Key.StartsWith("castle:", StringComparison.Ordinal) || !Guid.TryParse(pair.Key[7..], out Guid id)) continue;
-            var file = workspace.Snapshot.Files.FirstOrDefault(file => file.Id == id);
-            if (file is null) continue;
-            if (activeCastleFile != id) OpenWorkspaceFile(workspace.Resolve(file.Path));
-            if (!CastlePane.ResolveBrushDraft()) return false;
-            CastlePane.ApplyPending();
-        }
-        LordPane.ApplyPending();
-        LordPane.SaveMediaText();
-        if (!CastlePane.ResolveBrushDraft()) return false;
-        CastlePane.ApplyPending();
-        workspace.CaptureFiles(["media/text.txt"]);
-        workspace.RetryStaging();
-        editorDrafts.Clear();
-        workspace.SetPendingState("");
-        activeLordFile = savedLord;
-        activeCastleFile = savedCastle;
-        RebindWorkspace();
-        return true;
-    }
+    private bool PrepareWorkspaceSnapshot() => workspace is null || Workflow.Prepare(WorkspaceEditors);
 
     private bool SaveWorkspace()
     {
@@ -304,7 +248,7 @@ public partial class MainWindow
         if (!PrepareWorkspaceSnapshot()) return false;
         LordPane.StopMediaPreview();
         string previousLibraryKey=WorkspaceLibraryKey;
-        OperationWindow.Run(DialogOwner, "保存全部", progress => workspaceCommit.CommitAsync(workspace, progress: progress));
+        OperationWindow.Run(DialogOwner, "保存全部", progress => Workflow.SavePreparedAsync(progress));
         RenameLibraryOrder(previousLibraryKey);
         foreach (var file in workspace.Snapshot.Files.Where(file => file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase)))
             if (!comparisons.TryGetValue(file.Id, out var state) || !state.Custom)
@@ -324,8 +268,7 @@ public partial class MainWindow
         string extension = document is LordDocument ? ".lordjson" : ".aivjson";
         var picker = new SaveFileDialog { Title = "另存当前文件副本", Filter = "游戏文件|*" + extension, DefaultExt = extension, FileName = document.Title };
         if (WorkspaceMessageBox.ShowDialog(picker, DialogOwner) != true) return false;
-        GameDocument copy = document is LordDocument ? LordDocument.Parse(document.ToJson()) : CastleDocument.Parse(document.ToJson());
-        OperationWindow.Run(DialogOwner, "另存文件副本", _ => deployment.SaveDocumentAsync(copy, picker.FileName));
+        OperationWindow.Run(DialogOwner, "另存文件副本", _ => Workflow.SaveFileCopyAsync(document.FilePath!, picker.FileName));
         Status.Text = "已另存副本";
         return true;
     }
@@ -347,6 +290,7 @@ public partial class MainWindow
         workspace.Reloaded -= WorkspaceReloaded;
         workspace.Dispose();
         workspace = null;
+        workspaceWorkflow = null;
         activeLordFile = activeCastleFile = null;
         editorDrafts.Clear();
         comparisons.Clear();
@@ -556,12 +500,8 @@ public partial class MainWindow
         var picker = new SaveFileDialog { Title = "导出当前作品快照", Filter = "领主 ZIP|*.zip", FileName = workspace.Name + ".zip", DefaultExt = ".zip" };
         if (WorkspaceMessageBox.ShowDialog(picker, DialogOwner) != true) return;
         if (!PreparePublicationAudio()) return;
-        var snapshot = workspace.CaptureSnapshot();
-        OperationWindow.Run(DialogOwner, "导出领主 ZIP", async progress =>
-        {
-            await Task.Run(() => workspace.VerifyWorkingCopy(snapshot));
-            await workspaceCommit.ExportZipAsync(snapshot, picker.FileName, progress);
-        });
+        var snapshot = Workflow.CaptureOutputSnapshot();
+        OperationWindow.Run(DialogOwner, "导出领主 ZIP", progress => Workflow.ExportZipAsync(snapshot, picker.FileName, progress));
         Status.Text = "已导出当前作品 · " + Path.GetFileName(picker.FileName);
     }
 

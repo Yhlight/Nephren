@@ -42,12 +42,13 @@ internal sealed partial class RecoveryWindow : EditorDialog
         ((Border)Content).Background = (System.Windows.Media.Brush)FindResource("Background");
         AddTitle("恢复中心");
         AddNote().Text = "选择记录恢复，或多选整理备份和启动提醒。";
-        var tabs = new TabControl { Height = 380, Margin = new Thickness(0,9,0,7) };
+        var tabs = new TabControl { MinHeight = 260, MaxHeight = 420, Margin = new Thickness(0,9,0,9) };
         Panel.Children.Add(tabs);
         StackPanel Tab(string title)
         {
             var panel = new StackPanel { Margin = new Thickness(9) };
-            tabs.Items.Add(new TabItem { Header = title,Content = new ScrollViewer { Content = panel,VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
+            tabs.Items.Add(new TabItem { Header = title,Content = new ScrollViewer { Content = panel,VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(0), BorderThickness = new Thickness(0), Focusable = false, FocusVisualStyle = null } });
             return panel;
         }
         var drafts = Tab("工作区与备份");
@@ -68,8 +69,9 @@ internal sealed partial class RecoveryWindow : EditorDialog
         AddNote(saved).Text = "选择历史版本，恢复整份作品或单个文件。";
         histories = List(saved,105,"已保存的历史版本");
         historyFiles = List(saved,100,"历史版本文件"); historyFiles.DisplayMemberPath = nameof(ArchivedWorkspaceFile.Path);
-        restoreHistory = AddButton(saved,"整份历史恢复为新作品",RestoreHistory);
-        restoreFile = AddButton(saved,active is null ? "先打开作品，才能恢复单个文件" : "所选文件恢复到当前作品「"+active.Name+"」",RestoreFile);
+        var historyActions = new WrapPanel { Margin = new Thickness(0,4,0,0) }; saved.Children.Add(historyActions);
+        restoreHistory = AddButton(historyActions,"整份历史恢复为新作品",RestoreHistory);
+        restoreFile = AddButton(historyActions,active is null ? "先打开作品，才能恢复单个文件" : "所选文件恢复到当前作品「"+active.Name+"」",RestoreFile);
         var trash = Tab("已删除的领主");
         deleted = List(trash,190,"已删除的领主"); deleted.DisplayMemberPath = nameof(ArchivedCustomLord.Name);
         restoreDeleted = AddButton(trash,"恢复为新作品",RestoreDeleted);
@@ -115,11 +117,12 @@ internal sealed partial class RecoveryWindow : EditorDialog
             else continueOriginal.IsEnabled = false;
         };
         restoreRecord.IsEnabled = backupRecord.IsEnabled = removeRecord.IsEnabled = restoreHistory.IsEnabled = restoreFile.IsEnabled = restoreDeleted.IsEnabled = restoreBackup.IsEnabled = false;
+        InitializeRecoveryMenus();
         Loaded += (_,_)=>Safe(RefreshRecords);
     }
     private Button AddButton(System.Windows.Controls.Panel panel,string text,Action action)
     {
-        var button = new Button { Content = text,Margin = new Thickness(0,5,7,3),HorizontalAlignment = HorizontalAlignment.Left };
+        var button = new Button { Content = text,Margin = new Thickness(0,0,7,6),HorizontalAlignment = HorizontalAlignment.Left };
         button.Click += (_,_)=>Safe(action); panel.Children.Add(button); return button;
     }
     private static ListBox List(StackPanel panel,double height,string label)
@@ -136,7 +139,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
     private void Safe(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException)
         { DiagnosticLog.Error("恢复中心",error); ShowError(status,error.Message); }
     }
     private void RefreshRecords()
@@ -176,14 +179,17 @@ internal sealed partial class RecoveryWindow : EditorDialog
         {
             details.Text=selected.Length == 0 ? "可使用 Ctrl / Shift 多选记录。" : $"已选择 {selected.Length} 份记录。恢复作品时请选择一份；备份、移除和提醒设置可批量处理。\n"+
                 string.Join("\n",selected.Take(30).Select(entry=>entry.Name+" · "+(entry.Ignored ? "已忽略提醒 · " : "")+entry.Status));
+            ResetDetailsView();
             return;
         }
         var entry=selected[0];
         details.Text = $"{entry.Name}\n{entry.Status}{(entry.Ignored ? " · 已忽略启动提醒" : "")}\n恢复格式 {entry.Format} · 写入版本 {entry.Writer}\n{entry.FileCount} 个文件 · 可撤销 {entry.UndoCount} 步 · 可重做 {entry.RedoCount} 步 · 原始输入{(entry.HasDraft ? "已保留" : "无")}\n原作品目录：{entry.DataDirectory}\n恢复记录：{entry.Directory}\n\n与保存基准比较：\n"+
             string.Join("\n",entry.Changes.Take(100).Select(change=>change.Description+" · "+change.Path));
+        ResetDetailsView();
         continueOriginal.IsEnabled = entry.CanContinue && string.Equals(Path.GetFullPath(entry.DataDirectory),Path.GetFullPath(dataRoot),StringComparison.OrdinalIgnoreCase);
         SuggestName(entry.Name);
     }
+    private void ResetDetailsView() { details.CaretIndex = 0; details.ScrollToHome(); }
     private void SuggestName(string source)
     {
         string candidate = source+" 恢复";

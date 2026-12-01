@@ -33,6 +33,17 @@ body:
       label: 预期结果与实际结果
     validations:
       required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: 影响范围
+      options:
+        - 数据丢失或覆盖原件
+        - 保存、恢复、打开或输出无法完成
+        - 布局、菜单或提示问题，可继续操作
+        - 其他问题
+    validations:
+      required: true
   - type: textarea
     id: diagnostics
     attributes:

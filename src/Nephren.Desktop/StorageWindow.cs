@@ -40,6 +40,18 @@ internal sealed class StorageWindow : EditorDialog
         delete = AddButton(Panel, "删除选中历史…", DeleteSelected);
         delete.IsEnabled = false;
         histories.SelectionChanged += (_, _) => delete.IsEnabled = histories.SelectedItems.Count > 0;
+        ContextActions.AttachListMenu(histories, (menu, row) =>
+        {
+            if (row)
+            {
+                ContextActions.FromButton(menu, delete, "delete-history");
+                ContextActions.Add(menu, "复制历史信息", (_, _) => Execute(() => Clipboard.SetText(string.Join("\n", histories.SelectedItems.Cast<WorkspaceHistoryEntry>()))));
+                menu.Items.Add(new Separator());
+            }
+            ContextActions.Add(menu, "刷新", (_, _) => Execute(RefreshStorage));
+            ContextActions.Add(menu, "全选", (_, _) => histories.SelectAll(), histories.Items.Count > 0);
+            ContextActions.Add(menu, "取消选择", (_, _) => histories.UnselectAll(), histories.SelectedItems.Count > 0);
+        });
         AddNote().Text = "按 Ctrl / Shift 多选历史版本。删除前会列出所选记录。";
         AddLabel("清理详情");
         protectedItems = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Height = 100, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -60,7 +72,7 @@ internal sealed class StorageWindow : EditorDialog
     private void Execute(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
         { DiagnosticLog.Error("存储空间", error); ShowError(status, error.Message); }
     }
     private static string Size(long bytes) => bytes < 1024 ? $"{bytes} B" : bytes < 1024 * 1024 ? $"{bytes / 1024d:F1} KiB" : $"{bytes / (1024d * 1024):F2} MiB";

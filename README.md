@@ -1,6 +1,6 @@
 # Nephren
 
-当前源码版本：**0.2.0-preview.15**。暂存失败时保留编辑并支持重试，统一 JSON 容量约束，完善发布包交互诊断并提供自包含环境验收包。[下载已发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/preview15-validation.md)
+当前源码版本：**0.2.0-rc.1**。冻结新增功能，抽出工作流服务并修复恢复右键与间距。范围为 Windows x64 离线创作、文件交换及已记录游戏基线；独立环境、跨屏、多人、Extreme 等保持未验证。[下载已发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/rc1-validation.md) · [候选版说明](docs/release-notes-rc1.md)
 
 Nephren 是《要塞：十字军东征决定版》的 Windows AI 编辑器。可以离线编辑领主行为和城堡蓝图、制作头像、导入和导出领主。连接自己的游戏安装后，可读取默认模板和原版素材。已验证的兼容性基线为游戏 V2.8.2（Steam Build 24816905）和官方编辑器 V1.11（Steam Build 24595650）。
 
@@ -18,7 +18,7 @@ Nephren 使用 C#、.NET 10 和 WPF。它从游戏安装目录读取内置模板
 
 底栏「恢复中心」集中查看工作区草稿、完整历史、删除归档、备份还原及中断事务。选中当前作品可导出 `.nephren-backup`，保存文件、媒体、未知附件、原始输入、保存基准及已记录的撤销/重做；这是供自行保管的完整备份。恢复默认创建新工作副本，主动保存后才安装。格式 3 需要 preview.11 或更新版本，格式 1/2 可迁移并保留源记录。[恢复与迁移验收](docs/preview11-validation.md)
 
-恢复记录可用 Ctrl / Shift 多选或「全选」，批量备份、移除或忽略启动提醒。「忽略这些记录并关闭」保留旧记录，下次启动不再自动提示这些相同内容；手动打开恢复中心仍可恢复或重新启用提醒。新记录和内容发生变化的记录继续提醒。批量移除会跳过当前与受保护记录，失败逐项报告；恢复作品一次选择一份。
+恢复中心与存储历史支持右键操作；右键已选行保留多选，空白处提供列表操作。恢复记录可用 Ctrl / Shift 多选或「全选」，批量备份、移除或忽略启动提醒。「忽略这些记录并关闭」保留旧记录，下次启动不再自动提示这些相同内容；手动打开恢复中心仍可恢复或重新启用提醒。新记录和内容发生变化的记录继续提醒。批量移除会跳过当前与受保护记录，失败逐项报告；恢复作品一次选择一份。
 
 底栏「配置备份」可导出已保存的目录、偏好、文件选择和素材绑定，并核对、恢复或重置配置。preview.12 默认使用独立 `settings-v1.json`，迁移时保留旧 `settings.json`；写入前保留原始备份。损坏及较新格式会显示保护提示，恢复后重启应用，当前作品仍可保存。配置备份不含作品和素材原文件。[安装、更新与回退](docs/updating-and-recovery.md)
 
@@ -30,7 +30,7 @@ dotnet run --project src/Nephren.Desktop -c Release --no-restore
 
 使用 PowerShell 7.2 或更新版本，从干净的 Git 提交生成经过回归和解压启动验证的自包含包。输出包含版本目录、ZIP、校验文件和验证日志。
 
-preview.15 同时生成 `-acceptance.zip` 环境验收包，包含完整应用、自包含验收程序、独立设置夹具和人工记录表，不需要另装 .NET 或 SDK。系统 Windows PowerShell 5.1 可运行包内 `Invoke-EnvironmentAcceptance.ps1`；自动测试使用临时夹具，并恢复测试所改的 ACL。干净 Windows、真实普通账号完整流程及跨屏 DPI 继续分别记录实测结果。[独立环境验收流程](docs/manual-environment-acceptance.md)
+当前发布流程同时生成 `-acceptance.zip` 环境验收包，包含完整应用、自包含验收程序、独立设置夹具和人工记录表，不需要另装 .NET 或 SDK。系统 Windows PowerShell 5.1 可运行包内 `Invoke-EnvironmentAcceptance.ps1`；自动测试使用临时夹具，并恢复测试所改的 ACL。干净 Windows、真实普通账号完整流程及跨屏 DPI 继续分别记录实测结果。[独立环境验收流程](docs/manual-environment-acceptance.md)
 
 ```powershell
 pwsh -NoProfile -File scripts/Build-Release.ps1
@@ -163,7 +163,7 @@ pwsh -NoProfile -File scripts/Build-Release.ps1
 | 游戏内验收 | 用户反馈核心游戏使用闭环已实测通过；多人和 Extreme 按独立场景证据记录。 |
 | 已完成的工作区批次 | preview.1～5 完成统一保存、文件与媒体管理、独立蓝图窗口和界面修复；preview.6～8 完成可追溯发布、增量编辑、后台输出及存储治理。旧 UI 审查表保留修复前证据。 |
 | 当前编辑与支持能力 | preview.9 完成蓝图复制粘贴；preview.10 增加新手与排障支持；preview.11 完成恢复与工作区备份；preview.12 完成配置保护及 GitHub 预发布准备。 |
-| 后续开发与验收 | 优先完成公开候选版目标环境验收；干净 Windows、跨屏 DPI、多人和 Extreme 按独立证据记录，达到支持范围后进入 rc.1。安装器、自动更新、旋转/镜像、施工资源估算和经典社区 AIC 迁移后续安排。 |
+| 当前候选版与后续验收 | rc.1 已按保守范围准备，冻结新增功能并处理验证反馈；干净 Windows、跨屏 DPI、多人和 Extreme 保持未验证。安装器、自动更新、旋转/镜像、施工资源估算和经典社区 AIC 迁移后续安排。 |
 
 程序从游戏本体的托管 `AIVLoader` 获取 376 套城堡。游戏默认行为由独立进程读取本体原生模块，当前支持 Steam Build 24816905 的模块指纹。其他游戏版本可继续编辑已有的 JSON 文件。原版编辑器的 JSON 模板适合作为比对文件。原版 PNG 在运行时从游戏安装读取，发布包提供渲染代码和示意符号。
 

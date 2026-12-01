@@ -94,7 +94,8 @@ internal abstract class EditorDialog : Window
         }
         var border = (Border)Content;
         border.Child = null;
-        contents.Children.Add(new ScrollViewer { Content = Panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        contents.Children.Add(new ScrollViewer { Content = Panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(0), BorderThickness = new Thickness(0), Focusable = false, FocusVisualStyle = null });
         border.Child = contents;
     }
 
