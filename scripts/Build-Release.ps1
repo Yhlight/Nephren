@@ -30,7 +30,7 @@ try {
     $finalDirectory = Join-Path $outputRoot $packageName
     $finalZip = "$finalDirectory.zip"
     if (-not $VerifyOnly) {
-        foreach ($path in @($finalDirectory, $finalZip, "$finalZip.sha256", "$finalDirectory-validation")) {
+        foreach ($path in @($finalDirectory, $finalZip, "$finalZip.sha256", "$finalDirectory-validation", "$finalDirectory-acceptance", "$finalDirectory-acceptance.zip", "$finalDirectory-acceptance.zip.sha256")) {
             if (Test-Path -LiteralPath $path) { throw "Refusing to overwrite an existing release: $path" }
         }
     }
@@ -111,6 +111,7 @@ try {
         build = [ordered]@{ createdUtc = [datetime]::UtcNow.ToString('o'); sdk = $sdk; configuration = 'Release'; runtimeIdentifier = 'win-x64'; selfContained = $true; frameworks = $frameworks }
         compatibilityBaseline = [ordered]@{ gameVersion = 'V2.8.2'; gameSteamBuild = '24816905'; editorVersion = 'V1.11'; editorSteamBuild = '24595650'; revalidatedByThisRelease = $false }
         validation = [ordered]@{ steps = @($steps.ToArray()); packageContents = 'passed'; packageStartup = 'pending'; hashes = 'SHA256SUMS.txt'
+            environmentAcceptance = [ordered]@{ artifact = "$packageName-acceptance.zip"; standaloneRunner = $true; independentEnvironmentRevalidated = $false }
             notes = @(Get-Content (Join-Path $logs '04-desktop.log') | Where-Object { $_.StartsWith('INFO ') })
             storage = @(Get-Content (Join-Path $logs '03-core.log') | Where-Object { $_.StartsWith('INFO {') } | ForEach-Object { $_.Substring(5) | ConvertFrom-Json } | Where-Object { $_.PSObject.Properties.Name -contains 'storage' })
             blueprint = @(Get-Content (Join-Path $logs '03-core.log') | Where-Object { $_.StartsWith('INFO {') } | ForEach-Object { $_.Substring(5) | ConvertFrom-Json } | Where-Object { $_.PSObject.Properties.Name -contains 'blueprintPaste' } | ForEach-Object { $_.blueprintPaste })
@@ -132,9 +133,11 @@ try {
     $unpacked = Join-Path $runRoot 'unpacked'
     [IO.Compression.ZipFile]::ExtractToDirectory($stagedZip, $unpacked)
     Invoke-DotnetStep '07-package-smoke' @('run', '--project', 'tests/Nephren.Desktop.Regression', '-c', 'Release', '--no-build', '--no-restore',
-        '--', '--package', $unpacked, $commit, $version) -RequireCases
+        '--', '--package', $unpacked, $commit, $version, '--evidence', (Join-Path $logs 'package-smoke')) -RequireCases
+    Invoke-DotnetStep '08-library-repeat' @('run', '--project', 'tests/Nephren.Desktop.Regression', '-c', 'Release', '--no-build', '--no-restore',
+        '--', '--package', $unpacked, $commit, $version, '--scenario', 'library', '--repeat', '20', '--evidence', (Join-Path $logs 'package-smoke')) -RequireCases
     $info.validation.steps = @($steps.ToArray())
-    $info.validation.packageStartup = 'passed: offline first startup, behavior sample, blueprint sample, public help, recovery center, configuration, protected corrupt configuration, ignored recovery startup, library order and blueprint opening'
+    $info.validation.packageStartup = 'passed: offline first startup, behavior sample, blueprint sample, public help, recovery center, configuration, protected corrupt configuration, ignored recovery startup, library double-click and keyboard opening'
     Write-PackageMetadata
     # Replace only this run's temporary ZIP. Previous published packages are never overwritten.
     [IO.File]::Delete($stagedZip)
@@ -152,6 +155,14 @@ try {
     [IO.File]::Move($stagedZip, $finalZip)
     [IO.File]::Move("$stagedZip.sha256", "$finalZip.sha256")
     [IO.Directory]::Move($logs, "$finalDirectory-validation")
+    $kit = Join-Path $runRoot "$packageName-acceptance"
+    & (Join-Path $PSScriptRoot 'New-AcceptanceKit.ps1') -PackageDirectory $finalDirectory -OutputDirectory $kit -BaselineDirectory (Join-Path $outputRoot 'Nephren-0.2.0-preview.14-win-x64')
+    foreach ($directory in @($kit, "$finalDirectory-acceptance")) {
+        if (-not [IO.Path]::GetFullPath($directory).StartsWith([IO.Path]::GetFullPath($outputRoot) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Acceptance move escaped the artifact root.' }
+    }
+    [IO.Directory]::Move($kit, "$finalDirectory-acceptance")
+    [IO.File]::Move("$kit.zip", "$finalDirectory-acceptance.zip")
+    [IO.File]::Move("$kit.zip.sha256", "$finalDirectory-acceptance.zip.sha256")
     Write-Host "`nRelease: $finalDirectory\Nephren.exe"
     Write-Host "ZIP: $finalZip"
     Write-Host "SHA256: $zipHash"

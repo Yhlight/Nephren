@@ -20,6 +20,7 @@ public sealed partial class LordWorkspaceSession
 
     public void ExportBackup(string path,IProgress<WorkspaceOperationProgress>? progress = null)
     {
+        RetryStaging();
         _ = MaintenanceRoots();
         ExportBackupCore(CacheDirectory,CreateCheckpoint(),ReadCheckpointText(CacheDirectory),path,progress);
     }

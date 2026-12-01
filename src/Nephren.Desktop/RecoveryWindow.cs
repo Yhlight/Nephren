@@ -224,6 +224,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
     {
         var selected=SelectedRecords();
         if (selected.Length != 1 || selected[0] is not { CanBackup: true } entry) throw new InvalidOperationException("请选择一份可备份的工作区；多选时请使用批量备份。");
+        if (entry.Active) active?.RetryStaging();
         OperationWindow.Run(this,"备份完整工作区",progress=>Task.Run(()=>
         { if (entry.Active && active is not null) active.ExportBackup(path,progress); else LordWorkspaceSession.ExportRecoveryBackup(entry,path,progress); }));
         status.Text = "备份已保存到 "+path;

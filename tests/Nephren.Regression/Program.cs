@@ -4,8 +4,32 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nephren.Core;
 
+if (args is ["--acceptance", string output, .. var acceptanceOptions])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Environment acceptance requires Windows.");
+    string? baseline = null, package = null;
+    for (int index = 0; index < acceptanceOptions.Length; index += 2)
+    {
+        if (index + 1 >= acceptanceOptions.Length) throw new ArgumentException("Acceptance options require values.");
+        switch (acceptanceOptions[index])
+        {
+            case "--baseline-core": baseline = acceptanceOptions[index + 1]; break;
+            case "--package": package = acceptanceOptions[index + 1]; break;
+            default: throw new ArgumentException("Unknown acceptance option: " + acceptanceOptions[index]);
+        }
+    }
+    EnvironmentAcceptance.Run(output, baseline, package);
+    return;
+}
+
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Staging failures retain edits and retry one history operation", Preview15Checks.StagingFailures),
+    ("Staging retry protects external edits and explicit discard restores baseline", Preview15Checks.StagingConflicts),
+    ("Multiple failed documents retry without replaying brush commands", Preview15Checks.MultipleDocuments),
+    ("JSON input and output enforce exact UTF-8 capacity", Preview15Checks.Capacity),
+    ("Checkpoint metadata failures stay dirty and retry without losing raw input", Preview15Checks.MetadataRetry),
+    ("Oversized snapshot output protects previous ZIP and deployment targets", Preview15Checks.OutputCapacity),
     ("Deployment preview and name conflicts", CheckDeployment),
     ("Interrupted deployment recovery and retry", CheckInterruptedDeployment),
     ("Concurrent changes and locked recovery", CheckBlockedRecovery),

@@ -495,8 +495,8 @@ public partial class LordEditor : UserControl
         FieldError.Text = "";
         if (edits.Length == 0)
             return false;
-        inputDraft.Clear();
         document.SetEdits(edits);
+        inputDraft.Clear();
         PendingChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }

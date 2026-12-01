@@ -7,7 +7,7 @@ namespace Nephren.Core;
 /// <summary>An immutable, versioned selection. Raw objects retain fields not understood by the editor.</summary>
 public sealed class CastleFragment
 {
-    internal const int MaximumBytes = 32 * 1024 * 1024;
+    internal const int MaximumBytes = GameDocument.MaxJsonBytes;
     private readonly string json;
     internal JsonObject Read() => JsonNode.Parse(json)!.AsObject();
     public string Source { get; }

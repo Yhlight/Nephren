@@ -147,7 +147,7 @@ public sealed partial class LordDeployment(string dataDirectory)
             if (document is null)
                 return;
             document.EnsurePublishable();
-            files.Add(request.FileName + extension, Encoding.UTF8.GetBytes(document.ToJson()));
+            files.Add(request.FileName + extension, document.EncodeForStorage());
         }
     }
 

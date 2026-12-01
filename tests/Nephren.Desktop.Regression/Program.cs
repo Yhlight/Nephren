@@ -25,9 +25,22 @@ internal static partial class DesktopRegression
     [STAThread]
     public static void Main(string[] args)
     {
-        if (args is ["--package", string directory, string commit, string version])
+        if (args is ["--package", string directory, string commit, string version, .. var packageOptions])
         {
-            PackageSmoke.Run(directory, commit, version);
+            string? scenario = null, evidence = null, failStage = null; int repeat = 1;
+            for (int index = 0; index < packageOptions.Length; index += 2)
+            {
+                if (index + 1 >= packageOptions.Length) throw new ArgumentException("Package options require values.");
+                switch (packageOptions[index])
+                {
+                    case "--scenario": scenario = packageOptions[index + 1]; break;
+                    case "--repeat": repeat = int.Parse(packageOptions[index + 1]); break;
+                    case "--evidence": evidence = packageOptions[index + 1]; break;
+                    case "--fail-stage": failStage = packageOptions[index + 1]; break;
+                    default: throw new ArgumentException("Unknown package option: " + packageOptions[index]);
+                }
+            }
+            PackageSmoke.Run(directory, commit, version, scenario, repeat, evidence, failStage);
             return;
         }
         string? filter=args is ["--filter",string query] ? query : null;
@@ -89,7 +102,11 @@ internal static partial class DesktopRegression
                    ("Library position survives rename, save and undo", LibraryRenameOrder),
                    ("Library order backup and output-directory scopes remain independent", LibraryOrderScopes),
                    ("Library opens the first blueprint and remembers valid previous choices", LibraryBlueprintDefault),
-                   ("Library routed drag/drop rejects foreign data and rolls back failed persistence", LibraryDragRouting) })
+                   ("Library routed drag/drop rejects foreign data and rolls back failed persistence", LibraryDragRouting),
+                   ("Staging UI retains failed edits, cancels leaving and retries current data", StagingUiRetry),
+                   ("Staging detached brush retry saves once without replay", StagingBrushRetry),
+                   ("Staging recovery backup retries on the UI thread and saves current data", StagingBackupRetry),
+                   ("Capacity rejection preserves raw UI input and unknown data", CapacityUiDraft) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

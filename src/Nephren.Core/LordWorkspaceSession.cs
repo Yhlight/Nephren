@@ -76,9 +76,9 @@ public sealed partial class LordWorkspaceSession : IDisposable
     public string TargetDirectory => new LordDeployment(DataDirectory).Destination(Name, IsCustom);
     public IReadOnlyList<WorkspaceFile> Baseline => baseline;
     public LordWorkspaceSnapshot Snapshot => CaptureSnapshot();
-    public bool CanUndo => revision > 0;
+    public bool CanUndo => HasUnstagedChanges || revision > 0;
     public bool CanRedo => revision + 1 < history.Count;
-    public bool IsDirty => IsNew || OriginalName is not null && Name != OriginalName || !Equivalent(Current.Files, baseline) || pendingState.Length != 0;
+    public bool IsDirty => HasUnstagedChanges || IsNew || OriginalName is not null && Name != OriginalName || !Equivalent(Current.Files, baseline) || pendingState.Length != 0;
     public string PendingState => pendingState;
     public event EventHandler? Changed;
     public event EventHandler<WorkspaceReloadEventArgs>? Reloaded;
@@ -199,21 +199,21 @@ public sealed partial class LordWorkspaceSession : IDisposable
         if (restoring || sender is not GameDocument document || !documentIds.TryGetValue(document, out Guid id)) return;
         var file = Current.Files.FirstOrDefault(file => file.Id == id);
         if (file is null) return;
-        WriteWorking(file.Path, Encoding.UTF8.GetBytes(document.ToJson()));
-        CaptureFiles([file.Path]);
+        StageDocument(id);
     }
 
     public void SetPendingState(string state)
     {
         if (state == pendingState) return;
         pendingState = state;
-        SaveCheckpoint();
-        Changed?.Invoke(this, EventArgs.Empty);
+        try { SaveCheckpoint(); }
+        finally { Changed?.Invoke(this, EventArgs.Empty); }
     }
 
     public void Capture(string description)
     {
         if (restoring || disposed) return;
+        RetryStaging();
         Record(Scan());
     }
 
@@ -221,6 +221,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
     public void CaptureFiles(IEnumerable<string> relativePaths)
     {
         if (restoring || disposed) return;
+        RetryStaging();
         var files = Current.Files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
         foreach (string relative in relativePaths.Select(path => RelativePath(Resolve(path))).Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -255,20 +256,23 @@ public sealed partial class LordWorkspaceSession : IDisposable
             else if (original.Hash != file.Hash) result.Add(new(file.Id, file.Path, "修改"));
         }
         result.AddRange(before.Values.Select(file => new WorkspaceChange(file.Id, file.Path, "移除")));
+        result.AddRange(StagingIssues.Select(issue => new WorkspaceChange(issue.FileId ?? Id, issue.Path, "尚未暂存：" + issue.Message)));
         return result;
     }
 
     public string AddDocument(GameDocument document, string fileName)
     {
+        RetryStaging();
         string extension = document is LordDocument ? ".lordjson" : ".aivjson";
         string leaf = UniqueName("lord/" + EnsureExtension(fileName, extension));
-        WriteWorking(leaf, Encoding.UTF8.GetBytes(document.ToJson()));
+        WriteWorking(leaf, document.EncodeForStorage());
         CaptureFiles([leaf]);
         return Resolve(leaf);
     }
 
     public string CopyFile(string path)
     {
+        RetryStaging();
         string relative = RelativePath(path);
         string name = System.IO.Path.GetFileNameWithoutExtension(relative) + " 副本" + System.IO.Path.GetExtension(relative);
         string target = UniqueName("lord/" + name);
@@ -279,6 +283,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
 
     public string RenameFile(string path, string name)
     {
+        RetryStaging();
         string relative = RelativePath(path);
         if (!relative.StartsWith("lord/", StringComparison.Ordinal)) throw new InvalidDataException("请在媒体槽位管理素材。");
         name = EnsureExtension(name, System.IO.Path.GetExtension(relative));
@@ -305,6 +310,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
 
     public void RemoveFile(string path)
     {
+        RetryStaging();
         string relative = RelativePath(path);
         File.Delete(Resolve(relative));
         CaptureFiles([relative]);
@@ -313,6 +319,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
 
     public void Rename(string name)
     {
+        RetryStaging();
         if (!IsCustom) throw new InvalidDataException("内置领主目录不可改名，请创建自定义副本。");
         _ = WorkingDeployment.Destination(name, true);
         if (Name == name) return;
@@ -324,6 +331,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
 
     public void RestoreFile(Guid id)
     {
+        RetryStaging();
         var original = baseline.FirstOrDefault(file => file.Id == id) ?? throw new InvalidDataException("此项没有已保存版本。");
         var current = Current.Files.FirstOrDefault(file => file.Id == id);
         if (Current.Files.Any(file => file.Id != id && file.Path.Equals(original.Path, StringComparison.OrdinalIgnoreCase)))
@@ -339,6 +347,8 @@ public sealed partial class LordWorkspaceSession : IDisposable
 
     public void PutFile(string relative, ReadOnlySpan<byte> bytes)
     {
+        RetryStaging();
+        if (relative.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) || relative.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)) GameDocument.CheckJsonSize(bytes.Length, relative);
         WriteWorking(relative, bytes);
         CaptureFiles([relative]);
         ForgetReplacedDocuments([relative]);
@@ -348,6 +358,9 @@ public sealed partial class LordWorkspaceSession : IDisposable
     /// <summary>Stages a group as one undo step, with disk rollback before accepting its UI state.</summary>
     public async Task PutFilesAsync(IReadOnlyDictionary<string, byte[]> files, IProgress<WorkspaceOperationProgress>? progress = null)
     {
+        RetryStaging();
+        foreach (var (path, bytes) in files)
+            if (path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)) GameDocument.CheckJsonSize(bytes.Length, path);
         if (files.Count == 0) return;
         Interlocked.Increment(ref backgroundWrites);
         try { await PutFilesCoreAsync(files, progress); }
@@ -425,6 +438,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
 
     public void ReplaceContents(LordWorkspaceSnapshot source)
     {
+        RetryStaging();
         var replacement = source with { Id = Id, Name = Name, IsCustom = IsCustom,
             Files = source.Files.Where(file => !file.Path.EndsWith(".data", StringComparison.OrdinalIgnoreCase) &&
                 !file.Path.EndsWith(".ldata", StringComparison.OrdinalIgnoreCase)).ToArray() };
@@ -434,8 +448,8 @@ public sealed partial class LordWorkspaceSession : IDisposable
         Reloaded?.Invoke(this, new(true));
     }
 
-    public void Undo() { if (CanUndo) Restore(revision - 1); }
-    public void Redo() { if (CanRedo) Restore(revision + 1); }
+    public void Undo() { RetryStaging(); if (revision > 0) Restore(revision - 1); }
+    public void Redo() { RetryStaging(); if (CanRedo) Restore(revision + 1); }
     private void Restore(int index)
     {
         restoring = true;
@@ -474,8 +488,9 @@ public sealed partial class LordWorkspaceSession : IDisposable
         restoring = true;
         try
         {
+            Apply(new(Id, OriginalName ?? Name, IsCustom, baseline, BlobDirectory), force: HasUnstagedChanges);
             ClearDocuments();
-            Apply(new(Id, OriginalName ?? Name, IsCustom, baseline, BlobDirectory));
+            ClearStagingState();
             IsNew = false;
             pendingState = "";
             history.Clear();
@@ -673,7 +688,17 @@ public sealed partial class LordWorkspaceSession : IDisposable
     private void SaveCheckpoint(LordWorkspaceSnapshot? next = null)
     {
         if (history.Count == 0) return;
-        AtomicFile.WriteText(System.IO.Path.Combine(CacheDirectory, "workspace.json"), JsonSerializer.Serialize(CreateCheckpoint(next)), overwrite: true);
+        try
+        {
+            AtomicFile.WriteText(System.IO.Path.Combine(CacheDirectory, "workspace.json"), JsonSerializer.Serialize(CreateCheckpoint(next)), overwrite: true);
+            checkpointPending = false;
+        }
+        catch (Exception error) when (StagingFailure(error))
+        {
+            checkpointPending = true;
+            stagingError = error.Message;
+            throw;
+        }
     }
 
     private Checkpoint CreateCheckpoint(LordWorkspaceSnapshot? next = null)
@@ -758,6 +783,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
     public void Dispose()
     {
         if (disposed) return;
+        RetryStaging();
         SaveCheckpoint();
         ClearDocuments();
         lease.Dispose();

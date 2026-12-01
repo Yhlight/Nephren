@@ -111,8 +111,8 @@ public sealed partial class LordDeployment
     {
         string directory = Destination(name, custom: true);
         var files = NewFileMap();
-        files.Add("行为配置.lordjson", Encoding.UTF8.GetBytes(lord.ToJson()));
-        files.Add("城堡蓝图.aivjson", Encoding.UTF8.GetBytes(castle.ToJson()));
+        files.Add("行为配置.lordjson", lord.EncodeForStorage());
+        files.Add("城堡蓝图.aivjson", castle.EncodeForStorage());
         if (avatar is not null)
             files.Add("Avatar.png", ReadAvatar(avatar));
         var mediaFiles = NewFileMap();

@@ -7,19 +7,29 @@ using System.Text.Json;
 using System.Windows.Automation;
 using Nephren.Core;
 
-internal static class PackageSmoke
+internal static partial class PackageSmoke
 {
-    internal static void Run(string directory, string commit, string version)
+    private static SmokeEvidence? activeEvidence;
+    internal static void Run(string directory, string commit, string version, string? scenarioFilter = null, int repeat = 1, string? evidenceDirectory = null, string? failStage = null)
     {
+        using var dpiContext = new SmokeDpiContext();
+        using var pointerContext = new SmokePointerContext();
         directory = Path.GetFullPath(directory);
         string executable = Path.Combine(directory, "Nephren.exe");
         string productVersion = FileVersionInfo.GetVersionInfo(Path.Combine(directory, "Nephren.dll")).ProductVersion ?? "";
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        foreach (string? scenario in new string?[] { null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library" })
+        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard"];
+        if (repeat is < 1 or > 100 || scenarioFilter is not null && !scenarios.Any(value => (value ?? "startup") == scenarioFilter)) throw new ArgumentException("Invalid package scenario or repeat count.");
+        if (failStage is not null and not ("window-ready" or "library-ready" or "input" or "blueprint-open")) throw new ArgumentException("Invalid evidence self-test stage.");
+        evidenceDirectory ??= Path.Combine(Path.GetTempPath(), "nephren-smoke-evidence-" + Guid.NewGuid().ToString("N"));
+        foreach (var (iteration, scenario) in Enumerable.Range(1, repeat).SelectMany(iteration => scenarios.Where(value => scenarioFilter is null || (value ?? "startup") == scenarioFilter).Select(scenario => (iteration, scenario))))
         {
-            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" ? null : scenario;
+            using var evidence = new SmokeEvidence(evidenceDirectory, scenario ?? "startup", iteration, failStage);
+            activeEvidence = evidence;
+            evidence.Stage("fixture", new { previousDpiAwareness = dpiContext.PreviousAwareness, dpiAwareness = GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) });
+            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -31,7 +41,7 @@ internal static class PackageSmoke
                 string originalSettings=Hash(settings);
                 string? firstLibraryBlueprint=null;
                 Dictionary<string,string>? libraryData=null;
-                if(scenario == "library")
+                if(scenario is "library" or "library-keyboard")
                 {
                     var deployment=new LordDeployment(data);
                     foreach(string name in new[]{"Alpha","Beta"}) deployment.CreateCustom(name,LordDocument.Load(Path.Combine(directory,"samples","IndustryDemo.lordjson")),CastleDocument.New());
@@ -61,9 +71,12 @@ internal static class PackageSmoke
                 start.ArgumentList.Add("--settings");
                 start.ArgumentList.Add(settings);
                 if (samplePath is not null) start.ArgumentList.Add(samplePath);
+                evidence.Stage("launch");
                 process = Process.Start(start) ?? throw new IOException("Cannot start packaged Nephren.");
                 nint window = WaitForWindow(process, samplePath is null ? null : "IndustryDemo");
-                if(scenario == "library") CheckLibrary(process,window,firstLibraryBlueprint!);
+                evidence.Window = window;
+                evidence.Stage("window-ready");
+                if(scenario is "library" or "library-keyboard") CheckLibrary(process,window,firstLibraryBlueprint!, scenario == "library-keyboard");
                 if (scenario is "support" or "recovery" or "configuration")
                 {
                     var rootElement = AutomationElement.FromHandle(window);
@@ -82,14 +95,22 @@ internal static class PackageSmoke
                 if(scenario == "protected-configuration" && Hash(settings) != originalSettings) throw new IOException("Packaged exit overwrote a corrupt protected configuration.");
                 if(scenario == "ignored-recovery" && (LordWorkspaceSession.Recoverable(Path.Combine(root,"workspaces")).Count != 2 || LordWorkspaceSession.PendingRecoveryReminders(Path.Combine(root,"workspaces")).Count != 0))
                     throw new IOException("Packaged startup/exit changed ignored drafts or their reminder state.");
-                if (scenario != "library" && Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
+                if (scenario is not ("library" or "library-keyboard") && Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
                     throw new IOException("Offline package smoke unexpectedly installed game data.");
                 if(libraryData is not null && (Directory.GetFiles(data,"*",SearchOption.AllDirectories).Length != libraryData.Count || libraryData.Any(pair=>!File.Exists(pair.Key) || Hash(pair.Key) != pair.Value)))
                     throw new IOException("Packaged library browsing modified installed data.");
-                Console.WriteLine("PASS Packaged offline " + (scenario ?? "first startup"));
+                evidence.Stage("verified-and-closed");
+                evidence.Complete();
+                Console.WriteLine("PASS Packaged offline " + (scenario ?? "first startup") + (repeat > 1 ? " #" + iteration : ""));
+            }
+            catch (Exception error)
+            {
+                evidence.Fail(process, root, error);
+                throw;
             }
             finally
             {
+                activeEvidence = null;
                 if (process is not null)
                 {
                     if (!process.HasExited) { process.Kill(entireProcessTree: true); process.WaitForExit(5_000); }
@@ -137,21 +158,53 @@ internal static class PackageSmoke
         var library=AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"LibraryList"));
         return library?.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem)).Cast<AutomationElement>().ToArray() ?? [];
     }
-    private static void CheckLibrary(Process process,nint window,string expectedBlueprint)
+    private static void CheckLibrary(Process process,nint window,string expectedBlueprint, bool keyboard = false)
     {
+        if (!keyboard && !SetWindowPos(window, (nint)(-1), 0, 0, 0, 0, 0x0053)) throw new IOException("Cannot expose the test window for mouse hit-testing.");
         var timer=Stopwatch.StartNew(); AutomationElement[] rows=[];
+        System.Windows.Rect previous = System.Windows.Rect.Empty;
+        int stable = 0;
         while(timer.Elapsed < TimeSpan.FromSeconds(15))
         {
             rows=LibraryRows(window);
-            if(rows.Length == 2 && rows.All(row=>row.Current.BoundingRectangle.Width > 0)) break;
-            if(process.HasExited) throw new IOException("Packaged library closed before testing."); Thread.Sleep(150);
+            if(rows.Length == 2 && rows.All(row=>row.Current.IsEnabled && !row.Current.IsOffscreen && row.Current.BoundingRectangle.Width > 0 && row.Current.BoundingRectangle.Height > 0))
+            {
+                var bounds = rows[1].Current.BoundingRectangle;
+                stable = bounds == previous ? stable + 1 : 1;
+                previous = bounds;
+                if (stable >= 3) break;
+            }
+            else stable = 0;
+            if(process.HasExited) throw new IOException("Packaged library closed before testing."); Thread.Sleep(100);
         }
+        if (stable < 3) throw new TimeoutException("Packaged library rows did not reach a stable visible layout.");
         if(!rows.Select(row=>row.Current.Name).SequenceEqual(new[]{"Beta","Alpha"})) throw new IOException("Packaged library did not load its saved order.");
+        activeEvidence?.Stage("library-ready", new { rows = rows.Select(row => new { row.Current.Name, Bounds = row.Current.BoundingRectangle.ToString() }).ToArray(), dpi = GetDpiForWindow(window) });
         var rect=rows[1].Current.BoundingRectangle;
         var point=new NativePoint { X=(int)(rect.Left+rect.Width/2),Y=(int)(rect.Top+rect.Height/2) };
         if(!ScreenToClient(window,ref point)) throw new IOException("Cannot locate packaged library row.");
         nint coordinate=(nint)((point.Y<<16)|(point.X&0xFFFF));
-        PostMessage(window,0x0201,1,coordinate); PostMessage(window,0x0202,0,coordinate); PostMessage(window,0x0203,1,coordinate); PostMessage(window,0x0202,0,coordinate);
+        activeEvidence?.Stage("input", new { keyboard, point.X, point.Y, expectedBlueprint });
+        if (keyboard)
+        {
+            ((SelectionItemPattern)rows[1].GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+            rows[1].SetFocus();
+            Send(window,0x0100,0x0D,0); Send(window,0x0101,0x0D,0);
+        }
+        else
+        {
+            int screenX = (int)(rect.Left + rect.Width / 2), screenY = (int)(rect.Top + rect.Height / 2);
+            bool moved = SetPhysicalCursorPos(screenX, screenY);
+            GetPhysicalCursorPos(out var cursor);
+            nint hitWindow = WindowFromPoint(cursor);
+            activeEvidence?.Stage("mouse-hit-test", new { moved, cursor.X, cursor.Y, target = window.ToInt64(), hit = hitWindow.ToInt64() });
+            if (!moved || hitWindow != window) throw new IOException("The desktop cannot provide mouse hit-testing over the package window.");
+            // WPF rejects inactive-provider input unless the physical cursor is over
+            // its HWND. Posting button messages alone depends on an unrelated cursor.
+            Send(window,0x0200,0,coordinate);
+            Send(window,0x0201,1,coordinate); Send(window,0x0202,0,coordinate);
+            Send(window,0x0203,1,coordinate); Send(window,0x0202,0,coordinate);
+        }
         timer.Restart();
         while(timer.Elapsed < TimeSpan.FromSeconds(15))
         {
@@ -160,6 +213,7 @@ internal static class PackageSmoke
             var files=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"WorkspaceFilesLabel"));
             if(title?.Current.Name == "Alpha" && files?.Current.Name.Contains(expectedBlueprint,StringComparison.Ordinal) == true)
             {
+                activeEvidence?.Stage("blueprint-open", new { title = title.Current.Name, files = files.Current.Name });
                 if(!LibraryRows(window).Select(row=>row.Current.Name).SequenceEqual(new[]{"Beta","Alpha"})) throw new IOException("Packaged double-click reordered the library.");
                 return;
             }
@@ -214,4 +268,37 @@ internal static class PackageSmoke
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint processId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint window, StringBuilder title, int length);
     [DllImport("user32.dll")] private static extern bool PostMessage(nint window, uint message, nint wParam, nint lParam);
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern bool SetPhysicalCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern bool GetPhysicalCursorPos(out NativePoint point);
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(NativePoint point);
+    private sealed class SmokePointerContext : IDisposable
+    {
+        private readonly NativePoint position;
+        private readonly bool captured;
+        internal SmokePointerContext() { captured = GetPhysicalCursorPos(out position); }
+        public void Dispose() { if (captured) SetPhysicalCursorPos(position.X, position.Y); }
+    }
+    [DllImport("user32.dll")] private static extern nint SetThreadDpiAwarenessContext(nint context);
+    [DllImport("user32.dll")] private static extern nint GetThreadDpiAwarenessContext();
+    [DllImport("user32.dll")] private static extern int GetAwarenessFromDpiAwarenessContext(nint context);
+    private sealed class SmokeDpiContext : IDisposable
+    {
+        private readonly nint previous;
+        internal int PreviousAwareness { get; }
+        internal SmokeDpiContext()
+        {
+            PreviousAwareness = GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext());
+            // UI Automation rectangles are physical pixels. ScreenToClient must run
+            // with the same per-monitor awareness as the packaged WPF window.
+            previous = SetThreadDpiAwarenessContext((nint)(-4));
+            if (previous == 0) throw new IOException("Cannot establish per-monitor DPI coordinates for package interaction.");
+        }
+        public void Dispose() => SetThreadDpiAwarenessContext(previous);
+    }
+    private static void Send(nint window, uint message, nint wParam, nint lParam)
+    {
+        if (!PostMessage(window, message, wParam, lParam)) throw new IOException($"Cannot post input message 0x{message:X}: {Marshal.GetLastWin32Error()}");
+    }
 }

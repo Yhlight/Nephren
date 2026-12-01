@@ -12,7 +12,7 @@ public sealed record DocumentIssue(DocumentSeverity Severity, string Path, strin
 public abstract class GameDocument
 {
     private const int HistoryLimit = 64;
-    private const int MaxFileSize = 32 * 1024 * 1024;
+    public const int MaxJsonBytes = 32 * 1024 * 1024;
     private static readonly JsonSerializerOptions Pretty = new()
     {
         WriteIndented = true,
@@ -48,6 +48,17 @@ public abstract class GameDocument
 
     public string ToJson() => IsDirty ? Root.ToJsonString(Pretty) + "\n" : savedSource;
     protected static long EncodedSaveLength(JsonObject value) => Encoding.UTF8.GetByteCount(value.ToJsonString(Pretty)) + 1L;
+    internal static void CheckJsonSize(long length, string? name = null)
+    {
+        if (length > MaxJsonBytes)
+            throw new InvalidDataException($"{name ?? "JSON 文件"}编码后为 {length:N0} 字节，超过 32 MiB 上限（{MaxJsonBytes:N0} 字节）。请减少内容；原文件和当前输入仍保留。");
+    }
+    internal byte[] EncodeForStorage()
+    {
+        string source = ToJson();
+        CheckJsonSize(Encoding.UTF8.GetByteCount(source), Title);
+        return Encoding.UTF8.GetBytes(source);
+    }
     public abstract IReadOnlyList<DocumentIssue> Validate();
 
     internal void EnsurePublishable(string? fileName = null)
@@ -63,6 +74,7 @@ public abstract class GameDocument
         if (JsonNode.DeepEquals(updated, Root))
             return false;
 
+        CheckJsonSize(EncodedSaveLength(updated), Title);
         history.RemoveRange(revision + 1, history.Count - revision - 1);
         history.Add(updated.ToJsonString(Compact));
         int characters = history.Sum(value => value.Length);
@@ -92,7 +104,7 @@ public abstract class GameDocument
     private void RestoreRevision(int index)
     {
         revision = index;
-        Root = ParseObject(history[index]);
+        Root = ParseObject(history[index], checkSize: false);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -141,7 +153,8 @@ public abstract class GameDocument
                 return;
         }
         string data = ToJson();
-        AtomicFile.WriteText(fullPath, data, overwrite, backupPath);
+        byte[] bytes = EncodeForStorage();
+        AtomicFile.WriteBytes(fullPath, bytes, overwrite, backupPath);
         savedSource = data;
         savedContent = history[revision];
         FilePath = fullPath;
@@ -152,8 +165,7 @@ public abstract class GameDocument
     protected static string ReadFile(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-        if (stream.Length > MaxFileSize)
-            throw new InvalidDataException("JSON 文件超过 32 MB。");
+        CheckJsonSize(stream.Length, Path.GetFileName(path));
         using var reader = new StreamReader(stream, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
         return reader.ReadToEnd();
     }
@@ -164,8 +176,11 @@ public abstract class GameDocument
     protected static bool? Boolean(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<bool>(out bool flag) ? flag : null;
 
-    private static JsonObject ParseObject(string source)
+    private static JsonObject ParseObject(string source, bool checkSize = true)
     {
+        // Internal history may encode a valid original with longer escape sequences.
+        // External input and every accepted edit still enforce their storage limit.
+        if (checkSize) CheckJsonSize(Encoding.UTF8.GetByteCount(source));
         using var document = JsonDocument.Parse(source);
         if (document.RootElement.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("文件根节点应为 JSON 对象。");

@@ -56,6 +56,7 @@ public sealed class WorkspaceCommitService
 
     private static CommitRequest? PrepareCommit(LordWorkspaceSession session)
     {
+        session.RetryStaging();
         if (session.PendingState.Length != 0) throw new InvalidOperationException("请先处理尚未提交的输入或绘图草稿。");
         return !session.IsDirty ? null : new(session.DataDirectory, session.OriginalName, session.Name, session.IsCustom,
             session.CaptureSnapshot() with { Files = Array.AsReadOnly(session.Snapshot.Files.ToArray()) }, session.Baseline.ToArray());
@@ -335,6 +336,11 @@ public sealed class WorkspaceCommitService
         {
             if (file.Path.StartsWith("lord/", StringComparison.Ordinal))
             {
+                if (file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) || file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!WorkspaceStorageService.IsHash(file.Hash)) throw new InvalidDataException("暂存内容指纹无效。");
+                    GameDocument.CheckJsonSize(new FileInfo(Path.Combine(snapshot.BlobDirectory, file.Hash)).Length, file.Path);
+                }
                 if (file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase)) { LordDocument.Parse(snapshot.ReadText(file)).EnsurePublishable(file.Path); lords++; }
                 else if (file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)) { CastleDocument.Parse(snapshot.ReadText(file)).EnsurePublishable(file.Path); castles++; }
                 else if (file.Path.Equals("lord/Avatar.png", StringComparison.OrdinalIgnoreCase))

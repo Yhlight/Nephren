@@ -1,6 +1,6 @@
 # Nephren
 
-当前预览版：**0.2.0-preview.14**。修复打开领主后列表跳序，支持拖拽排序并记住位置；多蓝图领主默认选择第一张，界面说明进一步精简。[下载预览版](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/preview14-validation.md)
+当前源码版本：**0.2.0-preview.15**。暂存失败时保留编辑并支持重试，统一 JSON 容量约束，完善发布包交互诊断并提供自包含环境验收包。[下载已发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/preview15-validation.md)
 
 Nephren 是《要塞：十字军东征决定版》的 Windows AI 编辑器。可以离线编辑领主行为和城堡蓝图、制作头像、导入和导出领主。连接自己的游戏安装后，可读取默认模板和原版素材。已验证的兼容性基线为游戏 V2.8.2（Steam Build 24816905）和官方编辑器 V1.11（Steam Build 24595650）。
 
@@ -30,6 +30,8 @@ dotnet run --project src/Nephren.Desktop -c Release --no-restore
 
 使用 PowerShell 7.2 或更新版本，从干净的 Git 提交生成经过回归和解压启动验证的自包含包。输出包含版本目录、ZIP、校验文件和验证日志。
 
+preview.15 同时生成 `-acceptance.zip` 环境验收包，包含完整应用、自包含验收程序、独立设置夹具和人工记录表，不需要另装 .NET 或 SDK。系统 Windows PowerShell 5.1 可运行包内 `Invoke-EnvironmentAcceptance.ps1`；自动测试使用临时夹具，并恢复测试所改的 ACL。干净 Windows、真实普通账号完整流程及跨屏 DPI 继续分别记录实测结果。[独立环境验收流程](docs/manual-environment-acceptance.md)
+
 ```powershell
 pwsh -NoProfile -File scripts/Build-Release.ps1
 ```
@@ -57,6 +59,8 @@ pwsh -NoProfile -File scripts/Build-Release.ps1
 - 「语音与媒体」可设置原版语音身份，也能为自定义领主指定自己的录音。32 条语音事件和 4 条表情视频可按事件、说明或文件名筛选。WAV 可直接导入或按事件名批量补齐。「转码设置」可手动选择 ffmpeg.exe，或留空由 Nephren 查找 PATH。找到后可将 MP3、M4A、AAC、OGG、Opus、FLAC 和 WMA 转成游戏使用的 WAV。WebM 预览由系统播放器处理。 [FFmpeg 使用说明](https://ffmpeg.org/ffmpeg.html)
 - 新导入语音统一使用 44.1 kHz、16 位、单声道 PCM；其他结构完整 WAV 可通过 FFmpeg 转换。既有非标准 WAV 在媒体页显示提示，普通保存保留原样，完整部署和 ZIP 导出前可确认规范化。单条及批量转换先完成校验，再暂存；失败保留原槽位，规范化可撤销。
 - 保存、另存副本、部署和 ZIP 导出显示后台进度，期间暂时锁定主窗口和独立蓝图窗口的编辑与关闭，完成或失败后恢复。设置中的“打开日志目录”可定位本地故障记录；日志在设置文件旁轮转保存，不会自动上传。
+- 编辑暂存失败时，当前修改继续保留在内存中，底栏与改动列表显示“尚未暂存”。解除文件占用或磁盘故障后，保存全部会重试最新内容，不会重放绘图或粘贴。保存、输出及当前作品备份不能跳过这些修改；此时退出前应成功保存或明确舍弃，内存状态不代表已经具备断电保护。
+- 游戏 JSON 的输入与输出统一限制为 32 MiB（33,554,432 字节），按最终 UTF-8 编码计算。编辑后因格式化或字符转义超限时会拒绝本次应用，并保留原始输入、绘图草稿和原文件。
 - 「设置 → 存储空间」查看工作区、历史版本及恢复数据的占用。「清理无用缓存」保留当前作品、保存基准、最近 64 次撤销/重做和未保存输入，仅回收无引用内容及超过七天且与原作品一致、没有持久撤销或额外资料的已保存缓存。「优化旧历史」保留全部文件并合并重复内容；删除历史需选中记录并确认。未知、损坏、占用中或尚待恢复的内容会保留。历史共享格式由 preview.8 读取，旧版程序不会显示新格式历史。
 - 滚轮缩放，中键拖动画布。选择工具下按住 Shift 框选施工步骤，按住 Ctrl 增减选择。可在时间轴中拖动步骤排序、添加暂停和查看后续步骤。
 - 「检查」显示文件错误、蓝图占地和越界问题，并检查招募建筑、驻军点和生产资源。双击诊断可以定位施工步骤、标记或领主字段。

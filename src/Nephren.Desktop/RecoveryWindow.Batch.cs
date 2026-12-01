@@ -36,6 +36,7 @@ internal sealed partial class RecoveryWindow
     private void BackupSelectedBatchTo(string path)
     {
         var selected=SelectedRecords();
+        if (selected.Any(entry => entry.Active)) active?.RetryStaging();
         var result=OperationWindow.Run(this,"批量备份工作区",progress=>Task.Run(()=>LordWorkspaceSession.BackupRecoveries(selected,path,active,progress)));
         ShowBatchResult("备份工作区",result);
         if(result.Outputs.Count > 0) status.Text+="\n保存目录："+Path.GetDirectoryName(result.Outputs[0]);
