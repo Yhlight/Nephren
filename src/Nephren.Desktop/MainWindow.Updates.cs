@@ -16,6 +16,8 @@ public partial class MainWindow
     private (string Directory, string Version)? preparedUpdate;
     private readonly CancellationTokenSource updateLifetime = new();
     private static readonly HttpClient updateHttp = new() { Timeout = TimeSpan.FromMinutes(30) };
+    private GitHubUpdates? updateService;
+    private GitHubUpdates UpdateService => updateService ??= new(updateHttp, Path.Combine(Path.GetDirectoryName(settingsPath)!, "updates"));
     private static string ApplicationVersion => typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
     private async Task CheckStartupUpdate()
@@ -24,7 +26,9 @@ public partial class MainWindow
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token); timeout.CancelAfter(TimeSpan.FromSeconds(20));
         try
         {
-            availableUpdate = await new GitHubUpdates(updateHttp).CheckAsync(ApplicationVersion, includePrereleaseUpdates, timeout.Token);
+            var result = await UpdateService.CheckDetailedAsync(ApplicationVersion, includePrereleaseUpdates, cancellation: timeout.Token);
+            if (result.Problem is not null) DiagnosticLog.Error("后台检查更新", new IOException(result.Problem));
+            availableUpdate = result.Release;
             if (availableUpdate is not null && !updateLifetime.IsCancellationRequested)
             { UpdateButton.Content = "新版 " + availableUpdate.Version; UpdateButton.ToolTip = "查看更新内容并下载"; }
         }
@@ -39,7 +43,7 @@ public partial class MainWindow
     private void ShowUpdates(Window? owner = null)
     {
         if (loading || OperationWindow.IsBusy) return;
-        var dialog = new UpdateWindow(new GitHubUpdates(updateHttp), ApplicationVersion, includePrereleaseUpdates, availableUpdate);
+        var dialog = new UpdateWindow(UpdateService, ApplicationVersion, includePrereleaseUpdates);
         if ((owner ?? DialogOwner).IsVisible) dialog.Owner = owner ?? DialogOwner;
         if (dialog.ShowDialog() != true || dialog.StagedDirectory is not { } directory || dialog.TargetVersion is not { } version) return;
         preparedUpdate = (directory, version); UpdateButton.Content = "安装更新"; UpdateButton.ToolTip = "保存作品并重启，安装已下载的 " + version;

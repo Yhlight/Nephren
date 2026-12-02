@@ -82,6 +82,8 @@ public partial class CastleEditor : UserControl
         WorshipAppearance.SelectedIndex = 0;
         PauseDelay.TextChanged += (_, _) => { if (!updating) PendingChanged?.Invoke(this, EventArgs.Empty); };
         RefreshToolList();
+        TimelineType.ItemsSource = new[] { "全部类型" }.Concat(CastleCatalog.Tools.Where(tool => tool.Kind is CastleToolKind.Building or CastleToolKind.Tiles or CastleToolKind.Stairs).Select(tool => tool.Group)).Append("其他建筑").Distinct().ToArray();
+        TimelineType.SelectedIndex = 0;
     }
 
     internal void UseCompactLayout(bool compact) => timelinePane.UseCompactLayout(compact);
@@ -152,6 +154,7 @@ public partial class CastleEditor : UserControl
         // A workspace save can rebind the same live document. Keep its view, tool and selection.
         if (ReferenceEquals(document, value)) return;
         CancelPlacement();
+        ClearTimelineFilters();
         ClearMergeAreas();
         if (document is not null)
             document.Changed -= DocumentChanged;
@@ -183,6 +186,7 @@ public partial class CastleEditor : UserControl
         RefreshDocument();
         if (brushDraft is not null) ShowBrushDraft([], null);
         if (pasteDraft is not null) ShowPasteDraft();
+        if (transformDraft is not null) ShowTransformDraft();
     }
 
     public void Locate(string path)
@@ -265,27 +269,31 @@ public partial class CastleEditor : UserControl
         string cells = step.Offsets.Count > 1 ? $"{step.Offsets.Count} 格" : "";
         string note = step.Pause ? cells.Length > 0 ? $"暂停 · {cells}" : "暂停" : cells;
         return new StepRow(index, (index + 1).ToString("000", CultureInfo.InvariantCulture), CastleCatalog.Name(step.Type, mosques), note);
-    }).ToArray();
+    }).Where(row => MatchesTimeline(row)).ToArray();
 
     private void SelectSteps(IEnumerable<int> indexes, int current, IEnumerable<int>? markerIndexes = null)
     {
+        var chosenSteps = indexes.Where(index => index >= 0 && index < steps.Count).Distinct().ToArray();
         updating = true;
         try
         {
+            var visibleIndexes = Timeline.Items.OfType<StepRow>().Select(row => row.Index).ToHashSet();
+            if (chosenSteps.Any(index => !visibleIndexes.Contains(index))) ClearTimelineFilters();
             selection.Clear();
             Timeline.SelectedItems.Clear();
-            foreach (int index in indexes.Where(index => index >= 0 && index < steps.Count))
+            var rows = Timeline.Items.OfType<StepRow>().ToDictionary(row => row.Index);
+            foreach (int index in chosenSteps)
             {
                 selection.Add(index);
-                Timeline.SelectedItems.Add(Timeline.Items[index]);
+                if (rows.TryGetValue(index, out var row)) Timeline.SelectedItems.Add(row);
             }
             stepIndex = Math.Clamp(current, -1, steps.Count - 1);
             if (stepIndex >= 0 && timelineScroll is null)
                 timelineScroll = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
                 {
                     timelineScroll = null;
-                    if (stepIndex >= 0 && stepIndex < Timeline.Items.Count)
-                        Timeline.ScrollIntoView(Timeline.Items[stepIndex]);
+                    if (Timeline.Items.OfType<StepRow>().FirstOrDefault(row => row.Index == stepIndex) is { } row)
+                        Timeline.ScrollIntoView(row);
                 }));
             var chosenMarkers = (markerIndexes ?? (markerIndex is int marker ? new[] { marker } : [])).Where(index => index >= 0 && index < markers.Count).ToArray();
             selectedMarkers.Clear();
@@ -307,6 +315,8 @@ public partial class CastleEditor : UserControl
                 ? $"{stepIndex + 1}. {CastleCatalog.Name(steps[stepIndex].Type, mosques)}" : "选择施工步骤或标记";
         SelectionLabel.Text = summary;
         CopySelectionButton.IsEnabled = selection.Count + selectedMarkers.Count > 0;
+        TransformSelectionButton.IsEnabled = SaveFragmentButton.IsEnabled = selection.Count + selectedMarkers.Count > 0;
+        MoveSelectionButton.IsEnabled = selection.Count > 0;
         bool canSelectPause = stepIndex >= 0 && selection.Count == 1 && selectedMarkers.Count == 0;
         bool paused = canSelectPause && steps[stepIndex].Pause;
         string? pauseBlock = canSelectPause && !paused ? PauseAdditionBlock(stepIndex) : null;
@@ -356,6 +366,7 @@ public partial class CastleEditor : UserControl
     {
         hover = cell;
         if (pasteDraft is not null) UpdatePasteTarget(cell);
+        if (transformDraft is not null) UpdateTransformTarget(cell);
         MapStatus.Text = cell is CastleCell here ? $"X {here.X:00}  ·  Y {here.Y:00}" : "滚轮缩放 · 中键平移";
     }
 
@@ -455,6 +466,11 @@ public partial class CastleEditor : UserControl
         if (pasteDraft is not null)
         {
             Run(() => { UpdatePasteTarget(gesture.End); CommitPasteDraft(); });
+            return;
+        }
+        if (transformDraft is not null)
+        {
+            Run(() => { UpdateTransformTarget(gesture.End); CommitTransformDraft(); });
             return;
         }
         Run(() =>
@@ -633,8 +649,8 @@ public partial class CastleEditor : UserControl
         }
     }
 
-    private void MoveStepEarlierClick(object sender, RoutedEventArgs e) => Reorder(stepIndex, stepIndex - 1);
-    private void MoveStepLaterClick(object sender, RoutedEventArgs e) => Reorder(stepIndex, stepIndex + 1);
+    private void MoveStepEarlierClick(object sender, RoutedEventArgs e) => MoveSelectionAdjacent(false);
+    private void MoveStepLaterClick(object sender, RoutedEventArgs e) => MoveSelectionAdjacent(true);
     private void Reorder(int from, int to)
     {
         if (document is null || from < 0 || to < 0 || to >= steps.Count)
@@ -655,6 +671,7 @@ public partial class CastleEditor : UserControl
     {
         dragStart = e.GetPosition(Timeline);
         timelineDrag = TimelineRow(e.OriginalSource);
+        if (timelineDrag is int row && selection.Count > 1 && selection.Contains(row)) e.Handled = true;
     }
 
     private void TimelineMouseMove(object sender, MouseEventArgs e)
@@ -665,13 +682,18 @@ public partial class CastleEditor : UserControl
         if (Math.Abs(distance.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(distance.Y) < SystemParameters.MinimumVerticalDragDistance)
             return;
         timelineDrag = null;
-        DragDrop.DoDragDrop(Timeline, new DataObject("NephrenCastleStep", from), DragDropEffects.Move);
+        var indexes = selection.Contains(from) ? selection.Order().ToArray() : [from];
+        DragDrop.DoDragDrop(Timeline, new DataObject("NephrenCastleSteps", indexes), DragDropEffects.Move);
     }
 
     private void TimelineDrop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData("NephrenCastleStep") is int from && TimelineRow(e.OriginalSource) is int to)
-            Reorder(from, to);
+        if (e.Data.GetData("NephrenCastleSteps") is int[] chosen && TimelineRow(e.OriginalSource) is int to)
+        {
+            var container = ItemsControl.ContainerFromElement(Timeline, e.OriginalSource as DependencyObject) as ListBoxItem;
+            bool after = container is not null && e.GetPosition(container).Y >= container.ActualHeight / 2;
+            Run(() => MoveSelectedSteps(chosen.ToHashSet(), to, after));
+        }
     }
 
     private void TimelineDoubleClick(object sender, MouseButtonEventArgs e)

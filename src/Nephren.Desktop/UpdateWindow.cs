@@ -27,9 +27,9 @@ internal sealed class UpdateWindow : EditorDialog
     {
         this.service = service; currentVersion = version; this.includePrerelease = includePrerelease;
         this.downloadRoot = downloadRoot ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nephren", "updates");
-        AddTitle("软件更新"); AddNote().Text = "当前版本 " + ReleaseVersion.Parse(version) + (includePrerelease ? " · 包含候选版" : " · 正式版");
+        AddTitle("软件更新"); AddNote().Text = "当前版本 " + ReleaseVersion.Parse(version) + (includePrerelease ? " · 包含预览版和候选版" : " · 正式版");
         status = AddNote();
-        notes = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Height = 225, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 9, 0, 9) };
+        notes = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Height = 225, Visibility = Visibility.Collapsed, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 9, 0, 9) };
         Panel.Children.Add(notes);
         progress = new ProgressBar { Minimum = 0, Maximum = 100, Height = 5, Visibility = Visibility.Collapsed }; Panel.Children.Add(progress);
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
@@ -39,7 +39,7 @@ internal sealed class UpdateWindow : EditorDialog
             try { Process.Start(new ProcessStartInfo(release?.Page.AbsoluteUri ?? GitHubUpdates.ReleasesPage) { UseShellExecute = true }); }
             catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { status.Text = "无法打开下载页面：" + error.Message; }
         });
-        check = Button("检查更新", async () => await Check()); download = Button("下载并更新", async () => await Download()); download.IsEnabled = false;
+        check = Button("检查更新", async () => await CheckNow(true)); download = Button("下载并更新", async () => await Download()); download.IsEnabled = false;
         close = Button("关闭", Close); Panel.Children.Add(actions); FitToWorkArea(actions);
         Closing += (_, args) => { if (operation is not null) { operation.Cancel(); args.Cancel = true; } };
         Closed += (_, _) => operation?.Cancel();
@@ -50,16 +50,24 @@ internal sealed class UpdateWindow : EditorDialog
     {
         release = value; download.IsEnabled = value is not null;
         status.Text = value is null ? "当前已是所选渠道的最新版本。" : $"可更新到 {value.Version} · {value.Bytes / (1024d * 1024):F1} MiB";
-        notes.Text = value?.Notes ?? ""; notes.ScrollToHome();
+        notes.Text = value?.Notes ?? ""; notes.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible; notes.ScrollToHome();
     }
-    private async Task Check()
+    private Task Check() => CheckNow(false);
+    private async Task CheckNow(bool manual)
     {
         if (operation is not null) return;
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30)); operation = cancellation;
-        check.IsEnabled = download.IsEnabled = false; close.Content = "取消检查"; status.Text = "正在检查 GitHub Releases…";
-        try { ShowRelease(await service.CheckAsync(currentVersion, includePrerelease, cancellation.Token)); }
+        check.IsEnabled = download.IsEnabled = false; close.Content = "取消检查"; status.Text = "正在检查更新…";
+        try
+        {
+            var result = await service.CheckDetailedAsync(currentVersion, includePrerelease, manual, cancellation.Token);
+            ShowRelease(result.Release);
+            string cached = result.FromCache ? $"上次检查：{result.CheckedAt.ToLocalTime():MM-dd HH:mm}。" : "";
+            if (result.Problem is not null) status.Text = result.Problem + (result.RetryAt is { } retry ? $" 可在 {retry.ToLocalTime():HH:mm} 后重试。" : "") + (result.FromCache ? " 显示缓存结果。" : "") + cached;
+            else if (result.FromCache) status.Text += " " + cached;
+        }
         catch (Exception error) when (error is HttpRequestException or IOException or InvalidDataException or System.Text.Json.JsonException or OperationCanceledException or InvalidOperationException)
-        { release = null; download.IsEnabled = false; status.Text = error is OperationCanceledException ? "检查已取消或超时，可重试。" : "检查失败：" + error.Message; }
+        { ShowRelease(release); status.Text = error is OperationCanceledException ? "检查已取消或超时，可重试。" : "暂时无法检查更新，请稍后重试。"; }
         finally { operation = null; check.IsEnabled = true; close.Content = "关闭"; }
     }
     private async Task Download()

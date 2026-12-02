@@ -144,6 +144,7 @@ public sealed partial class CastleCanvas : FrameworkElement
     public void Show(IReadOnlyList<CastleStep> value, IReadOnlyList<CastleMarker> markerValues, int step,
         bool future, bool markersVisible, IReadOnlySet<int> selection, int? marker, IReadOnlySet<int>? markerSelection = null)
     {
+        if (!ReferenceEquals(steps, value)) PrepareStepNumbers(value);
         if (!ReferenceEquals(steps, value) || stepIndex != step || showFuture != future)
         {
             int firstFuture = Math.Clamp(step, -1, value.Count - 1) + 1;
@@ -244,6 +245,7 @@ public sealed partial class CastleCanvas : FrameworkElement
             if (selectedMarker is int marker && marker < markers.Count)
                 DrawMarker(drawing, markers[marker], highlight: true);
         }
+        DrawStepNumbers(drawing);
         DrawPreview(drawing);
         foreach (var area in mergeAreas)
         {

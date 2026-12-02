@@ -31,7 +31,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" MinHeight="160" />
                 <RowDefinition x:Name="TimelineDivider" Height="7" />
-                <RowDefinition x:Name="TimelineHeight" Height="150" MinHeight="94" />
+                <RowDefinition x:Name="TimelineHeight" Height="176" MinHeight="128" />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="ToolsColumn" Width="157" MinWidth="122" />
@@ -62,6 +62,12 @@
                             ToolTip="Ctrl+C。复制完整施工步骤及所选标记。框选触及的墙组会整步复制，保留暂停和附加字段。" />
                     <Button x:Name="PasteSelectionButton" Content="粘贴选区…" Click="PasteSelectionClick" Style="{StaticResource MapButton}"
                             ToolTip="Ctrl+V。可跨蓝图使用。移动鼠标预览，点击或 Enter 放置，Esc 取消。" />
+                    <Button x:Name="TransformSelectionButton" Content="旋转 / 镜像…" Click="TransformSelectionClick" Style="{StaticResource MapButton}" IsEnabled="False" />
+                    <Button x:Name="SaveFragmentButton" Content="保存为片段…" Click="SaveFragmentClick" Style="{StaticResource MapButton}" IsEnabled="False" />
+                    <Button Content="片段库…" Click="FragmentLibraryClick" Style="{StaticResource MapButton}" />
+                    <ComboBox x:Name="InsertionMode" SelectedIndex="0" MinWidth="112" Margin="0,0,6,0" AutomationProperties.Name="施工插入位置">
+                        <ComboBoxItem Content="当前步之后"/><ComboBoxItem Content="序列末尾"/>
+                    </ComboBox>
                     <Button x:Name="MergeButton" Content="快捷合并" Click="QuickMergeClick" Style="{StaticResource MapButton}"
                             ToolTipService.ShowOnDisabled="True">
                         <Button.ToolTip>
@@ -143,6 +149,12 @@
                             <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
                                 <TextBlock x:Name="PlacementStatus" TextWrapping="Wrap" />
                                 <TextBlock x:Name="PlacementProblem" Foreground="{StaticResource Error}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                <WrapPanel x:Name="TransformActions" Visibility="Collapsed" Margin="0,5,0,0">
+                                    <Button Content="左转 90°" Tag="RotateLeft" Click="TransformPreviewClick" Style="{StaticResource MapButton}"/>
+                                    <Button Content="右转 90°" Tag="RotateRight" Click="TransformPreviewClick" Style="{StaticResource MapButton}"/>
+                                    <Button Content="左右镜像" Tag="MirrorHorizontal" Click="TransformPreviewClick" Style="{StaticResource MapButton}"/>
+                                    <Button Content="上下镜像" Tag="MirrorVertical" Click="TransformPreviewClick" Style="{StaticResource MapButton}"/>
+                                </WrapPanel>
                             </StackPanel>
                         </DockPanel>
                     </Border>
@@ -160,7 +172,7 @@
                           Style="{StaticResource WorkspaceSplitter}" AutomationProperties.Name="调整施工时间轴高度" />
             <Border x:Name="TimelinePane" Grid.Row="3" Grid.Column="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" Padding="7">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <DockPanel Margin="2,0,0,4">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Content="首步" Style="{StaticResource MapButton}" Click="FirstStepClick" />
@@ -170,7 +182,18 @@
                         </StackPanel>
                         <TextBlock x:Name="TimelineTitle" Text="施工步骤" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
-                    <ListBox x:Name="Timeline" Grid.Row="1" SelectionMode="Extended" SelectionChanged="TimelineSelected" Background="Transparent"
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,5">
+                        <TextBlock Text="搜索" VerticalAlignment="Center" Margin="0,0,5,3"/>
+                        <TextBox x:Name="TimelineSearch" Width="140" MinHeight="25" Padding="5,2" TextChanged="TimelineFiltersChanged" ToolTip="搜索建筑名称或类型编号" AutomationProperties.Name="搜索施工步骤" Margin="0,0,5,3"/>
+                        <ComboBox x:Name="TimelineType" Width="115" Margin="0,0,5,3" MinHeight="25" SelectionChanged="TimelineFiltersChanged" AutomationProperties.Name="施工类型筛选"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                            <TextBlock Text="步号" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox x:Name="StepJump" Width="52" MinHeight="25" Padding="5,2" ToolTip="输入步号，Enter 跳转" KeyDown="StepJumpKeyDown" AutomationProperties.Name="跳转步号"/>
+                            <Button Content="跳转" Click="JumpStepClick" Style="{StaticResource MapButton}"/>
+                            <Button x:Name="MoveSelectionButton" Content="移动所选…" Click="MoveSelectionClick" Style="{StaticResource MapButton}" IsEnabled="False"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <ListBox x:Name="Timeline" Grid.Row="2" SelectionMode="Extended" SelectionChanged="TimelineSelected" Background="Transparent"
                              BorderThickness="0" ItemTemplate="{StaticResource TimelineRow}" AllowDrop="True"
                              PreviewMouseLeftButtonDown="TimelineMouseDown" PreviewMouseMove="TimelineMouseMove" Drop="TimelineDrop"
                              MouseDoubleClick="TimelineDoubleClick" KeyDown="TimelineKeyDown"
@@ -220,6 +243,7 @@
                                 <CheckBox x:Name="ShowFootprints" Content="占地及预留格" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4"
                                           ToolTip="显示建筑占地、主堡的初始仓库和营火，以及军事建筑的聚集地。" />
                                 <CheckBox x:Name="ShowLabels" Content="建筑名称" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4" />
+                                <CheckBox x:Name="ShowStepNumbers" Content="施工步号" IsChecked="True" Checked="DisplayOptionsChanged" Unchecked="DisplayOptionsChanged" Margin="0,0,0,4" />
                                 <CheckBox x:Name="ShowFuture" Content="后续步骤" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4"
                                           ToolTip="淡显当前施工步之后的建筑，方便查看完整布局。" />
                                 <CheckBox x:Name="ShowMarkers" Content="驻军和器械标记" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged"

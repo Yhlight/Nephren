@@ -1,0 +1,26 @@
+name: Refresh public update index
+on:
+  release:
+    types: [published, edited, deleted, unpublished]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: public-update-index
+  cancel-in-progress: false
+jobs:
+  index:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Generate and publish verified release metadata
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/Publish-UpdateFeed.ps1 -Publish

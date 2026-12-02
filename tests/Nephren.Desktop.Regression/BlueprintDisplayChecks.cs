@@ -75,6 +75,17 @@ internal static partial class DesktopRegression
         var hatch = (DrawingBrush)typeof(CastleCanvas).GetField("FootprintHatch", flags)!.GetValue(null)!;
         var footprint = ((SolidColorBrush)typeof(CastleCanvas).GetField("Footprint", flags)!.GetValue(null)!).Color;
         Assert(footprint == (Color)ColorConverter.ConvertFromString("#48687968") && hatch.IsFrozen && hatch.TileMode == TileMode.Tile, "Original footprint tone or cached hatching was lost.");
+        Call(map, "SetDisplayOptions", new BlueprintDisplayOptions(3, 2, false)); byte[] noNumbers = MapPixels(RenderMap(map));
+        Call(map, "SetDisplayOptions", new BlueprintDisplayOptions(3, 2, true)); byte[] numbers = MapPixels(RenderMap(map));
+        var badges = ((IEnumerable<Rect>)Field(map,"numberBadges")!).Select(rect => { rect.Inflate(2,2); return rect; }).ToArray();
+        int changed = 0;
+        for (int index = 0; index < noNumbers.Length; index += 4)
+        {
+            if (noNumbers.AsSpan(index,4).SequenceEqual(numbers.AsSpan(index,4))) continue;
+            changed++; var pixel = new Point(index / 4 % 800, index / 4 / 800);
+            Assert(badges.Any(rect => rect.Contains(pixel)), "Step numbers changed artwork outside label bounds.");
+        }
+        Assert(changed > 0, "Enabling step numbers did not draw any labels.");
         Console.WriteLine("INFO Blueprint marker and artwork display " + evidence);
     }
     private static void BlueprintNavigationAndPreferences(MainWindow window, LordWorkspaceSession session, string root)
@@ -86,13 +97,13 @@ internal static partial class DesktopRegression
         Assert(((Point)Field(map, "center")!).Y > center.Y && CopyDocument(window).ToJson() == original, "Navigation moved document objects.");
         Assert(!(bool)Call(map, "BeginKeyboardPan", Key.S, ModifierKeys.Control)!, "View navigation intercepted Ctrl+S.");
         HpInput(window).Text = "retained-raw-field";
-        Call(editor, "SetDisplayOptions", new BlueprintDisplayOptions(1.5, 2));
+        Call(editor, "SetDisplayOptions", new BlueprintDisplayOptions(1.5, 2, false));
         Call(window, "SaveSettings", null, session.DataDirectory, Field(window, "artworkBindings"), null, true);
         var settings = new ConfigurationStore(Path.Combine(root,"settings.json")).Load().Values!;
         Assert(settings["BlueprintDisplay"]!["MarkerScale"]!.GetValue<double>() == 1.5 && HpInput(window).Text == "retained-raw-field", "Preferences were not persisted independently of editor drafts.");
         var reopened = ConfiguredWindow(Path.Combine(root, "settings.json"));
         var preferences = (BlueprintDisplayOptions)typeof(CastleEditor).GetProperty("DisplayOptions", Hidden)!.GetValue(Field(reopened, "CastlePane"))!;
-        Assert(preferences == new BlueprintDisplayOptions(1.5, 2), "Restart lost blueprint display preferences."); reopened.Close();
+        Assert(preferences == new BlueprintDisplayOptions(1.5, 2, false), "Restart lost blueprint display preferences."); reopened.Close();
         Assert(!CopyKey(editor, Key.W, ModifierKeys.None, true), "Navigation intercepted a text edit.");
     }
     private static void BlueprintHoverScaleLayout(MainWindow window, LordWorkspaceSession session, string root)

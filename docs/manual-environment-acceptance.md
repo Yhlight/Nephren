@@ -1,6 +1,6 @@
 # 当前候选版独立环境验收
 
-完整解压 `Nephren-0.3.0-preview.2-win-x64-acceptance.zip`。`application` 是完整应用，`runner` 是自包含验收程序，均不要求另装 .NET、游戏、FFmpeg 或 SDK。`baseline`（如果提供）仅用于旧版格式往返。运行系统自带 Windows PowerShell 5.1 或 PowerShell 7：
+完整解压 `Nephren-0.3.0-preview.3-win-x64-acceptance.zip`。`application` 是完整应用，`runner` 是自包含验收程序，均不要求另装 .NET、游戏、FFmpeg 或 SDK。`baseline`（如果提供）仅用于旧版格式往返。运行系统自带 Windows PowerShell 5.1 或 PowerShell 7：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-EnvironmentAcceptance.ps1
@@ -33,7 +33,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-EnvironmentAcceptan
 
 ## 更新、回退与 DPI
 
-1. 使用作品及配置副本，从 0.3.0-preview.1 更新至 preview.2，再回到 preview.1；保留旧程序、原始设置和恢复目录，不在唯一的真实作品上测试。自动往返结果只覆盖核心格式读写，仍需核对两个真实 EXE 的完整流程。
+1. 使用作品及配置副本，从 0.3.0-preview.2 更新至 preview.3，再回到 preview.2；保留旧程序、原始设置和恢复目录，不在唯一的真实作品上测试。自动往返结果只覆盖核心格式读写，仍需核对两个真实 EXE 的完整流程。
 2. 分别在 100%、150%、200% 缩放下验证主窗口、设置、恢复、头像和独立蓝图窗口。检查按钮可达、文字、列表拖动、双击、画布命中、全屏及停靠。
 3. 在缩放不同的显示器之间往返移动，切换最大化、还原、F11，保存并关闭重开。单显示器上的布局测试不能记为跨屏通过。
 

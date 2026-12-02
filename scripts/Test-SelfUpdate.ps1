@@ -18,6 +18,11 @@ $data=Join-Path $fixture '作品 数据'
 @{ DataDirectory=$data;WorkOffline=$true;CheckForUpdates=$false } | ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding utf8NoBOM
 $note=Join-Path $install '用户备注.txt'
 [IO.File]::WriteAllText($note,'Preserve this extra file during update')
+$fragmentDirectory = Join-Path $fixture 'blueprint-fragments'
+[IO.Directory]::CreateDirectory($fragmentDirectory) | Out-Null
+$fragmentFile = Join-Path $fragmentDirectory 'a565d9c835fb4da7b1e73b9821e964fa.nephren-fragment'
+[IO.File]::WriteAllText($fragmentFile, '{"version":1,"name":"保留片段","fragment":{"version":1,"source":"fixture","pauseDelay":100,"frames":[{"itemType":25,"tilePositionOfsets":[5050],"shouldPause":false}],"miscItems":[]}}')
+$fragmentHash = (Get-FileHash -LiteralPath $fragmentFile -Algorithm SHA256).Hash
 $info=Get-Content -LiteralPath (Join-Path $package 'build-info.json') -Raw | ConvertFrom-Json
 $main=$null; $helper=$null; $restarted=$null
 try {
@@ -55,6 +60,7 @@ try {
         if(-not $target.StartsWith($install+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase) -or (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $line.Substring(0,64)) { throw 'Installed file verification failed.' }
     }
     if([IO.File]::ReadAllText($note) -ne 'Preserve this extra file during update' -or -not [IO.Directory]::Exists($plan.BackupDirectory)) { throw 'Update lost the previous program or an extra file.' }
+    if((Get-FileHash -LiteralPath $fragmentFile -Algorithm SHA256).Hash -ne $fragmentHash) { throw 'Update changed the saved blueprint fragment library.' }
     $watch.Restart()
     do {
         $restarted=Get-Process -Name Nephren -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $install 'Nephren.exe') } | Select-Object -First 1

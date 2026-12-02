@@ -122,7 +122,12 @@ internal static partial class DesktopRegression
                    ("Update UI preserves channel choices and provides reachable settings routes", UpdateUiChannels),
                    ("Blueprint keyboard routes pan without middle-click focus and never nudge implicitly", BlueprintKeyboardFocusRoutes),
                    ("Blueprint keyboard routes work immediately in the detached window", BlueprintDetachedKeyboardRoutes),
-                   ("Blueprint rendering keeps construction steps in hover tips without tint work", BlueprintLightweightRendering) })
+                   ("Blueprint rendering keeps construction steps in hover tips without tint work", BlueprintLightweightRendering),
+                   ("Blueprint batch sorting and filtered timeline use original step indices", BlueprintTimelineEditing),
+                   ("Blueprint transform previews recover, confirm and undo in both windows", BlueprintTransformEditing),
+                   ("Blueprint fragment library renders, searches and inserts shared fragments", BlueprintFragmentEditing),
+                   ("Blueprint step numbers avoid clutter, preserve artwork and meet render budget", BlueprintStepNumberBudget),
+                   ("Updates show translated rate limits and retain verified cached releases", UpdateRateLimitUi) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

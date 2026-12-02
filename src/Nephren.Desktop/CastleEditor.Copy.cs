@@ -25,7 +25,7 @@ public partial class CastleEditor
     private PasteDraft? pasteDraft;
     private CastleFragment? pasteFragment;
     private CastlePastePreview? pastePreview;
-    internal bool HasPlacementDraft => brushDraft is not null || pasteDraft is not null;
+    internal bool HasPlacementDraft => brushDraft is not null || pasteDraft is not null || transformDraft is not null;
 
     private void CopySelectionClick(object sender, RoutedEventArgs e) => Run(CopySelection);
     private void PasteSelectionClick(object sender, RoutedEventArgs e) => Run(BeginPaste);
@@ -42,10 +42,16 @@ public partial class CastleEditor
         string? source = CastleClipboard.Read();
         if (source is null) { Message?.Invoke(this, "剪贴板没有蓝图选区，请先在画布或时间轴选择并复制。"); return; }
         var fragment = CastleFragment.Parse(source);
+        BeginPasteFragment(fragment);
+    }
+    private void BeginPasteFragment(CastleFragment fragment)
+    {
+        if (document is null) return;
         if (!ResolveBrushDraft()) return;
+        fragment = fragment.Normalize();
         SelectDefaultTool();
         pasteFragment = fragment;
-        pasteDraft = new(source, Math.Clamp(stepIndex + 1, 0, steps.Count), hover);
+        pasteDraft = new(fragment.ToJson(), InsertIndex, hover);
         Map.SetPasteMode(true);
         ShowPasteDraft();
         Map.Focus();
@@ -72,6 +78,7 @@ public partial class CastleEditor
         PlacementCommit.Content = "放置选区";
         PlacementCommit.IsEnabled = pastePreview?.CanPaste == true;
         PlacementBar.Visibility = Visibility.Visible;
+        TransformActions.Visibility = Visibility.Visible;
         Map.SetStagedPlacement(pastePreview is { } preview ? new("粘贴选区", preview.Cells,
             preview.Problems.SelectMany(item => item.Cells).Distinct().ToArray(), problem, preview.Steps, Markers: preview.Markers) : null);
         PendingChanged?.Invoke(this, EventArgs.Empty);
@@ -115,6 +122,12 @@ public partial class CastleEditor
             else Run(CommitPasteDraft);
             return true;
         }
+        if (transformDraft is not null && key is Key.Escape or Key.Enter)
+        {
+            if (key == Key.Escape) { Map.CancelGesture(); CancelPlacement(); }
+            else Run(CommitTransformDraft);
+            return true;
+        }
         if (modifiers == ModifierKeys.Alt && key is Key.Left or Key.Right or Key.Up or Key.Down &&
             !NavigationInputBlocked(Keyboard.FocusedElement as DependencyObject, false))
         {
@@ -124,6 +137,7 @@ public partial class CastleEditor
                 var origin = draft.Target ?? new CastleCell(50,50);
                 UpdatePasteTarget(new(origin.X + x, origin.Y + y)); return true;
             }
+            if (transformDraft is { } transformed) { UpdateTransformTarget(new(transformed.Target.X + x, transformed.Target.Y + y)); return true; }
             if (selection.Count + selectedMarkers.Count > 0)
             { Run(() => Translate(x, y, selection, selectedMarkers)); return true; }
         }
@@ -135,5 +149,7 @@ public partial class CastleEditor
         ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+C";
         ContextActions.Add(menu, "粘贴选区…", PasteSelectionClick, document is not null);
         ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+V";
+        ContextActions.Add(menu, "旋转 / 镜像选区…", TransformSelectionClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft);
+        ContextActions.Add(menu, "保存为片段…", SaveFragmentClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft);
     }
 }

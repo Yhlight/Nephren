@@ -6,6 +6,21 @@ namespace Nephren.Desktop;
 
 public sealed partial class CastleCanvas
 {
+    internal ImageSource CreateThumbnail(Size size)
+    {
+        Measure(size); Arrange(new Rect(size));
+        var cells = steps.SelectMany(step => step.Offsets.SelectMany(offset => CastleCatalog.Footprint(step.Type, CastleCell.FromOffset(offset)).Select(tile => tile.Cell)))
+            .Concat(markers.Select(marker => CastleCell.FromOffset(marker.Offset))).Where(cell => cell.IsInterior).ToArray();
+        if (cells.Length > 0)
+        {
+            int left = cells.Min(cell => cell.X), right = cells.Max(cell => cell.X), bottom = cells.Min(cell => cell.Y), top = cells.Max(cell => cell.Y);
+            center = new((left + right + 1) / 2d, (bottom + top + 1) / 2d);
+            cellSize = Math.Clamp(Math.Min((size.Width - 12) / (right - left + 3), (size.Height - 12) / (top - bottom + 3)), 1, 40);
+        }
+        var drawing = new DrawingGroup { ClipGeometry = new RectangleGeometry(new Rect(size)) };
+        using (var context = drawing.Open()) OnRender(context);
+        drawing.Freeze(); var image = new DrawingImage(drawing); image.Freeze(); return image;
+    }
     private BlueprintDisplayOptions displayOptions = new();
     internal void SetDisplayOptions(BlueprintDisplayOptions options)
     {

@@ -7,13 +7,13 @@ namespace Nephren.Desktop;
 
 public partial class CastleEditor
 {
-    private sealed record CanvasDraft(BrushDraft? Brush, int Index, string? Delay, PasteDraft? Paste = null);
+    private sealed record CanvasDraft(BrushDraft? Brush, int Index, string? Delay, PasteDraft? Paste = null, TransformDraft? Transform = null);
     public event EventHandler? PendingChanged;
     internal void CancelWorkspaceDraft() => CancelPlacement();
     internal bool HasPendingEdits => document is not null && (HasPlacementDraft || PauseDelay.Text.Trim() != displayedDelay);
 
     internal string CaptureDraft() => !HasPendingEdits ? "" : JsonSerializer.Serialize(new CanvasDraft(brushDraft, stepIndex,
-        PauseDelay.Text.Trim() == displayedDelay ? null : PauseDelay.Text, pasteDraft));
+        PauseDelay.Text.Trim() == displayedDelay ? null : PauseDelay.Text, pasteDraft, transformDraft));
 
     internal static bool CanReadRecoveryDraft(string source)
     {
@@ -21,6 +21,7 @@ public partial class CastleEditor
         if (draft is null) return false;
         if (draft.Brush is { } brush && (brush.Steps is null || brush.Steps.Any(step=>step is null || step.Offsets is null))) return false;
         if (draft.Paste is { } paste) _ = CastleFragment.Parse(paste.Fragment);
+        if (draft.Transform is { } transform) { _ = CastleFragment.Parse(transform.Fragment); _ = CastleFragment.Parse(transform.Source); if (transform.Steps is null || transform.Markers is null) return false; }
         return true;
     }
 
@@ -40,12 +41,17 @@ public partial class CastleEditor
             pasteDraft = paste with { InsertIndex = Math.Clamp(paste.InsertIndex, 0, steps.Count) };
             ShowPasteDraft();
         }
+        if (draft.Transform is { } transform)
+        {
+            brushDraft = null; pasteDraft = null; pasteFragment = null;
+            transformDraft = transform; Map.SetPasteMode(true); ShowTransformDraft();
+        }
     }
 
     internal bool ResolveBrushDraft()
     {
         if (!HasPlacementDraft) return true;
-        var answer = WorkspaceMessageBox.Show(Window.GetWindow(this), "当前有尚未确认的绘图或粘贴草稿。\n\n是：提交草稿并继续\n否：舍弃草稿并继续\n取消：返回编辑",
+        var answer = WorkspaceMessageBox.Show(Window.GetWindow(this), "当前有尚未确认的绘图、粘贴或变换。\n\n是：确认并继续\n否：舍弃并继续\n取消：返回编辑",
             "处理绘图草稿", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
         if (answer == MessageBoxResult.Cancel) return false;
         if (answer == MessageBoxResult.No) { CancelPlacement(); return true; }
@@ -56,11 +62,12 @@ public partial class CastleEditor
     private void CommitBrushDraft()
     {
         if (pasteDraft is not null) { CommitPasteDraft(); return; }
+        if (transformDraft is not null) { CommitTransformDraft(); return; }
         if (brushDraft is not { } draft) return;
         if (Map.IsDragging) throw new InvalidOperationException("请先松开鼠标，再提交绘图草稿。");
         if (draft.Steps.SelectMany(step => step.Offsets).Any(offset => !CastleCell.FromOffset(offset).IsInterior || occupancy.ContainsKey(CastleCell.FromOffset(offset))))
             throw new InvalidDataException("绘图草稿与当前布局冲突，请调整或取消。");
-        int index = document!.InsertSteps(stepIndex + 1, draft.Steps);
+        int index = document!.InsertSteps(InsertIndex, draft.Steps);
         CancelPlacement();
         Navigate(index);
     }

@@ -6,20 +6,19 @@ namespace Nephren.Core;
 
 public sealed record UpdateRelease(string Version, string Notes, Uri Page, Uri Download, string Sha256, long Bytes);
 
-public sealed class GitHubUpdates(HttpClient client)
+public sealed class GitHubUpdates(HttpClient client, string? cacheDirectory = null, Func<DateTimeOffset>? now = null)
 {
+    private readonly UpdateChecker checker = new(client, cacheDirectory, now);
     public const string ReleasesPage = "https://github.com/Yhlight/Nephren/releases";
     public const long MaxDownloadBytes = 256L * 1024 * 1024;
     public async Task<UpdateRelease?> CheckAsync(string currentVersion, bool includePrerelease, CancellationToken cancellation = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/Yhlight/Nephren/releases?per_page=100");
-        request.Headers.UserAgent.ParseAdd("Nephren-Updater/1.0");
-        request.Headers.Accept.ParseAdd("application/vnd.github+json");
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation);
-        response.EnsureSuccessStatusCode();
-        byte[] bytes = await ReadBounded(response.Content, 2 * 1024 * 1024, cancellation);
-        return SelectRelease(bytes, currentVersion, includePrerelease);
+        var result = await CheckDetailedAsync(currentVersion, includePrerelease, false, cancellation);
+        if (result.Problem is not null && !result.FromCache) throw new IOException(result.Problem);
+        return result.Release;
     }
+    public Task<UpdateCheckResult> CheckDetailedAsync(string currentVersion, bool includePrerelease, bool manual = false, CancellationToken cancellation = default) =>
+        checker.CheckAsync(currentVersion, includePrerelease, manual, cancellation);
     public static UpdateRelease? SelectRelease(ReadOnlyMemory<byte> json, string currentVersion, bool includePrerelease)
     {
         var current = ReleaseVersion.Parse(currentVersion);
@@ -77,7 +76,7 @@ public sealed class GitHubUpdates(HttpClient client)
         }
         catch { if (created) File.Delete(destination); throw; }
     }
-    private static async Task<byte[]> ReadBounded(HttpContent content, int limit, CancellationToken cancellation)
+    internal static async Task<byte[]> ReadBounded(HttpContent content, int limit, CancellationToken cancellation)
     {
         await using var source = await content.ReadAsStreamAsync(cancellation); using var target = new MemoryStream();
         byte[] buffer = new byte[8192]; int read;

@@ -94,6 +94,6 @@ internal static partial class DesktopRegression
             samples.Add(watch.Elapsed.TotalMilliseconds);
         }
         samples.Sort();
-        Console.WriteLine("PERF "+JsonSerializer.Serialize(new { blueprintView="hover-only",steps=steps.Length,visible,medianDrawMs=samples[samples.Count/2],maxDrawMs=samples[^1] }));
+        Console.WriteLine("PERF "+JsonSerializer.Serialize(new { blueprintView="step-numbers",steps=steps.Length,visible,medianDrawMs=samples[samples.Count/2],maxDrawMs=samples[^1] }));
     }
 }

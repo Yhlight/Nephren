@@ -75,6 +75,7 @@ public partial class MainWindow : Window
         libraryOrders = new(settings.LibraryOrders ?? [],StringComparer.OrdinalIgnoreCase);
         InitializeComponent();
         CastlePane.SetDisplayOptions(settings.BlueprintDisplay ?? new());
+        CastlePane.SetFragmentLibrary(new CastleFragmentLibrary(Path.Combine(Path.GetDirectoryName(settingsPath)!, "blueprint-fragments")));
         LibraryList.ContextMenu = new ContextMenu();
         LibraryFiles.ContextMenu = new ContextMenu();
         libraryPane = new WorkspacePane(LibraryToggle, LibraryPane, LibrarySplitter, "领主库", LibraryColumn, LibrarySplitterColumn);

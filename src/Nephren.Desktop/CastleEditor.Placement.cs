@@ -147,6 +147,9 @@ public partial class CastleEditor
         pasteDraft = null;
         pasteFragment = null;
         pastePreview = null;
+        transformDraft = null;
+        transformPreview = null;
+        TransformActions.Visibility = Visibility.Collapsed;
         Map.SetPasteMode(false);
         PlacementBar.Visibility = Visibility.Collapsed;
         Map.SetStagedPlacement(null);
@@ -205,7 +208,7 @@ public partial class CastleEditor
             SelectSteps([], stepIndex);
         }
         else if (placement.Steps is { Count: > 0 } stepsToPlace)
-            Navigate(document!.InsertSteps(stepIndex + 1, stepsToPlace, placement.Replaced));
+            Navigate(document!.InsertSteps(InsertIndex, stepsToPlace, placement.Replaced));
     }
 
     private static bool SupportsBrushDraft(CastleTool tool) =>

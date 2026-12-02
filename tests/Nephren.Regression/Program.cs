@@ -24,6 +24,11 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Static updates share persistent cache, release channels, ETags and API fallback", UpdateFeedChecks.CacheAndFallback),
+    ("Update rate limits survive restart, preserve cached releases and honor cancellation", UpdateFeedChecks.RateLimits),
+    ("Blueprint batch moves preserve order, metadata, connectivity and pause bounds", BlueprintEditingChecks.Ordering),
+    ("Blueprint transforms preserve gates, stair heights, reserved areas and one-step undo", BlueprintEditingChecks.Transforms),
+    ("Blueprint fragment library persists, shares and isolates malformed files", BlueprintEditingChecks.Library),
     ("Updates select semantic versions, release channels and trusted assets", UpdateChecks.Versions),
     ("Updates verify downloaded bytes, cancellation and existing-file protection", UpdateChecks.Downloads),
     ("Updates reject corrupt, duplicate, device and traversing package paths", UpdateChecks.Packages),

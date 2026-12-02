@@ -3,4 +3,5 @@
   <Project Path="src/Nephren.Desktop/Nephren.Desktop.csproj" />
   <Project Path="tests/Nephren.Regression/Nephren.Regression.csproj" />
   <Project Path="tests/Nephren.Desktop.Regression/Nephren.Desktop.Regression.csproj" />
+  <Folder Name="/tools/"><Project Path="tools/Nephren.UpdateFeed/Nephren.UpdateFeed.csproj" /></Folder>
 </Solution>
