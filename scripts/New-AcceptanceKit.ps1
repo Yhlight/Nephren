@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$PackageDirectory, [Parameter(Mandatory)][string]$OutputDirectory, [string]$BaselineDirectory)
+param([Parameter(Mandatory)][string]$PackageDirectory, [Parameter(Mandatory)][string]$OutputDirectory, [string]$BaselineDirectory, [string]$ReviewEvidenceDirectory)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -19,6 +19,9 @@ try {
 Copy-Item -LiteralPath $package -Destination (Join-Path $output 'application') -Recurse
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Invoke-EnvironmentAcceptance.ps1') -Destination $output
 Copy-Item -LiteralPath (Join-Path $repo 'docs/manual-environment-acceptance.md') -Destination (Join-Path $output 'manual-acceptance.md')
+if ($ReviewEvidenceDirectory) {
+    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ReviewEvidenceDirectory).Path -Destination (Join-Path $output 'review-evidence') -Recurse
+}
 $runner = Join-Path $output 'runner'
 $coreProject = Join-Path $repo 'tests/Nephren.Regression'
 $lockPath = Join-Path $coreProject 'packages.lock.json'

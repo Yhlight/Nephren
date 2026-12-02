@@ -133,7 +133,14 @@ internal static partial class DesktopRegression
                    ("Blueprint pointer transactions default to marquee and reject cell-edge jitter",BlueprintPointerTransactions),
                    ("Blueprint target insertion preserves independent construction anchors",BlueprintTargetInsertion),
                    ("Blueprint quick tools and editor preferences preserve document content",BlueprintQuickToolsPreferences),
-                   ("Blueprint stable step layers avoid hover layout rebuilds and match snapshots",BlueprintStableStepLayers) })
+                   ("Blueprint stable step layers avoid hover layout rebuilds and match snapshots",BlueprintStableStepLayers),
+                   ("Blueprint revision Ctrl drag retains the complete selected group",BlueprintRevisionControlDrag),
+                   ("Blueprint revision scaled marker hits agree with painted stacking",BlueprintRevisionScaledHit),
+                   ("Blueprint revision focus centers solid occupied bounds without zoom",BlueprintRevisionFocusBounds),
+                   ("Blueprint revision target sorting requires a completed click",BlueprintRevisionTargetClicks),
+                   ("Blueprint revision Escape cancels drafts before leaving focus mode",BlueprintRevisionEscapePriority),
+                   ("Blueprint revision timeline click collapses selection after the drag threshold",BlueprintRevisionTimelineClick),
+                   ("Blueprint revision file opening retains tool search and favorite scope",BlueprintRevisionToolScope) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

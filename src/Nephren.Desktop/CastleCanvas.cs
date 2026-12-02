@@ -15,6 +15,8 @@ public sealed class CastleGesture(CastleCell start, IReadOnlyList<CastleCell> ce
     public IReadOnlyList<CastleCell> Cells { get; } = cells;
     public CastleCell End => Cells[^1];
     public ModifierKeys Modifiers { get; } = modifiers;
+    internal CastleHit? StartHit { get; init; }
+    internal ModifierKeys? ReleaseModifiers { get; set; }
 }
 
 public sealed partial class CastleCanvas : FrameworkElement
@@ -54,7 +56,8 @@ public sealed partial class CastleCanvas : FrameworkElement
     private Point pointerStart;
     private bool passedDragThreshold, spacePan;
     private CastleGestureKind pointerKind;
-    internal Func<CastleCell,bool>? IsSelectionAt { get; set; }
+    private CastleHit pointerHit;
+    internal Func<CastleHit,bool>? IsSelectionAt { get; set; }
     private readonly List<CastleCell> dragCells = [];
     private IReadOnlyList<CastleStep> steps = [];
     private IReadOnlyList<CastleMarker> markers = [];
@@ -204,6 +207,15 @@ public sealed partial class CastleCanvas : FrameworkElement
     public void CenterOn(CastleCell cell)
     {
         center = new Point(cell.X + 0.5, cell.Y + 0.5);
+        RefreshView();
+    }
+
+    internal void CenterOnBounds(IEnumerable<CastleCell> cells)
+    {
+        var points = cells.ToArray();
+        if (points.Length == 0) return;
+        center = new Point((points.Min(cell => cell.X) + points.Max(cell => cell.X) + 1) / 2d,
+            (points.Min(cell => cell.Y) + points.Max(cell => cell.Y) + 1) / 2d);
         RefreshView();
     }
 
@@ -407,7 +419,7 @@ public sealed partial class CastleCanvas : FrameworkElement
             return;
         }
         if (Tool?.Kind == CastleToolKind.Select && passedDragThreshold && pointerKind==CastleGestureKind.Move && dragStart is { IsInterior: true } source && dragCells[^1] != source &&
-            PlanMove?.Invoke(new CastleGesture(source, dragCells, dragModifiers)) is { } movement)
+            PlanMove?.Invoke(new CastleGesture(source, dragCells, dragModifiers, CastleGestureKind.Move) { StartHit = pointerHit }) is { } movement)
         {
             DrawPlacement(drawing, movement);
             return;
@@ -539,6 +551,7 @@ public sealed partial class CastleCanvas : FrameworkElement
         if (e.ChangedButton == MouseButton.Left && dragStart is CastleCell start)
         {
             var gesture = FinishPointerGesture(e.GetPosition(this));
+            gesture.ReleaseModifiers = Keyboard.Modifiers;
             ReleaseMouseCapture();
             Gesture?.Invoke(this, gesture);
         }
@@ -556,7 +569,7 @@ public sealed partial class CastleCanvas : FrameworkElement
         dragStart = null;
         dragCells.Clear();
         panStart = null;
-        Cursor = Cursors.Cross;
+        Cursor = spacePan ? Cursors.Hand : Cursors.Cross;
         InvalidateVisual();
     }
 

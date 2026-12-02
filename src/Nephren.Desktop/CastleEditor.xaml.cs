@@ -150,9 +150,9 @@ public partial class CastleEditor : UserControl
 
     private void SelectDefaultTool()
     {
-        ToolSearch.Text=""; ToolPage.SelectedIndex=0; RefreshToolList();
         toolSections["编辑"].IsExpanded = true;
-        ToolList.SelectedItem=ToolList.Items.OfType<ToolItem>().First(item=>item.Tool.Id==0);
+        UpdateSelectedTool(new ToolItem(CastleCatalog.Find(0)!,toolSections["编辑"],artwork,mosques));
+        RefreshToolList();
     }
 
     public void ShowDocument(CastleDocument? value)
@@ -161,6 +161,8 @@ public partial class CastleEditor : UserControl
         if (ReferenceEquals(document, value)) return;
         CancelOrderTarget();
         CancelPlacement();
+        Map.CancelGesture();
+        CancelTimelinePointer();
         ClearTimelineFilters();
         ClearMergeAreas();
         if (document is not null)
@@ -190,6 +192,8 @@ public partial class CastleEditor : UserControl
     private void DocumentChanged(object? sender, EventArgs e)
     {
         CancelOrderTarget();
+        Map.CancelGesture();
+        CancelTimelinePointer();
         ClearMergeAreas();
         RefreshDocument();
         if (brushDraft is not null) ShowBrushDraft([], null);
@@ -368,15 +372,19 @@ public partial class CastleEditor : UserControl
         if (keep.step is not null)
         {
             markerIndex = null;
-            SelectSteps([keep.index], keep.index);
-            Map.CenterOn(CastleCell.FromOffset(keep.step.Offsets[0]));
+            SelectSteps([keep.index], keep.index, []);
+            FocusSelection();
         }
     }
 
     private void CellChanged(object? sender, CastleCell? cell)
     {
         hover = cell;
-        if(orderSelection is not null) UpdateOrderTarget(cell,Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        if(orderSelection is not null)
+        {
+            if(cell is null) Map.CancelGesture();
+            UpdateOrderTarget(cell,Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        }
         if (pasteDraft is not null) UpdatePasteTarget(cell);
         if (transformDraft is not null) UpdateTransformTarget(cell);
         MapStatus.Text = cell is CastleCell here ? $"X {here.X:00}  ·  Y {here.Y:00}" : "滚轮缩放 · 中键平移";
@@ -477,7 +485,12 @@ public partial class CastleEditor : UserControl
 
     private void CanvasGesture(object? sender, CastleGesture gesture)
     {
-        if(orderSelection is not null) { CommitOrderTarget(gesture.Start,gesture.Modifiers.HasFlag(ModifierKeys.Shift)); return; }
+        if(orderSelection is not null)
+        {
+            if(gesture.Kind==CastleGestureKind.Click || gesture.Kind is null && gesture.Start==gesture.End)
+                CommitOrderTarget(gesture.Start,(gesture.ReleaseModifiers ?? gesture.Modifiers).HasFlag(ModifierKeys.Shift));
+            return;
+        }
         if (document is null || !gesture.Start.IsInterior || Map.Tool is not { } tool)
             return;
         if (pasteDraft is not null)
@@ -498,7 +511,7 @@ public partial class CastleEditor : UserControl
                 case CastleToolKind.Building or CastleToolKind.Tiles or CastleToolKind.Stairs or CastleToolKind.Marker:
                     PlaceNew(tool, gesture); break;
                 case CastleToolKind.Delete or CastleToolKind.FloodDelete or CastleToolKind.DeleteMarker:
-                    DeleteAt(tool.Kind, gesture.Start);
+                    DeleteAt(tool.Kind, GestureHit(gesture));
                     break;
             }
         });
@@ -510,6 +523,7 @@ public partial class CastleEditor : UserControl
         CastleCell start = gesture.Start;
         CastleCell end = gesture.End;
         bool control = gesture.Modifiers.HasFlag(ModifierKeys.Control);
+        bool click = gesture.Kind==CastleGestureKind.Click || gesture.Kind is null && start==end;
         if (gesture.Kind==CastleGestureKind.Marquee || gesture.Kind is null && start != end && gesture.Modifiers.HasFlag(ModifierKeys.Shift))
         {
             int left = Math.Min(start.X, end.X), right = Math.Max(start.X, end.X);
@@ -531,30 +545,33 @@ public partial class CastleEditor : UserControl
             var inArea = ShowMarkers.IsChecked == true ? markers.Select((marker, index) => (marker, index))
                 .Where(item => item.marker.Offset is >= 0 and <= 9999 && mergeAreas.Any(bounds => bounds.Contains(CastleCell.FromOffset(item.marker.Offset))))
                 .Select(item => item.index).ToArray() : [];
-            SelectSteps(range, range.Length == 0 ? stepIndex : range.Max(), inArea);
+            SelectSteps(control ? selection.Union(range).ToArray() : range,
+                range.Length == 0 ? stepIndex : range.Max(), control ? selectedMarkers.Union(inArea).ToArray() : inArea);
             Message?.Invoke(this, $"已框选 {range.Length} 个完整步骤、{inArea.Length} 个标记。Ctrl+C 复制；Ctrl+Shift 拖动追加区域。墙组按整步复制。");
             return;
         }
         if (!control)
             ClearMergeAreas();
-        int marker = ShowMarkers.IsChecked == true ? FindMarker(start) : -1;
+        var hit = GestureHit(gesture);
+        int marker = hit.Marker;
         if (marker >= 0)
         {
             var chosen = selectedMarkers.Contains(marker) || control ? selectedMarkers.ToHashSet() : [];
-            if (control && start == end && !chosen.Add(marker)) chosen.Remove(marker); else chosen.Add(marker);
+            if (control && click && !chosen.Add(marker)) chosen.Remove(marker); else chosen.Add(marker);
             var chosenSteps = selectedMarkers.Contains(marker) || control ? selection.ToHashSet() : [];
             if (start != end) Translate(end.X - start.X, end.Y - start.Y, chosenSteps, chosen);
             markerIndex = chosen.Count == 1 && chosenSteps.Count == 0 ? chosen.Single() : null;
             SelectSteps(chosenSteps, stepIndex, chosen);
             return;
         }
-        if (!TryGetShownStep(start, out int index))
+        int index = hit.Step;
+        if (index < 0)
         {
             markerIndex = null;
             SelectSteps([], stepIndex);
             return;
         }
-        var selected = SelectionForDrag(index, control);
+        var selected = SelectionForDrag(index, control, click);
         var withMarkers = selection.Contains(index) || control ? selectedMarkers.ToHashSet() : [];
         if (start != end && selected.Count > 0)
             Translate(end.X - start.X, end.Y - start.Y, selected, withMarkers);
@@ -562,9 +579,10 @@ public partial class CastleEditor : UserControl
         SelectSteps(selected, index, withMarkers);
     }
 
-    private void DeleteAt(CastleToolKind kind, CastleCell start)
+    private void DeleteAt(CastleToolKind kind, CastleHit hit)
     {
-        int marker = ShowMarkers.IsChecked == true ? FindMarker(start) : -1;
+        CastleCell start = hit.Cell;
+        int marker = hit.Marker;
         if (marker >= 0 && kind is CastleToolKind.Delete or CastleToolKind.DeleteMarker)
         {
             document!.DeleteMarker(marker);
@@ -572,7 +590,8 @@ public partial class CastleEditor : UserControl
             SelectSteps([], stepIndex);
             return;
         }
-        if (kind == CastleToolKind.DeleteMarker || !TryGetShownStep(start, out int index))
+        int index = hit.Step;
+        if (kind == CastleToolKind.DeleteMarker || index < 0)
             return;
         int type = steps[index].Type;
         if (kind == CastleToolKind.Delete)
@@ -612,16 +631,6 @@ public partial class CastleEditor : UserControl
                 return true;
         }
         return false;
-    }
-
-    private int FindMarker(CastleCell cell)
-    {
-        if (markerIndex is int selected && markers[selected].Offset == cell.Offset)
-            return selected;
-        for (int index = markers.Count - 1; index >= 0; index--)
-            if (markers[index].Offset == cell.Offset)
-                return index;
-        return -1;
     }
 
     private void PauseChanged(object sender, RoutedEventArgs e)
@@ -686,20 +695,33 @@ public partial class CastleEditor : UserControl
 
     private void TimelineMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if(orderSelection is not null) { UpdateOrderTargetIndex(TimelineRow(e.OriginalSource),Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)); CommitCurrentOrderTarget(); e.Handled=true; return; }
+        timelineSelectionPointer=null;
+        if(orderSelection is not null)
+        {
+            BeginTimelineOrderPointer(e.GetPosition(Timeline),TimelineRow(e.OriginalSource));
+            UpdateOrderTargetIndex(TimelineRow(e.OriginalSource),Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            e.Handled=true;
+            return;
+        }
         dragStart = e.GetPosition(Timeline);
         timelineDrag = TimelineRow(e.OriginalSource);
-        if (timelineDrag is int row && selection.Count > 1 && selection.Contains(row)) e.Handled = true;
+        if (timelineDrag is int row && selection.Count > 1 && selection.Contains(row) && Keyboard.Modifiers==ModifierKeys.None)
+        {
+            BeginTimelineSelectionPointer(dragStart,row);
+            Timeline.Focus();
+            e.Handled = true;
+        }
     }
 
     private void TimelineMouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || timelineDrag is not int from)
+        if (orderSelection is not null || e.LeftButton != MouseButtonState.Pressed || timelineDrag is not int from)
             return;
         Vector distance = e.GetPosition(Timeline) - dragStart;
         if (Math.Abs(distance.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(distance.Y) < SystemParameters.MinimumVerticalDragDistance)
             return;
         timelineDrag = null;
+        timelineSelectionPointer=null;
         var indexes = selection.Contains(from) ? selection.Order().ToArray() : [from];
         DragDrop.DoDragDrop(Timeline, new DataObject("NephrenCastleSteps", indexes), DragDropEffects.Move);
     }
@@ -739,9 +761,7 @@ public partial class CastleEditor : UserControl
         var cells = step.Offsets.Where(offset => offset is >= 0 and <= 9999)
             .SelectMany(offset => CastleCatalog.Footprint(step.Type, CastleCell.FromOffset(offset)))
             .Where(tile => !tile.Reserved).Select(tile => tile.Cell).ToArray();
-        if (cells.Length > 0)
-            Map.CenterOn(new CastleCell((cells.Min(cell => cell.X) + cells.Max(cell => cell.X)) / 2,
-                (cells.Min(cell => cell.Y) + cells.Max(cell => cell.Y)) / 2));
+        Map.CenterOnBounds(cells);
     }
 
     private int? TimelineRow(object origin) => origin is DependencyObject node &&

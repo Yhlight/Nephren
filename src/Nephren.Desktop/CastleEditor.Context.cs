@@ -22,19 +22,20 @@ public partial class CastleEditor
         CastleCell? hit = e.CursorLeft >= 0 ? Map.GetCell(Mouse.GetPosition(Map)) : hover;
         if (hit is { IsInterior: true } cell)
         {
-            if (TryGetShownStep(cell, out int index))
+            var content = e.CursorLeft >= 0 ? Map.HitTestContent(Mouse.GetPosition(Map)) : Map.HitTestCell(cell);
+            int marker = content.Marker;
+            if (marker < 0 && content.Step is >= 0 and var index)
             {
-                if (!selection.Contains(index) && !selectedMarkers.Contains(FindMarker(cell))) { markerIndex = null; SelectSteps([index], index); }
+                if (!selection.Contains(index)) { markerIndex = null; SelectSteps([index], index); }
                 preferredMergeType = steps[index].Type;
                 ContextActions.Add(menu,"使用此工具",(_,_)=>SampleTool(index),CastleCatalog.Find(steps[index].Type is >=181 and <=186 ? 36 : steps[index].Type) is not null);
                 ContextActions.Add(menu, "定位此施工步骤", (_, _) => FocusStep(index));
                 ContextActions.Add(menu, CastleCatalog.IsTileGroup(steps[index].Type) || steps[index].Type == 98 ? "删除这一格" : "删除此建筑",
                     (_, _) => Run(() => active.DeleteSteps(new HashSet<int> { index }, new HashSet<int> { cell.Offset })));
             }
-            int marker = ShowMarkers.IsChecked == true ? FindMarker(cell) : -1;
             if (marker >= 0)
             {
-                if (!selectedMarkers.Contains(marker) && !selection.Any(index => steps[index].Offsets.Any(offset => CastleCatalog.Footprint(steps[index].Type, CastleCell.FromOffset(offset)).Any(tile => tile.Cell == cell))))
+                if (!selectedMarkers.Contains(marker))
                 { markerIndex = marker; SelectSteps([], stepIndex); }
                 ContextActions.Add(menu, "删除此标记", (_, _) => Run(() => active.DeleteMarker(marker)));
             }

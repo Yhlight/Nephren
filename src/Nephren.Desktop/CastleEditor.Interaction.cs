@@ -15,16 +15,36 @@ public partial class CastleEditor
     private bool suppressFollowSelection;
     internal bool HasActiveInteraction => orderSelection is not null || HasPlacementDraft || Map.IsDragging;
     private Window? interactionWindow;
-    private void StopInteractionOnDeactivate(object? sender,EventArgs e) { CancelOrderTarget(); Map.CancelGesture(); Map.EndSpacePan(); }
+    private void StopInteractionOnDeactivate(object? sender,EventArgs e) { CancelOrderTarget(); CancelTimelinePointer(); Map.CancelGesture(); Map.EndSpacePan(); }
     private void InitializeInteraction()
     {
         Loaded+=(_,_)=> { interactionWindow=Window.GetWindow(this); if(interactionWindow is not null) interactionWindow.Deactivated+=StopInteractionOnDeactivate; };
         PreviewKeyUp+=(_,e)=> { if(e.Key==Key.Space) Map.EndSpacePan(); if(orderSelection is not null && e.Key is Key.LeftShift or Key.RightShift) UpdateOrderTargetIndex(orderTargetIndex,false); };
-        Unloaded+=(_,_)=> { if(interactionWindow is not null) interactionWindow.Deactivated-=StopInteractionOnDeactivate; interactionWindow=null; CancelOrderTarget(); Map.CancelGesture(); Map.EndSpacePan(); };
-        Timeline.MouseMove+=(_,e)=> { if(orderSelection is not null) UpdateOrderTargetIndex(TimelineRow(e.OriginalSource),Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)); };
+        Unloaded+=(_,_)=> { if(interactionWindow is not null) interactionWindow.Deactivated-=StopInteractionOnDeactivate; interactionWindow=null; CancelOrderTarget(); CancelTimelinePointer(); Map.CancelGesture(); Map.EndSpacePan(); };
+        Timeline.MouseMove+=(_,e)=>
+        {
+            if(orderSelection is null) return;
+            TrackTimelineOrderPointer(e.GetPosition(Timeline));
+            UpdateOrderTargetIndex(TimelineRow(e.OriginalSource),Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        };
+        Timeline.MouseLeave+=(_,_)=> { orderTimelinePointer=null; timelineSelectionPointer=null; };
+        Timeline.PreviewMouseLeftButtonUp+=(_,e)=>
+        {
+            if(orderSelection is not null)
+            {
+                FinishTimelineOrderPointer(e.GetPosition(Timeline),TimelineRow(e.OriginalSource),Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+                e.Handled=true;
+            }
+            else if(timelineSelectionPointer is not null)
+            {
+                if(Keyboard.Modifiers==ModifierKeys.None) FinishTimelineSelectionPointer(e.GetPosition(Timeline),TimelineRow(e.OriginalSource));
+                timelineSelectionPointer=null; timelineDrag=null;
+                e.Handled=true;
+            }
+        };
     }
-    private bool IsSelectedAt(CastleCell cell) => ShowMarkers.IsChecked==true && selectedMarkers.Contains(FindMarker(cell)) ||
-        TryGetShownStep(cell,out int index) && selection.Contains(index);
+    private bool IsSelectedAt(CastleHit hit) => hit.Marker >= 0 ? selectedMarkers.Contains(hit.Marker) : selection.Contains(hit.Step);
+    private CastleHit GestureHit(CastleGesture gesture) => gesture.StartHit ?? Map.HitTestCell(gesture.Start);
     internal bool HandleInteractionKey(Key key,ModifierKeys modifiers,DependencyObject? source)
     {
         if(document is null) return false;
@@ -34,7 +54,9 @@ public partial class CastleEditor
         if(key==Key.Escape)
         {
             if(orderSelection is not null) { CancelOrderTarget(); return true; }
-            if(Map.CancelGesture()) { if(HasPlacementDraft) CancelPlacement(); return true; }
+            bool canceledGesture=Map.CancelGesture();
+            if(HasPlacementDraft) { CancelPlacement(); return true; }
+            if(canceledGesture) return true;
             if(focusMode) { ToggleFocusMode(); return true; }
         }
         if(orderSelection is not null)
@@ -54,20 +76,23 @@ public partial class CastleEditor
     }
     private void FocusSelection()
     {
-        var cells=selection.SelectMany(index=>steps[index].Offsets.Select(CastleCell.FromOffset))
-            .Concat(selectedMarkers.Select(index=>CastleCell.FromOffset(markers[index].Offset))).ToArray();
-        if(cells.Length>0) Map.CenterOn(new((cells.Min(c=>c.X)+cells.Max(c=>c.X))/2,(cells.Min(c=>c.Y)+cells.Max(c=>c.Y))/2));
+        var cells=selection.SelectMany(index=>steps[index].Offsets.Where(offset=>offset is >=0 and <=9999)
+                .SelectMany(offset=>CastleCatalog.Footprint(steps[index].Type,CastleCell.FromOffset(offset)))
+                .Where(tile=>!tile.Reserved).Select(tile=>tile.Cell))
+            .Concat(selectedMarkers.Select(index=>CastleCell.FromOffset(markers[index].Offset)));
+        Map.CenterOnBounds(cells);
     }
     private void BeginOrderTarget()
     {
         if(document is null || selection.Count==0 || !ResolveBrushDraft()) return;
         CancelOrderTarget(); orderSelection=selection.ToHashSet(); orderTargetIndex=null;
+        timelineDrag=null;
         PlacementBar.Visibility=Visibility.Visible; TransformActions.Visibility=Visibility.Collapsed;
         PlacementCommit.Content="调整顺序"; PlacementCommit.IsEnabled=false;
         PlacementStatus.Text=$"已锁定 {orderSelection.Count} 个施工步骤。点击目标插到之后；Shift 点击插到之前。";
         PlacementProblem.Visibility=Visibility.Collapsed; Map.SetPasteMode(true);
     }
-    private void UpdateOrderTarget(CastleCell? cell,bool before) => UpdateOrderTargetIndex(cell is {} here && TryGetShownStep(here,out int index) ? index : null,before);
+    private void UpdateOrderTarget(CastleCell? cell,bool before) => UpdateOrderTargetIndex(cell is {} here && Map.HitTestCell(here).Step is >=0 and var index ? index : null,before);
     private void UpdateOrderTargetIndex(int? index,bool before)
     {
         if(orderSelection is null || document is null || orderTargetIndex==index && orderBefore==before && orderPreview is not null) return;
@@ -77,6 +102,7 @@ public partial class CastleEditor
         PlacementStatus.Text=index is int value ? $"将所选 {orderSelection.Count} 个步骤移到第 {value+1} 步{(before?"之前":"之后")}" : "指向画布建筑或时间轴步骤，选择插入目标。";
         PlacementCommit.IsEnabled=orderPreview?.CanMove==true;
         PlacementProblem.Text=orderPreview?.Problem ?? "";
+        PlacementProblem.Foreground=(System.Windows.Media.Brush)FindResource("Error");
         PlacementProblem.Visibility=orderPreview?.Problem is not null ? Visibility.Visible : Visibility.Collapsed;
     }
     private void CommitOrderTarget(CastleCell cell,bool before) { UpdateOrderTarget(cell,before); CommitCurrentOrderTarget(); }
@@ -89,6 +115,7 @@ public partial class CastleEditor
     {
         if(orderSelection is null) return;
         orderSelection=null; orderTargetIndex=null; orderPreview=null;
+        orderTimelinePointer=null;
         Map.SetOrderTarget(null); Map.SetPasteMode(false); PlacementBar.Visibility=Visibility.Collapsed;
     }
     private bool AddOrderTargetActions(ContextMenu menu)

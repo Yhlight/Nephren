@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([switch]$VerifyOnly, [string]$BaselineCoreAssembly)
+param([switch]$VerifyOnly, [string]$BaselineCoreAssembly, [string]$ReviewEvidenceDirectory)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -45,6 +45,11 @@ try {
     $runRoot = Join-Path $outputRoot ('.release-' + [guid]::NewGuid().ToString('N'))
     $logs = Join-Path $runRoot 'validation'
     New-Item -ItemType Directory -Path $logs -Force | Out-Null
+    if ($ReviewEvidenceDirectory) {
+        $ReviewEvidenceDirectory = (Resolve-Path -LiteralPath $ReviewEvidenceDirectory).Path
+        if (-not (Test-Path -LiteralPath $ReviewEvidenceDirectory -PathType Container)) { throw 'Review evidence must be a directory.' }
+        Copy-Item -LiteralPath $ReviewEvidenceDirectory -Destination (Join-Path $logs 'review-evidence') -Recurse
+    }
     $steps = [System.Collections.Generic.List[object]]::new()
     $lockPaths = @(
         'src/Nephren.Core/packages.lock.json', 'src/Nephren.Desktop/packages.lock.json',
@@ -145,7 +150,7 @@ try {
         '--', '--package', $unpacked, $commit, $version, '--evidence', (Join-Path $logs 'package-smoke')) -RequireCases
     Invoke-DotnetStep '08-library-repeat' @('run', '--project', 'tests/Nephren.Desktop.Regression', '-c', 'Release', '--no-build', '--no-restore',
         '--', '--package', $unpacked, $commit, $version, '--scenario', 'library', '--repeat', '20', '--evidence', (Join-Path $logs 'package-smoke')) -RequireCases
-    & (Join-Path $PSScriptRoot 'Test-SelfUpdate.ps1') -PackageDirectory $unpacked -EvidenceDirectory (Join-Path $logs 'self-update') -BaselineDirectory (Join-Path $outputRoot 'Nephren-0.3.0-preview.4-win-x64')
+    & (Join-Path $PSScriptRoot 'Test-SelfUpdate.ps1') -PackageDirectory $unpacked -EvidenceDirectory (Join-Path $logs 'self-update') -BaselineDirectory (Join-Path $outputRoot 'Nephren-0.3.0-preview.5-win-x64')
     $steps.Add([pscustomobject]@{ name='09-self-update';exitCode=0;passedCases=1;log='self-update/self-update-result.json' })
     $info.validation.steps = @($steps.ToArray())
     $info.validation.packageStartup = 'passed: offline first startup, behavior sample, blueprint sample, public help, recovery center, configuration, protected corrupt configuration, ignored recovery startup, library double-click and keyboard opening'
@@ -167,8 +172,8 @@ try {
     [IO.File]::Move("$stagedZip.sha256", "$finalZip.sha256")
     [IO.Directory]::Move($logs, "$finalDirectory-validation")
     $kit = Join-Path $runRoot "$packageName-acceptance"
-    $baselineVersion = if ($null -ne $releasePolicy) { $releasePolicy.previousVersion.version } else { '0.3.0-preview.4' }
-    & (Join-Path $PSScriptRoot 'New-AcceptanceKit.ps1') -PackageDirectory $finalDirectory -OutputDirectory $kit -BaselineDirectory (Join-Path $outputRoot "Nephren-$baselineVersion-win-x64")
+    $baselineVersion = if ($null -ne $releasePolicy) { $releasePolicy.previousVersion.version } else { '0.3.0-preview.5' }
+    & (Join-Path $PSScriptRoot 'New-AcceptanceKit.ps1') -PackageDirectory $finalDirectory -OutputDirectory $kit -BaselineDirectory (Join-Path $outputRoot "Nephren-$baselineVersion-win-x64") -ReviewEvidenceDirectory $ReviewEvidenceDirectory
     foreach ($directory in @($kit, "$finalDirectory-acceptance")) {
         if (-not [IO.Path]::GetFullPath($directory).StartsWith([IO.Path]::GetFullPath($outputRoot) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Acceptance move escaped the artifact root.' }
     }

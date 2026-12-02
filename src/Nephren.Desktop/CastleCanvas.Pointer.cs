@@ -7,8 +7,9 @@ public sealed partial class CastleCanvas
     internal void BeginPointerGesture(Point point,ModifierKeys modifiers)
     {
         pointerStart=point; passedDragThreshold=false; dragStart=CellAt(point); dragModifiers=modifiers;
+        pointerHit=HitTestContent(point);
         pointerKind=Tool?.Kind!=CastleToolKind.Select ? CastleGestureKind.Draw :
-            modifiers.HasFlag(ModifierKeys.Shift) || IsSelectionAt?.Invoke(dragStart.Value)!=true ? CastleGestureKind.Marquee : CastleGestureKind.Move;
+            modifiers.HasFlag(ModifierKeys.Shift) || IsSelectionAt?.Invoke(pointerHit)!=true ? CastleGestureKind.Marquee : CastleGestureKind.Move;
         dragCells.Clear(); dragCells.Add(dragStart.Value);
     }
     internal void TrackPointerGesture(Point point)
@@ -23,6 +24,6 @@ public sealed partial class CastleCanvas
     {
         TrackPointerGesture(point);
         return new(dragStart!.Value,dragCells.ToArray(),dragModifiers,
-            pointerKind==CastleGestureKind.Draw ? pointerKind : passedDragThreshold ? pointerKind : CastleGestureKind.Click);
+            pointerKind==CastleGestureKind.Draw ? pointerKind : passedDragThreshold ? pointerKind : CastleGestureKind.Click) { StartHit = pointerHit };
     }
 }

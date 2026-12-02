@@ -49,13 +49,8 @@ public sealed partial class CastleCanvas
             ClearMarkerHover();
             return;
         }
-        if (showMarkers)
-        {
-            Point pointer = Mouse.GetPosition(this);
-            var hit = markers.Where(marker => marker.Offset is >= 0 and <= 9999 && MarkerBounds(marker).Contains(pointer))
-                .OrderBy(marker => (CellRect(CastleCell.FromOffset(marker.Offset)).TopLeft - pointer).LengthSquared).FirstOrDefault();
-            if (hit is not null) cell = CastleCell.FromOffset(hit.Offset);
-        }
+        var hit = HitTestContent(Mouse.GetPosition(this));
+        if (hit.Marker >= 0) cell = CastleCell.FromOffset(markers[hit.Marker].Offset);
         var target = hoverBuildings.GetValueOrDefault(cell, new MarkerHoverTarget(0, cell));
         if (target.Type == 0 && (!showMarkers || markers.Count == 0))
         {

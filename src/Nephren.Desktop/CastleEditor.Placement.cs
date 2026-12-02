@@ -216,23 +216,25 @@ public partial class CastleEditor
 
     private CastlePlacement? PlanMove(CastleGesture gesture)
     {
-        if (ShowMarkers.IsChecked == true && FindMarker(gesture.Start) is >= 0 and var marker)
+        var hit = GestureHit(gesture);
+        if (hit.Marker is >= 0 and var marker)
         {
             var chosen = selectedMarkers.Contains(marker) ? selectedMarkers.ToHashSet() : new HashSet<int> { marker };
             return PlanStepMove(gesture.End.X - gesture.Start.X, gesture.End.Y - gesture.Start.Y,
                 selectedMarkers.Contains(marker) ? selection.ToHashSet() : new HashSet<int>(), chosen);
         }
-        if (!TryGetShownStep(gesture.Start, out int index))
+        int index = hit.Step;
+        if (index < 0)
             return null;
         var selected = SelectionForDrag(index, gesture.Modifiers.HasFlag(ModifierKeys.Control));
         return selected.Count == 0 ? null : PlanStepMove(gesture.End.X - gesture.Start.X, gesture.End.Y - gesture.Start.Y, selected,
             selection.Contains(index) ? selectedMarkers.ToHashSet() : null);
     }
 
-    private HashSet<int> SelectionForDrag(int index, bool control)
+    private HashSet<int> SelectionForDrag(int index, bool control, bool click = false)
     {
         var selected = control || selection.Contains(index) ? selection.ToHashSet() : [];
-        if (!selected.Add(index) && control)
+        if (!selected.Add(index) && control && click)
             selected.Remove(index);
         return selected;
     }
