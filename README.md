@@ -1,6 +1,6 @@
 # Nephren
 
-当前源码版本：**0.2.0-rc.2**。属性与行为直接展示全部分组和槽位，仅保留更多称号折叠；精简说明、统一术语，并核查购买阈值与防御兵力分配。范围仍为 Windows x64 离线创作、文件交换及已记录游戏基线。[下载已发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/rc2-validation.md) · [字段研究](docs/lord-behavior-research.md)
+当前源码版本：**0.2.0-rc.3**。统一头像画笔入口，整理配置备份与恢复界面、设置入口和帮助；核查资源建筑的人口与数量条件并统一说明。范围仍为 Windows x64 离线创作、文件交换及已记录游戏基线。[下载已发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/rc3-validation.md) · [资源建筑研究](docs/industry-behavior-research.md)
 
 Nephren 是《要塞：十字军东征决定版》的 Windows AI 编辑器。可以离线编辑领主行为和城堡蓝图、制作头像、导入和导出领主。连接自己的游戏安装后，可读取默认模板和原版素材。已验证的兼容性基线为游戏 V2.8.2（Steam Build 24816905）和官方编辑器 V1.11（Steam Build 24595650）。
 

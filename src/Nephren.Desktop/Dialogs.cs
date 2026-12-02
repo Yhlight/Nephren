@@ -383,6 +383,7 @@ internal sealed class CloneWindow : EditorDialog
 internal sealed class SettingsWindow : EditorDialog
 {
     internal Action<Window>? ConfigurationRequested { get; set; }
+    internal Action<Window>? RecoveryRequested { get; set; }
     private readonly Button saveSettings;
     private readonly TextBlock configurationNote;
     internal void SetConfigurationStatus(string message,bool canSave)
@@ -463,6 +464,8 @@ internal sealed class SettingsWindow : EditorDialog
         Panel.Children.Add(environment);
         var configuration=new Button { Content="配置备份与恢复…",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,5,0,5) };
         configuration.Click+=(_,_)=>ConfigurationRequested?.Invoke(this); Panel.Children.Add(configuration);
+        var recovery = new Button { Content="恢复中心…", HorizontalAlignment=HorizontalAlignment.Left, Margin=new Thickness(0,5,0,5) };
+        recovery.Click += (_,_) => RecoveryRequested?.Invoke(this); Panel.Children.Add(recovery);
         configurationNote=AddNote();
         if (manageStorage is not null)
         {
@@ -793,7 +796,7 @@ internal sealed class ValidationWindow : EditorDialog
     private StackPanel IndustryPanel(IndustryReport industry)
     {
         var panel = new StackPanel { Margin = new Thickness(9, 4, 9, 8) };
-        AddNote(panel).Text = $"规则依据 {IndustryAnalysis.GameVersion} · 地图未检查";
+        AddNote(panel).Text = "满足人口与数量条件后，建造还需要资源、工人和合适的位置。";
         foreach (var preview in industry.Previews)
         {
             var heading = new TextBlock { Margin = new Thickness(0, 9, 0, 0), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
@@ -806,7 +809,7 @@ internal sealed class ValidationWindow : EditorDialog
             if (preview.HopsDetail is { } hops)
             {
                 var details = new TextBlock { Text = hops, Style = (Style)FindResource("MutedLabel"), Margin = new Thickness(8, 3, 0, 4) };
-                panel.Children.Add(new Expander { Header = "啤酒花计数规则", Content = details, Margin = new Thickness(0, 5, 0, 0) });
+                panel.Children.Add(details);
             }
         }
         return panel;

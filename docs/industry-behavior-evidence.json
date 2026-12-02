@@ -1,0 +1,849 @@
+{
+  "gameVersion": "V2.8.2",
+  "gameSteamBuild": "24816905",
+  "nativeSha256": "FBCB93195FC7EFCA9BDAC5204852EFDD76F9818F59A6711750D77C9CEF2831E2",
+  "method": "Isolated calls to unchanged native predicates with private runtime fixtures",
+  "evidence": [
+    {
+      "industry": "wood",
+      "predicateRva": "0x2e1e0",
+      "length": 197,
+      "codeSha256": "A5672D3E2C65B2702B69D1B8547F3B7F22D09099B2D6FD58855A21A900DD478B",
+      "thresholdWord": 20,
+      "capWord": 26,
+      "buildingType": 3
+    },
+    {
+      "industry": "quarry",
+      "predicateRva": "0x2e0d0",
+      "length": 180,
+      "codeSha256": "F5947E478E59035825B57034F60ED9642FB3F9BAEAF5E6092EDBA7FC735451FE",
+      "thresholdWord": 21,
+      "capWord": 24,
+      "buildingType": 20
+    },
+    {
+      "industry": "iron",
+      "predicateRva": "0x2dc80",
+      "length": 162,
+      "codeSha256": "A629B8129FC3777F207CBA30CA0FE39F89E2D6909F8A3BFFF2E56206AC3366E8",
+      "thresholdWord": 22,
+      "capWord": 25,
+      "buildingType": 5
+    },
+    {
+      "industry": "pitch",
+      "predicateRva": "0x2df10",
+      "length": 162,
+      "codeSha256": "452432F2E43C308DFDE14BA838D4E786D2BCE9517426297E3833074259788183",
+      "thresholdWord": 23,
+      "capWord": 27,
+      "buildingType": 6
+    }
+  ],
+  "cases": [
+    {
+      "industry": "wood",
+      "threshold": 0,
+      "cap": 0,
+      "population": 100,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": -1,
+      "cap": 10,
+      "population": 100,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 0,
+      "population": 9,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 0,
+      "population": 10,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 1,
+      "population": 10,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 0,
+      "population": 100,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 1,
+      "population": 100,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 2,
+      "population": 9,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 2,
+      "population": 10,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 3,
+      "population": 19,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 3,
+      "population": 20,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 2,
+      "population": 100,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 4,
+      "population": 29,
+      "existing": 3,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 4,
+      "population": 30,
+      "existing": 3,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 25,
+      "cap": 0,
+      "population": 15,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 25,
+      "cap": 0,
+      "population": 16,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 25,
+      "cap": 0,
+      "population": 24,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 25,
+      "cap": 0,
+      "population": 25,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 25,
+      "cap": 2,
+      "population": 24,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 25,
+      "cap": 2,
+      "population": 25,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 0,
+      "population": 10,
+      "existing": 0,
+      "woodCondition": 0,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 0,
+      "population": 10,
+      "existing": 0,
+      "woodCondition": 1,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 3,
+      "population": 20,
+      "existing": 2,
+      "woodCondition": 1,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 4,
+      "population": 30,
+      "existing": 3,
+      "woodCondition": 30,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 4,
+      "population": 30,
+      "existing": 3,
+      "woodCondition": 31,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 6,
+      "population": 50,
+      "existing": 5,
+      "woodCondition": 30,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 6,
+      "population": 50,
+      "existing": 5,
+      "woodCondition": 31,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 7,
+      "population": 60,
+      "existing": 6,
+      "woodCondition": 90,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "wood",
+      "threshold": 10,
+      "cap": 7,
+      "population": 60,
+      "existing": 6,
+      "woodCondition": 91,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "quarry",
+      "threshold": 0,
+      "cap": 0,
+      "population": 100,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": -1,
+      "cap": 10,
+      "population": 100,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 0,
+      "population": 9,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 0,
+      "population": 10,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 1,
+      "population": 10,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 0,
+      "population": 100,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 1,
+      "population": 100,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 2,
+      "population": 9,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 2,
+      "population": 10,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 3,
+      "population": 19,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 3,
+      "population": 20,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 2,
+      "population": 100,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 4,
+      "population": 29,
+      "existing": 3,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": 10,
+      "cap": 4,
+      "population": 30,
+      "existing": 3,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "quarry",
+      "threshold": 25,
+      "cap": 0,
+      "population": 15,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": 25,
+      "cap": 0,
+      "population": 16,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "quarry",
+      "threshold": 25,
+      "cap": 0,
+      "population": 24,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "quarry",
+      "threshold": 25,
+      "cap": 0,
+      "population": 25,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "quarry",
+      "threshold": 25,
+      "cap": 2,
+      "population": 24,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "quarry",
+      "threshold": 25,
+      "cap": 2,
+      "population": 25,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "iron",
+      "threshold": 0,
+      "cap": 0,
+      "population": 100,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": -1,
+      "cap": 10,
+      "population": 100,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 0,
+      "population": 9,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 0,
+      "population": 10,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 1,
+      "population": 10,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 0,
+      "population": 100,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 1,
+      "population": 100,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 2,
+      "population": 9,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 2,
+      "population": 10,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 3,
+      "population": 19,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 3,
+      "population": 20,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 2,
+      "population": 100,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 4,
+      "population": 29,
+      "existing": 3,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 10,
+      "cap": 4,
+      "population": 30,
+      "existing": 3,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "iron",
+      "threshold": 25,
+      "cap": 0,
+      "population": 15,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 25,
+      "cap": 0,
+      "population": 16,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 25,
+      "cap": 0,
+      "population": 24,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 25,
+      "cap": 0,
+      "population": 25,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "iron",
+      "threshold": 25,
+      "cap": 2,
+      "population": 24,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "iron",
+      "threshold": 25,
+      "cap": 2,
+      "population": 25,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "pitch",
+      "threshold": 0,
+      "cap": 0,
+      "population": 100,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": -1,
+      "cap": 10,
+      "population": 100,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 0,
+      "population": 9,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 0,
+      "population": 10,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 1,
+      "population": 10,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 0,
+      "population": 100,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 1,
+      "population": 100,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 2,
+      "population": 9,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 2,
+      "population": 10,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 3,
+      "population": 19,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 3,
+      "population": 20,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 2,
+      "population": 100,
+      "existing": 2,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 4,
+      "population": 29,
+      "existing": 3,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 10,
+      "cap": 4,
+      "population": 30,
+      "existing": 3,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "pitch",
+      "threshold": 25,
+      "cap": 0,
+      "population": 15,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 25,
+      "cap": 0,
+      "population": 16,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 25,
+      "cap": 0,
+      "population": 24,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 25,
+      "cap": 0,
+      "population": 25,
+      "existing": 0,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    },
+    {
+      "industry": "pitch",
+      "threshold": 25,
+      "cap": 2,
+      "population": 24,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": false
+    },
+    {
+      "industry": "pitch",
+      "threshold": 25,
+      "cap": 2,
+      "population": 25,
+      "existing": 1,
+      "woodCondition": 100,
+      "allowsBuilding": true
+    }
+  ],
+  "actualGameMatchTested": false,
+  "woodConditionMeaning": "Internal map resource condition; not asserted to be a tree count"
+}

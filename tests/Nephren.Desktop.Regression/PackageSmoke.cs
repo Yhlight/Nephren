@@ -84,7 +84,7 @@ internal static partial class PackageSmoke
                         ?? throw new IOException("Packaged public entry is missing: "+scenario);
                     ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
                     nint help = WaitForPublicDialog(process,scenario switch { "support"=>"Nephren 帮助与环境","recovery"=>"Nephren 恢复中心",_=>"Nephren 配置备份与恢复" },
-                        scenario switch { "support"=>"环境检查","recovery"=>"还原备份与版本",_=>null });
+                        scenario switch { "support"=>"环境检查","recovery"=>"导入备份",_=>null });
                     if (!PostMessage(help,0x0010,0,0)) throw new IOException("Cannot close packaged help.");
                 }
                 if (!PostMessage(window, 0x0010, 0, 0)) throw new IOException("Cannot close packaged Nephren.");
@@ -142,7 +142,7 @@ internal static partial class PackageSmoke
                 try
                 {
                     var help = AutomationElement.FromHandle(found);
-                    bool ready=expectedTab is null ? help.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"配置原始备份")) is not null :
+                    bool ready=expectedTab is null ? help.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"当前配置路径")) is not null :
                         help.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem),new PropertyCondition(AutomationElement.NameProperty,expectedTab))) is not null;
                     if(ready && help.Current.IsEnabled) return found;
                 }

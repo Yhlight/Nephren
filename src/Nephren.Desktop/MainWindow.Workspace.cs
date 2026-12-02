@@ -517,7 +517,7 @@ public partial class MainWindow
         if (issues.Count == 0) return true;
         if (issues.Any(issue => issue.Inspection.Status == WaveStatus.Invalid))
             throw new InvalidDataException("以下音频结构损坏，请在媒体页替换或移除：\n" + string.Join("\n", issues.Select(issue => issue.File.Path + " · " + issue.Inspection.Description)));
-        if (WorkspaceMessageBox.Show(DialogOwner, "以下音频尚未验证，完整输出前需要转换为标准格式。\n" +
+        if (WorkspaceMessageBox.Show(DialogOwner, "以下音频需要转换为游戏使用的 PCM 格式。\n" +
                 string.Join("\n", issues.Select(issue => issue.File.Path)) + "\n\n是否转换后继续？转换会暂存为一次可撤销的作品修改。",
                 "规范化音频", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK) return false;
         LordPane.StopMediaPreview();
@@ -651,7 +651,7 @@ public partial class MainWindow
         {
             var report = IndustryAnalysis.Analyze(lord, castle);
             Add(report.Issues, "产业检查", null);
-            IndustryPreviews.Children.Add(new TextBlock { Text = $"产业规则 {IndustryAnalysis.GameVersion} · 地图未检查", Style = (Style)FindResource("MutedLabel") });
+            IndustryPreviews.Children.Add(new TextBlock { Text = "产业建设条件", Style = (Style)FindResource("MutedLabel") });
             foreach (var preview in report.Previews)
             {
                 var button = new Button { Content = preview.Name + " · " + preview.Summary, Style = (Style)FindResource("QuietButton"), HorizontalContentAlignment = HorizontalAlignment.Left,

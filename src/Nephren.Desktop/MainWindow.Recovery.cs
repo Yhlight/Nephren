@@ -8,14 +8,17 @@ namespace Nephren.Desktop;
 public partial class MainWindow
 {
     private async void RecoveryClick(object sender,RoutedEventArgs e) => await ShowRecoveryAsync();
-    private async Task ShowRecoveryAsync()
+    private async void SettingsRecovery(Window owner) => await ShowRecoveryFromAsync(owner);
+    private Task ShowRecoveryAsync() => ShowRecoveryFromAsync(null);
+    private async Task ShowRecoveryFromAsync(Window? owner)
     {
         if (loading || OperationWindow.IsBusy || WorkspaceMessageBox.IsShowing) return;
         try
         {
             CheckpointBeforeOperation();
             var dialog = new RecoveryWindow(deployment.DataDirectory,WorkspaceCacheRoot,workspace);
-            if (DialogOwner.IsVisible) dialog.Owner = DialogOwner;
+            var recoveryOwner = owner ?? DialogOwner;
+            if (recoveryOwner.IsVisible) dialog.Owner = recoveryOwner;
             if (dialog.ShowDialog() != true || dialog.Request is not { } request) return;
             if (request.Kind == "file")
             {

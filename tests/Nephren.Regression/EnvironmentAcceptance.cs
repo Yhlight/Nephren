@@ -33,7 +33,7 @@ internal static class EnvironmentAcceptance
             Check("真实 ACL 拒绝写入与权限恢复", Acl);
             Check("旧配置复制迁移并保留未知字段", Configuration);
             if (baseline is not null && File.Exists(baseline)) Check("旧版配置及工作区往返：" + FileVersionInfo.GetVersionInfo(baseline).ProductVersion, path => PreviousWriter(path, baseline));
-            else results.Add(new("旧版配置及工作区往返", "未执行", "未提供 preview.14、preview.15 或 rc.1 的 Nephren.Core.dll。", 0));
+            else results.Add(new("旧版配置及工作区往返", "未执行", "未提供 preview.14、preview.15、rc.1 或 rc.2 的 Nephren.Core.dll。", 0));
             foreach (string name in new[] { "独立干净 Windows 无 .NET/游戏/FFmpeg", "真实普通账号完整流程", "100%/150%/200% 及跨显示器移动" })
                 results.Add(new(name, "未执行", "请按验收包操作表实测；本机夹具不代替此场景。", 0));
         }
@@ -151,7 +151,7 @@ internal static class EnvironmentAcceptance
         {
             var assembly = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
             string version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
-            Assert(version.StartsWith("0.2.0-preview.14+", StringComparison.Ordinal) || version.StartsWith("0.2.0-preview.15+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.1+", StringComparison.Ordinal), "兼容对照必须是 preview.14、preview.15 或 rc.1。");
+            Assert(version.StartsWith("0.2.0-preview.14+", StringComparison.Ordinal) || version.StartsWith("0.2.0-preview.15+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.1+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.2+", StringComparison.Ordinal), "兼容对照必须是 preview.14、preview.15、rc.1 或 rc.2。");
             Type type = assembly.GetType("Nephren.Core.LordWorkspaceSession")!;
             using (var previous = (IDisposable)type.GetMethod("Recover")!.Invoke(null, [workspace])!)
                 type.GetMethod("SetPendingState")!.Invoke(previous, ["older writer draft"]);

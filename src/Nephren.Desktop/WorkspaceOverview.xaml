@@ -34,7 +34,13 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Border Width="88" Height="88" Background="{StaticResource Raised}" CornerRadius="6" Margin="0,0,18,0" VerticalAlignment="Top">
-                            <Image x:Name="Portrait" Stretch="Uniform" AutomationProperties.Name="领主总览头像"/>
+                            <Grid>
+                                <Image x:Name="Portrait" Stretch="Uniform" AutomationProperties.Name="领主总览头像"/>
+                                <Button x:Name="PortraitEdit" Tag="avatar" Click="Action" Style="{StaticResource AvatarBrushButton}" AutomationProperties.Name="编辑总览头像">
+                                    <Path Data="{StaticResource AvatarBrushGeometry}" Width="16" Height="16" Stretch="Uniform"
+                                          Stroke="{StaticResource Text}" StrokeThickness="1.4" StrokeLineJoin="Round" />
+                                </Button>
+                            </Grid>
                         </Border>
                         <StackPanel Grid.Column="1">
                             <TextBlock x:Name="NameLabel" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap"/>

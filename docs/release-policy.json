@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.2.0-rc.2",
+  "version": "0.2.0-rc.3",
   "featureFreeze": true,
   "platform": "Windows x64",
   "scope": ["离线行为与城堡创作", "JSON 与领主 ZIP 文件交换", "工作区保存、恢复和备份"],
@@ -13,8 +13,8 @@
   },
   "unverified": ["独立干净 Windows", "普通账号完整人工流程", "跨显示器与多种 DPI 人工验收", "多人", "Extreme", "本轮 RC 实际游戏复测", "远程 CI"],
   "previousVersion": {
-    "version": "0.2.0-rc.1",
-    "zipSha256": "930C76552161E156AC17AA1C3DCF021E118D9D9969426194D1012FBEFF77AAC3",
+    "version": "0.2.0-rc.2",
+    "zipSha256": "03AB7070E958DDF0D36228483282818918217BD02E27D76AD7983CC8FA45190E",
     "userValidation": "pending"
   },
   "blockingIssues": []

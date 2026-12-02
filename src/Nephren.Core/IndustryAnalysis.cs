@@ -26,9 +26,10 @@ public static class IndustryAnalysis
         int?[] cycle = firstEmpty < 0 ? slots : slots[..firstEmpty];
         var previews = new[]
         {
-            Extraction(lord, "采石", "extract_stone_ratio", "max_quarries", firstLimit: 16),
+            Extraction(lord, "伐木场", "extract_wood_ratio", "max_woodcutters", wood: true),
+            Extraction(lord, "采石场", "extract_stone_ratio", "max_quarries", firstLimit: 16),
             Extraction(lord, "铁矿", "extract_iron_ratio", "max_mines"),
-            Extraction(lord, "沥青", PitchThreshold, "max_pitch_dugouts"),
+            Extraction(lord, "沥青坑", PitchThreshold, "max_pitch_dugouts"),
             FarmPreview(lord, cycle, farms)
         };
 
@@ -50,21 +51,20 @@ public static class IndustryAnalysis
         return new IndustryReport(previews, issues);
     }
 
-    private static IndustryPreview Extraction(LordDocument lord, string name, string thresholdField, string limitField, int? firstLimit = null)
+    private static IndustryPreview Extraction(LordDocument lord, string name, string thresholdField, string limitField, int? firstLimit = null, bool wood = false)
     {
         string path = $"lord.{thresholdField}";
         int? threshold = lord.Value(thresholdField);
         if (threshold is null)
-            return new IndustryPreview(name, "人口阈值待确认", "填写有效的人口阈值后可预览自动建设条件。", path);
+            return new IndustryPreview(name, "人口阈值无效", "填写有效的人口阈值后可预览建设条件。", path);
         if (threshold <= 0)
             return new IndustryPreview(name, "已停建", $"当前人口阈值为 {threshold}。设为正值后，AI 才会考虑自动建设。", path);
 
         int first = Math.Min(threshold.Value, firstLimit ?? threshold.Value);
         int? limit = lord.Value(limitField);
-        string details = limit is <= 1
-            ? $"上限 {limit}。已有一座后停止扩建，首座仍可尝试。"
-            : $"已有建筑时，当前人口 ÷ 已有数量的整数结果需达到 {threshold}。" +
-                (limit is int count ? $"已有数量还须小于 {count}。" : "数量上限待确认。");
+        string details = $"扩建须满足：人口 ÷ 已有数量 ≥ {threshold}，且已有数量小于上限。" +
+            (limit is int count ? $"上限 {count} 仅限制扩建，首座不受数量上限限制。" : "数量上限无效。") +
+            (wood ? "伐木场还受地图木材资源条件限制。" : "");
         return new IndustryPreview(name, $"已启用 · 人口达到 {first} 时可尝试首座", details, path);
     }
 
@@ -75,22 +75,22 @@ public static class IndustryAnalysis
             return new IndustryPreview("农场", "已停建 · 首槽为空", "把所需农场类型从首槽开始连续填写，即可依序循环。", path);
 
         string[] names = cycle.Select(value => farms.FirstOrDefault(option => option.Value == value)?.Label ??
-            (value is int id ? $"类型 {id}（待确认）" : "槽位待确认")).ToArray();
+            (value is int id ? $"未知类型 {id}" : "无效槽位")).ToArray();
         bool known = cycle.All(value => farms.Any(option => option.Value == value));
         int? limit = lord.Value("max_farms");
         int? threshold = lord.Value("people_to_farm_ratio");
         string expansion = limit is <= 1
             ? $"农场上限 {limit}。三类有计数后停止扩建。"
-            : (limit is int count ? $"扩建时三类合计须小于 {count}。" : "农场上限待确认。") + (threshold switch
+            : (limit is int count ? $"扩建时三类合计须小于 {count}。" : "农场上限无效。") + (threshold switch
             {
-                null => "人口阈值待确认。",
+                null => "人口阈值无效。",
                 <= 0 => "人口阈值不限制扩建。",
                 _ => $"当前人口 ÷ 三类合计的整数结果须达到 {threshold}。"
             });
         string details = $"小麦、苹果和奶牛农场合计为零时，AI 可直接尝试安排当前类型。{expansion}";
-        string hops = limit is int maximum ? $"当前轮换门槛为 {Math.Max(3, (maximum + 3L) / 4)} 座。" : "当前轮换门槛待确认。";
+        string hops = limit is int maximum ? $"当前轮换门槛为 {Math.Max(3, (maximum + 3L) / 4)} 座。" : "填写有效的农场上限后可计算轮换门槛。";
         hops = $"啤酒花单独计数。轮换门槛取 3 和农场上限除以 4 向上取整中的较大值。{hops}达到门槛后会尝试选择其他类型，单种啤酒花时仍可能继续选择啤酒花。";
-        return new IndustryPreview("农场", (known ? "循环 · " : "轮换待确认 · ") + string.Join(" → ", names), details, path, hops);
+        return new IndustryPreview("农场", (known ? "循环 · " : "含无效类型 · ") + string.Join(" → ", names), details, path, hops);
     }
 
     private static void CheckSupply(LordDocument lord, CastleDocument castle, int?[] cycle, bool cycleIsKnown, List<DocumentIssue> issues)

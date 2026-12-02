@@ -36,6 +36,7 @@ public partial class WorkspaceOverview : UserControl
         ContentPane.Visibility = session is not null ? Visibility.Visible : Visibility.Collapsed;
         if (session is null) return;
         NameLabel.Text = session.Name;
+        PortraitEdit.Visibility = session.IsCustom ? Visibility.Visible : Visibility.Collapsed;
         foreach (var control in new[] { MediaEdit, AvatarEdit, AvatarRemove, AvatarRestore, RenameLord, ExportLord })
         {
             control.IsEnabled = session.IsCustom;

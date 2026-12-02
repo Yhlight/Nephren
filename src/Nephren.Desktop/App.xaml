@@ -17,6 +17,7 @@
             <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#D5AF72" />
             <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#C09960" />
             <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#AB824C" />
+            <Geometry x:Key="AvatarBrushGeometry">M 6,9 L 12.7,1.3 C 13.4,0.6 14.4,0.6 15,1.3 C 15.6,1.9 15.6,2.9 14.9,3.6 L 8.2,10.4 Z M 6,9.1 C 3.2,8.5 2,10.2 2.2,12 C 2.4,13.2 1.5,14 0.7,14.3 C 3.3,15.6 6.4,14.3 7.2,12.5 C 7.7,11.3 7,9.8 6,9.1 Z</Geometry>
             <Style TargetType="Window">
                 <Setter Property="Foreground" Value="{StaticResource Text}" />
                 <Setter Property="Background" Value="{StaticResource Background}" />
@@ -89,6 +90,16 @@
                 </Setter>
             </Style>
             <Style TargetType="Button" BasedOn="{StaticResource KeyboardButton}" />
+            <Style x:Key="AvatarBrushButton" TargetType="Button" BasedOn="{StaticResource KeyboardButton}">
+                <Setter Property="Width" Value="29" />
+                <Setter Property="Height" Value="27" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Padding" Value="5,4" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Bottom" />
+                <Setter Property="Margin" Value="0,0,3,3" />
+                <Setter Property="ToolTip" Value="编辑头像" />
+            </Style>
             <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource KeyboardButton}">
                 <Setter Property="Background" Value="{StaticResource Accent}" />
                 <Setter Property="BorderBrush" Value="{StaticResource Accent}" />

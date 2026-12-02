@@ -42,7 +42,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
         ((Border)Content).Background = (System.Windows.Media.Brush)FindResource("Background");
         AddTitle("恢复中心");
         AddNote().Text = "选择记录恢复，或多选整理备份和启动提醒。";
-        var tabs = new TabControl { MinHeight = 260, MaxHeight = 420, Margin = new Thickness(0,9,0,9) };
+        var tabs = new TabControl { MinHeight = 150, MaxHeight = 420, Margin = new Thickness(0,9,0,9) };
         Panel.Children.Add(tabs);
         StackPanel Tab(string title)
         {
@@ -55,7 +55,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
         var actions = new WrapPanel(); drafts.Children.Add(actions);
         AddButton(actions,"刷新",RefreshRecords);
         backupRecord = AddButton(actions,"备份工作区…",BackupSelected);
-        restoreRecord = AddButton(actions,"恢复 / 迁移",RestoreSelected);
+        restoreRecord = AddButton(actions,"恢复所选记录",RestoreSelected);
         removeRecord = AddButton(actions,"移除记录…",RemoveSelected);
         var selectionTools=new WrapPanel(); drafts.Children.Add(selectionTools);
         records = List(drafts,140,"工作区恢复记录");
@@ -66,25 +66,27 @@ internal sealed partial class RecoveryWindow : EditorDialog
         unignoreRecord=AddButton(selectionTools,"恢复启动提醒",()=>ApplySelectedReminders(false));
         details = TextArea(drafts,105,"恢复记录与变更对比");
         var saved = Tab("已保存的历史");
-        AddNote(saved).Text = "选择历史版本，恢复整份作品或单个文件。";
+        AddNote(saved).Text = "整份恢复创建新作品；恢复单个文件写入当前作品，可撤销。";
         histories = List(saved,105,"已保存的历史版本");
         historyFiles = List(saved,100,"历史版本文件"); historyFiles.DisplayMemberPath = nameof(ArchivedWorkspaceFile.Path);
         var historyActions = new WrapPanel { Margin = new Thickness(0,4,0,0) }; saved.Children.Add(historyActions);
-        restoreHistory = AddButton(historyActions,"整份历史恢复为新作品",RestoreHistory);
-        restoreFile = AddButton(historyActions,active is null ? "先打开作品，才能恢复单个文件" : "所选文件恢复到当前作品「"+active.Name+"」",RestoreFile);
+        restoreHistory = AddButton(historyActions,"恢复为新作品",RestoreHistory);
+        restoreHistory.ToolTip = "使用下方名称创建新作品。";
+        restoreFile = AddButton(historyActions,"恢复所选文件",RestoreFile);
+        restoreFile.ToolTip = active is null ? "先打开目标作品，再选择历史文件。" : "恢复到当前作品「"+active.Name+"」。";
+        ToolTipService.SetShowOnDisabled(restoreFile,true);
+        AddNote(saved).Text = active is null ? "单文件恢复：尚未打开目标作品。" : "单文件恢复到："+active.Name;
         var trash = Tab("已删除的领主");
         deleted = List(trash,190,"已删除的领主"); deleted.DisplayMemberPath = nameof(ArchivedCustomLord.Name);
         restoreDeleted = AddButton(trash,"恢复为新作品",RestoreDeleted);
         AddNote(trash).Text = "输入新名称恢复领主。";
-        var backups = Tab("还原备份与版本");
-        AddButton(backups,"选择工作区备份…",SelectBackup);
-        backupInfo = AddNote(backups); backupInfo.Text = "选择 .nephren-backup 文件查看内容。";
-        restoreBackup = AddButton(backups,"还原已校验的备份",RestoreBackup);
-        AddNote(backups).Text = "支持恢复格式 1–3。工作区备份包含文件、媒体、草稿和撤销记录。";
-        var transactions = Tab("中断事务");
+        var backups = Tab("导入备份");
+        AddButton(backups,"选择备份文件…",SelectBackup);
+        backupInfo = AddNote(backups); backupInfo.Text = "未选择备份文件。";
+        restoreBackup = AddButton(backups,"恢复此备份",RestoreBackup);
+        var transactions = Tab("未完成的写入");
         transactionInfo = AddNote(transactions);
-        AddButton(transactions,"尝试恢复中断写入",RecoverTransactions);
-        AddNote(transactions).Text = "处理上次未完成的写入。";
+        AddButton(transactions,"恢复未完成写入",RecoverTransactions);
         AddButton(drafts,"打开选中记录所在目录",()=> { if (records.SelectedItem is WorkspaceRecoveryEntry entry) OpenFolder(entry.Directory); });
         AddLabel("恢复副本名称");
         name = new TextBox { Text = "恢复作品",Padding = new Thickness(7),Margin = new Thickness(0,4,0,5) };

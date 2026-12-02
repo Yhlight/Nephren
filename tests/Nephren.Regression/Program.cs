@@ -331,24 +331,28 @@ static void CheckIndustryPreview(string root)
     SetLordValues(lord, ("extract_stone_ratio", 25, null), ("max_quarries", 0, null),
         ("extract_iron_ratio", 6, null), ("max_mines", 2, null), ("extract_pitch_ratio", 0, null),
         ("max_farms", 17, null), ("people_to_farm_ratio", 4, null), ("farm_types", 32, 0), ("farm_types", 30, 2));
+    SetLordValues(lord, ("extract_wood_ratio", 10, null), ("max_woodcutters", 0, null));
+    string original = lord.ToJson();
     var report = IndustryAnalysis.Analyze(lord);
-    Assert(report.Previews.Count == 4, "The AIC-only report should cover all four industries.");
-    Assert(report.Previews[0].Summary.Contains("16") && report.Previews[0].Detail.Contains("上限 0"), "Quarry first-build exception was lost.");
-    Assert(report.Previews[1].Summary.Contains("6") && report.Previews[1].Detail.Contains("小于 2"), "Iron preview omitted the cap or threshold.");
-    Assert(report.Previews[2].Summary == "已停建", "An explicit zero should disable pitch extraction.");
-    Assert(report.Previews[3].Summary == "循环 · 苹果园" && report.Issues.Single().Path == "lord.farm_types[1]", "The farm rotation did not wrap at the first empty slot.");
-    Assert(report.Previews[3].Detail.Contains("三类合计") && report.Previews[3].HopsDetail?.Contains("5 座") == true, "Hops should have a separate, rounded-up threshold.");
+    Assert(report.Previews[0].Summary.Contains("10") && report.Previews[0].Detail.Contains("地图木材") && report.Previews[0].Detail.Contains("上限 0"), "Wood preview omitted its first-build exception or map constraint.");
+    Assert(lord.ToJson() == original, "Industry preview mutated input data.");
+    Assert(report.Previews.Count == 5, "The AIC-only report should cover all five industries.");
+    Assert(report.Previews[1].Summary.Contains("16") && report.Previews[1].Detail.Contains("上限 0"), "Quarry first-build exception was lost.");
+    Assert(report.Previews[2].Summary.Contains("6") && report.Previews[2].Detail.Contains("上限 2"), "Iron preview omitted the cap or threshold.");
+    Assert(report.Previews[3].Summary == "已停建", "An explicit zero should disable pitch extraction.");
+    Assert(report.Previews[4].Summary == "循环 · 苹果园" && report.Issues.Single().Path == "lord.farm_types[1]", "The farm rotation did not wrap at the first empty slot.");
+    Assert(report.Previews[4].Detail.Contains("三类合计") && report.Previews[4].HopsDetail?.Contains("5 座") == true, "Hops should have a separate, rounded-up threshold.");
 
     SetLordValues(lord, ("farm_types", 0, 0));
     report = IndustryAnalysis.Analyze(lord);
-    Assert(report.Previews[3].Summary.Contains("已停建") && report.Issues.Single().Path == "lord.farm_types[0]", "Empty first slot should stop the rotation.");
+    Assert(report.Previews[4].Summary.Contains("已停建") && report.Issues.Single().Path == "lord.farm_types[0]", "Empty first slot should stop the rotation.");
     SetLordValues(lord, ("farm_types", 31, 0), ("farm_types", 0, 2), ("max_farms", 0, null));
     report = IndustryAnalysis.Analyze(lord);
-    Assert(report.Previews[3].Summary == "循环 · 啤酒花农场" && report.Previews[3].HopsDetail?.Contains("3 座") == true &&
-        report.Previews[3].HopsDetail?.Contains("单种啤酒花时仍可能") == true, "Hops-only plans should retain the cycle and threshold exception.");
+    Assert(report.Previews[4].Summary == "循环 · 啤酒花农场" && report.Previews[4].HopsDetail?.Contains("3 座") == true &&
+        report.Previews[4].HopsDetail?.Contains("单种啤酒花时仍可能") == true, "Hops-only plans should retain the cycle and threshold exception.");
     SetLordValues(lord, ("farm_types", 999, 0), ("farm_types", 30, 1));
     report = IndustryAnalysis.Analyze(lord, CastleDocument.New());
-    Assert(report.Previews[3].Summary.Contains("待确认") && report.Issues.Count == 0, "Unknown farm values should not activate unverified supply advice.");
+    Assert(report.Previews[4].Summary.Contains("未知类型") && report.Issues.Count == 0, "Unknown farm values should not activate unverified supply advice.");
 }
 
 static void CheckIndustrySupply(string root)

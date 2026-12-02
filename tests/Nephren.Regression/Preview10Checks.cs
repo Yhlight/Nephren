@@ -59,7 +59,9 @@ internal static class Preview10Checks
         var report = EnvironmentDiagnostics.Inspect(request);
         Assert(report.SteamBuild == "123456" && report.NativeTemplates.Contains("尚未适配"),"Game build or native compatibility is incorrect.");
         Assert(report.Checks.Single(check=>check.Id == "native-templates").State == EnvironmentCheckState.Notice && report.Checks.Single(check=>check.Id == "castle-templates").State == EnvironmentCheckState.Notice,"File presence incorrectly claimed verified compatibility.");
-        Assert(report.Checks.Single(check=>check.Id == "converter").Detail.Contains("尚未验证"),"Converter presence incorrectly claimed executable compatibility.");
+        var converterCheck=report.Checks.Single(check=>check.Id == "converter");
+        Assert(converterCheck.State == EnvironmentCheckState.Notice && converterCheck.Remedy == "converter" && report.Paths["转码程序"] == converter,
+            "Converter discovery lost its configured path or incorrectly claimed executable compatibility.");
         var offline = EnvironmentDiagnostics.Inspect(request with { Offline = true });
         Assert(offline.Checks.Single(check=>check.Id == "game").Detail.Contains("离线"),"Offline mode was silently overridden.");
     }

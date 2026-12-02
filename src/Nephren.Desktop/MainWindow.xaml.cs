@@ -1006,7 +1006,7 @@ public partial class MainWindow : Window
         Run(() =>
         {
             var dialog = new SettingsWindow(gamePath ?? configuredGamePath, deployment.DataDirectory, ffmpegPath, workOffline,
-                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace) { Owner = owner }.ShowDialog()) { SupportRequested = SettingsSupport,ConfigurationRequested=SettingsConfiguration };
+                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace) { Owner = owner }.ShowDialog()) { SupportRequested = SettingsSupport,ConfigurationRequested=SettingsConfiguration,RecoveryRequested=SettingsRecovery };
             if(DialogOwner.IsVisible) dialog.Owner=DialogOwner;
             dialog.SetConfigurationStatus(configurationRestartRequired ? "配置已恢复，重启后再修改设置。" : configurationState.Message,configurationState.CanWrite && !configurationRestartRequired);
             dialog.FocusSection(focus);

@@ -34,7 +34,6 @@ internal sealed class SupportWindow : EditorDialog
         this.context = context;
         ((Border)Content).Background = (System.Windows.Media.Brush)FindResource("Background");
         AddTitle("帮助与环境");
-        AddNote().Text = context.PendingSettings ? "环境检查使用设置窗口中的路径。" : "使用指南、环境检查与问题反馈。";
         tabs = new TabControl { Height = 470, Margin = new Thickness(0,10,0,0), Background = (System.Windows.Media.Brush)FindResource("Surface"),
             Foreground = (System.Windows.Media.Brush)FindResource("Text"), BorderBrush = (System.Windows.Media.Brush)FindResource("Border") };
         Panel.Children.Add(tabs);
@@ -48,9 +47,10 @@ internal sealed class SupportWindow : EditorDialog
         Note(start,"3. 输出与游戏选用","在“部署 / 输出”中选择目标，或导出 ZIP 分享作品。在游戏领主设置中选择对应领主和城堡。");
         Note(start,"当前作品输出目录",context.Environment.DataDirectory);
         Button(start,"连接游戏或检查环境",()=>SelectTab("environment"));
-        Note(start,"遇到问题","先查看环境检查，再在“反馈与诊断”填写复现步骤、预期结果和实际结果。诊断包保存到本机，由你选择反馈方式。");
+        Note(start,"遇到问题","在“反馈与诊断”填写复现步骤与实际结果，可附诊断报告。");
 
         var environment = Tab("环境检查","environment");
+        if (context.PendingSettings) AddNote(environment).Text = "使用设置窗口中当前填写的路径。";
         Button(environment,"重新检查环境",RefreshEnvironment);
         environmentSummary = Note(environment,"环境与兼容性","点击重新检查，查看游戏、转码和目录状态。");
         environmentRows = new StackPanel(); environment.Children.Add(environmentRows);
@@ -58,23 +58,20 @@ internal sealed class SupportWindow : EditorDialog
         Button(environment,"复制脱敏环境信息",CopyEnvironment);
 
         var help = Tab("帮助与快捷键","help");
-        Note(help,"作品与文件","双击领主开始编辑。拖拽领主可调整列表顺序，顺序会自动记住；首次打开时选择第一份行为和蓝图，之后恢复上次选择。Ctrl+S 保存当前作品。");
-        Note(help,"常用快捷键","Ctrl+O 打开 · Ctrl+S 保存全部 · Ctrl+Shift+S 另存副本\nCtrl+Z / Ctrl+Y 撤销重做 · Ctrl+0～3 切换工作页\nF2 文件改名 · Delete 移除 · Enter 打开/定位\n蓝图：Shift 框选，Ctrl+Shift 追加，Ctrl+C/Ctrl+V 复制粘贴，Enter 放置，Esc 取消；墙组按完整施工步复制。\n滚轮缩放，中键平移；独立蓝图窗口 F11 全屏。");
-        Note(help,"游戏路径或版本改变","在设置中选择游戏安装和作品目录。环境检查显示当前游戏版本与模板适配状态。");
-        Note(help,"恢复与历史","恢复中心汇集未保存工作区、完整历史、删除归档和备份还原；恢复后主动保存才安装到目标目录。设置 → 存储空间可查看缓存、优化旧历史或删除选中历史。格式 2 需要 preview.9 或更新版本；格式 3 需要 preview.11 或更新版本，旧版会跳过较新格式。");
-        Note(help,"批量整理与启动提醒","恢复列表可用 Ctrl / Shift 多选或全选，批量备份、移除或忽略提醒。忽略会保留草稿，仍可手动恢复；记录内容变化后重新提醒。也可点击“忽略这些记录并关闭”，下次启动不再提示这些旧记录。选中记录可恢复提醒；恢复作品一次选择一份。");
+        Note(help,"作品与文件","双击或按 Enter 打开领主；拖拽调整领主顺序。");
+        Note(help,"文件与编辑","Ctrl+O 打开文件\nCtrl+S 保存全部\nCtrl+Shift+S 另存副本\nCtrl+Z / Ctrl+Y 撤销 / 重做\nCtrl+0～3 切换工作页\nF2 重命名 · Delete 移除 · Enter 打开或定位");
+        Note(help,"蓝图画布","Shift+拖动 框选 · Ctrl+Shift+拖动 追加选区\nCtrl+C / Ctrl+V 复制 / 粘贴\nEnter 放置 · Esc 取消\n滚轮缩放 · 中键拖动平移\n独立窗口：F11 全屏 · Ctrl+Shift+D 停靠");
+        Note(help,"备份与恢复","恢复中心可恢复草稿、历史版本和作品备份。配置备份保存目录与界面偏好，恢复后重启生效。");
         Button(help,"打开恢复中心",()=>Choose("recovery"),allowStart);
         Button(help,"配置备份与恢复",()=>Choose("configuration"),allowStart);
-        Note(help,"更新与回退","preview.12 使用独立 settings-v1.json，旧 settings.json 只读取迁移并保留。配置备份含目录、偏好和素材绑定；作品及草稿请另做工作区备份。恢复配置后先保存作品，再重启。旧程序不应读取新版本配置文件；版本回退请保留各自的配置与工作区格式。");
-        Note(help,"完整备份与迁移","恢复中心可备份文件、媒体、草稿和撤销记录，支持旧格式迁移。格式 3 需要 preview.11 或更新版本。");
-        Note(help,"音频与访问失败","标准 PCM WAV 可直接导入，其他音频格式需要 FFmpeg。保存失败时，按错误提示检查目录权限、文件占用或外部修改。");
+        Note(help,"音频导入","PCM WAV 可直接导入；其他音频格式需要 FFmpeg。");
 
         var feedback = Tab("反馈与诊断","feedback");
-        Note(feedback,"描述问题","请写明：操作步骤、预期结果、实际结果及是否能重复。可包含你已完成的游戏实测场景。请检查说明中的个人信息。");
+        Note(feedback,"描述问题","填写操作步骤、预期结果与实际结果。");
         reproduction = TextArea(feedback,80,false,"问题复现说明");
         reproduction.MaxLength = 16000;
         Button(feedback,"生成 / 刷新脱敏预览",GeneratePreview);
-        Note(feedback,"导出内容","报告包含环境和最近操作摘要，目录及设备身份会脱敏。检查或编辑预览后勾选导出。");
+        Note(feedback,"导出内容","报告包含环境与最近操作摘要。预览中隐藏用户目录和设备名称，可编辑后导出。");
         preview = TextArea(feedback,180,false,"诊断报告预览");
         preview.MaxLength = 1024*1024;
         reviewed = new CheckBox { Content = "我已检查预览内容，准备导出", Margin = new Thickness(0,8,0,4) };
@@ -92,9 +89,10 @@ internal sealed class SupportWindow : EditorDialog
         Note(about,"更新与反馈","在 GitHub Releases 下载完整 ZIP 更新，使用 Issues 模板反馈问题。");
         Button(about,"GitHub 发布与下载",()=>OpenUrl("https://github.com/Yhlight/Nephren/releases"));
         Button(about,"提交问题",()=>OpenUrl("https://github.com/Yhlight/Nephren/issues/new/choose"));
-        Note(about,"第三方组件与日志","运行时和第三方组件许可位于包内 licenses 与 THIRD-PARTY-NOTICES.md。日志在设置文件旁轮转保存。诊断和日志均保存在本机。");
+        Note(about,"第三方组件与日志","运行时和第三方组件许可位于包内 licenses 与 THIRD-PARTY-NOTICES.md。日志在设置文件旁轮转保存。");
         Button(about,"打开日志目录",()=>OpenFolder(context.LogDirectory));
         status = AddNote();
+        tabs.SelectionChanged += (_,e) => { if (ReferenceEquals(e.OriginalSource,tabs)) status.Text = ""; };
         var close = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,12,0,0) };
         Button(close,"关闭",Close); Panel.Children.Add(close);
         SelectTab(section);
@@ -104,7 +102,7 @@ internal sealed class SupportWindow : EditorDialog
     private StackPanel Tab(string header, string key)
     {
         var panel = new StackPanel { Margin = new Thickness(10) };
-        tabs.Items.Add(new TabItem { Header = header, Tag = key, Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
+        tabs.Items.Add(new TabItem { Header = header, Tag = key, Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(0), BorderThickness = new Thickness(0), Focusable = false } });
         return panel;
     }
     private TextBlock Note(StackPanel panel, string title, string text)

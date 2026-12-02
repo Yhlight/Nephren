@@ -69,7 +69,7 @@ public static class EnvironmentDiagnostics
         if (request.ConverterPath is { } converter && File.Exists(converter))
         {
             paths["转码程序"] = converter;
-            Add("converter","FFmpeg",EnvironmentCheckState.Notice,"已找到程序文件，尚未验证能否运行。转换音频时会检查启动状态及输出格式；标准 PCM WAV 可直接导入。","converter");
+            Add("converter","FFmpeg",EnvironmentCheckState.Notice,"已找到转码程序。导入其他音频格式时使用；PCM WAV 可直接导入。","converter");
         }
         else Add("converter","FFmpeg",EnvironmentCheckState.Notice,request.ConfiguredConverter is null ?
             "未找到 FFmpeg。可直接导入标准 PCM WAV；其他音频格式需要选择 ffmpeg.exe。" : "所选 FFmpeg 路径已失效。请重新选择，或清空以查找系统 PATH。","converter");

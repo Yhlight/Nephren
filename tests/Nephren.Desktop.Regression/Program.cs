@@ -109,7 +109,11 @@ internal static partial class DesktopRegression
                    ("Capacity rejection preserves raw UI input and unknown data", CapacityUiDraft),
                    ("Recovery spacing visual audit", SpacingVisualAudit),
                    ("Recovery context menus respect clicked rows, multi-selection and protected records", RecoveryContextMenus),
-                   ("Behavior sections and every array stay expanded while titles retain their toggle", ExpandedBehaviorFields) })
+                   ("Behavior sections and every array stay expanded while titles retain their toggle", ExpandedBehaviorFields),
+                   ("RC3 portrait brush entries share artwork and dispatch avatar editing", Rc3AvatarBrush),
+                   ("RC3 configuration columns, automatic details and empty state stay usable", Rc3ConfigurationList),
+                   ("RC3 settings recovery owns its dialog and preserves pending inputs", Rc3SettingsRecovery),
+                   ("RC3 recovery targets and shortcut help use concise actionable text", Rc3RecoveryAndHelp) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;
