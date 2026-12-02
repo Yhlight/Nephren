@@ -174,4 +174,29 @@ internal static partial class DesktopRegression
         editor.ShowDocument(document);
         Assert(((ComboBox)Field(editor,"ToolPage")!).SelectedIndex==1 && map.Tool?.Id==0,"Switching documents discarded tool scope or default selection behavior.");
     }
+
+    private static void BlueprintRevisionFallbackTypes(MainWindow window,LordWorkspaceSession session,string root)
+    {
+        var editor=CopyEditor(window); var document=CopyDocument(window); var map=(CastleCanvas)Field(editor,"Map")!;
+        document.InsertSteps(1,[new(181,[3030],false),new(182,[3031],false),new(1700,[4040],false)]);
+        RenderMap(map); string original=document.ToJson();
+        foreach(var item in new[]{(Index:1,X:30,Y:30),(Index:2,X:31,Y:30),(Index:3,X:40,Y:40)})
+        {
+            var point=BlueprintPoint(map,item.X,item.Y);
+            Call(editor,"CanvasGesture",map,Pointer(map,point,point));
+            Assert(((HashSet<int>)Field(editor,"selection")!).SetEquals([item.Index]),"A painted stair subtype or unknown type cannot be selected.");
+            var target=((System.Collections.IDictionary)Field(map,"hoverBuildings")!)[new CastleCell(item.X,item.Y)]!;
+            var tip=(StackPanel)Call(map,"CreateMarkerHoverContent",target)!;
+            Assert(StorageChildren(tip).OfType<TextBlock>().Any(text=>text.Text.Contains($"第 {item.Index+1} / 4 步",StringComparison.Ordinal)),
+                "A stair subtype or unknown type lost its original construction number in the tooltip.");
+        }
+        var move=Pointer(map,BlueprintPoint(map,40,40),BlueprintPoint(map,43,40));
+        Assert(move.Kind==CastleGestureKind.Move,"Unknown selected type did not retain move behavior.");
+        Call(editor,"CanvasGesture",map,move);
+        Assert(document.Steps[3].Type==1700 && document.Steps[3].Offsets[0]==4043,"Moving an unknown type changed or dropped its type.");
+        document.Undo(); Assert(document.ToJson()==original,"Undo changed fallback type data.");
+        ((CheckBox)Field(editor,"ShowFuture")!).IsChecked=false; Call(editor,"Navigate",0);
+        var hit=Call(map,"HitTestCell",new CastleCell(40,40))!;
+        Assert((int)hit.GetType().GetProperty("Step")!.GetValue(hit)! ==-1,"Hidden future fallback steps remain hit-testable.");
+    }
 }

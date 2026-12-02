@@ -140,7 +140,8 @@ internal static partial class DesktopRegression
                    ("Blueprint revision target sorting requires a completed click",BlueprintRevisionTargetClicks),
                    ("Blueprint revision Escape cancels drafts before leaving focus mode",BlueprintRevisionEscapePriority),
                    ("Blueprint revision timeline click collapses selection after the drag threshold",BlueprintRevisionTimelineClick),
-                   ("Blueprint revision file opening retains tool search and favorite scope",BlueprintRevisionToolScope) })
+                   ("Blueprint revision file opening retains tool search and favorite scope",BlueprintRevisionToolScope),
+                   ("Blueprint revision stair subtypes and unknown types retain canvas interaction",BlueprintRevisionFallbackTypes) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

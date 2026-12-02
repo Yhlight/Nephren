@@ -30,13 +30,11 @@ public sealed partial class CastleCanvas
 
     private void IndexBuilding(CastleStep step, int index)
     {
-        if (CastleCatalog.Find(step.Type) is not { } building)
-            return;
         foreach (int offset in step.Offsets.Where(offset => offset is >= 0 and <= 9999))
         {
             CastleCell anchor = CastleCell.FromOffset(offset);
-            var target = new MarkerHoverTarget(building.Id, anchor, index);
-            // Keep the hit area identical to the solid footprint used to draw the building.
+            var target = new MarkerHoverTarget(step.Type, anchor, index);
+            // Stair subtypes and unrecognized types are painted too; index their solid cells.
             foreach (var tile in CastleCatalog.Footprint(step.Type, anchor).Where(tile => !tile.Reserved))
                 hoverBuildings[tile.Cell] = target;
         }
@@ -106,12 +104,12 @@ public sealed partial class CastleCanvas
             Foreground = Selected,
             Margin = new Thickness(0, 0, 0, 4)
         });
-        if (target.Step >= 0 && CastleCatalog.Find(target.Type) is { Size: int width })
+        if (target.Step >= 0)
         {
             string timing = target.Step > stepIndex ? " · 后续施工" : target.Step == stepIndex ? " · 当前步骤" : "";
             content.Children.Add(new TextBlock { Text = $"第 {target.Step + 1} / {steps.Count} 步{timing}",
                 Foreground = AreaLabel, TextWrapping = TextWrapping.Wrap });
-            string area = CastleCatalog.Find(target.Type)?.Kind == CastleToolKind.Building ? $"占地 {width} × {width} · " : "";
+            string area = CastleCatalog.Find(target.Type) is { Kind: CastleToolKind.Building } building ? $"占地 {building.Size} × {building.Size} · " : "";
             content.Children.Add(new TextBlock { Text = $"{area}坐标（{target.Anchor.X}，{target.Anchor.Y}）",
                 Foreground = AreaLabel, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, groups.Length > 0 ? 5 : 0) });
         }
