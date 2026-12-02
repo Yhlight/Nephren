@@ -20,7 +20,7 @@ internal static partial class DesktopRegression
     private static RenderTargetBitmap RenderMap(CastleCanvas map)
     {
         map.Measure(new Size(800, 600)); map.Arrange(new Rect(0, 0, 800, 600)); map.UpdateLayout();
-        var visual = new DrawingVisual(); using (var drawing = visual.RenderOpen()) Call(map, "OnRender", drawing);
+        var visual = new DrawingVisual(); using (var drawing = visual.RenderOpen()) Call(map, "DrawSnapshot", drawing);
         var image = new RenderTargetBitmap(800, 600, 96, 96, PixelFormats.Pbgra32); image.Render(visual); return image;
     }
     private static void SaveMap(CastleCanvas map, string path)

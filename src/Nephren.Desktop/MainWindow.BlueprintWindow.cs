@@ -9,8 +9,14 @@ public partial class MainWindow
     private bool closingMainWindow;
     private Window DialogOwner => blueprintWindow?.IsActive == true ? blueprintWindow : this;
 
+    private bool? libraryBeforeBlueprintFocus;
     private void InitializeBlueprintWindow()
     {
+        CastlePane.FocusModeChanged+=(_,focused)=>
+        {
+            if(focused && blueprintWindow is null) { libraryBeforeBlueprintFocus=libraryPane.IsExpanded; libraryPane.SetExpanded(false); }
+            else if(!focused && libraryBeforeBlueprintFocus is bool previous) { libraryPane.SetExpanded(previous); libraryBeforeBlueprintFocus=null; }
+        };
         CastlePane.WindowModeRequested += (_, _) => Run(() =>
         {
             if (blueprintWindow is not null) blueprintWindow.Close();

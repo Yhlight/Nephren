@@ -58,14 +58,14 @@ internal static partial class DesktopRegression
         for(int index=0;index<30;index++)
         {
             map.GetType().GetField("hover",Hidden)!.SetValue(map,new CastleCell(30+index%20,50));
-            var visual=new DrawingVisual(); using(var drawing=visual.RenderOpen()) Call(map,"OnRender",drawing);
+            var visual=new DrawingVisual(); using(var drawing=visual.RenderOpen()) Call(map,"DrawSnapshot",drawing);
         }
         Assert(Count()==initial,"Hovering rebuilds static building and wall geometry.");
         map.GetType().GetField("hover",Hidden)!.SetValue(map,null);
         for(int index=0;index<18;index++)
         {
             map.GetType().GetField("center",Hidden)!.SetValue(map,new Point(45.5+index*.15,50.5));
-            var visual=new DrawingVisual(); using(var drawing=visual.RenderOpen()) Call(map,"OnRender",drawing);
+            var visual=new DrawingVisual(); using(var drawing=visual.RenderOpen()) Call(map,"DrawSnapshot",drawing);
         }
         Assert(Count()<=initial+2,"Panning rebuilds the entire scene every frame.");
         void FreshMatches()

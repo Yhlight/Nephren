@@ -7,11 +7,14 @@ namespace Nephren.Desktop;
 
 public partial class CastleEditor
 {
-    private int InsertIndex => InsertionMode.SelectedIndex == 1 ? steps.Count : Math.Clamp(stepIndex + 1, 0, steps.Count);
+    private int InsertIndex => InsertionMode.SelectedIndex == 1 ? steps.Count : Math.Clamp(insertionAnchor + 1, 0, steps.Count);
+    private string InsertionDescription => InsertionMode.SelectedIndex==1 ? "追加至末尾" : InsertIndex==0 ? "插入最前" : $"插入第 {InsertIndex} 步之后";
     private void InsertionModeChanged(object sender,SelectionChangedEventArgs e)
     {
-        if (pasteDraft is not { } draft || document is null) return;
-        pasteDraft = draft with { InsertIndex = InsertIndex }; ShowPasteDraft();
+        if(document is null) return;
+        if(InsertionSummary is not null) InsertionSummary.Text=InsertionDescription;
+        if(pasteDraft is {} draft) { pasteDraft=draft with { InsertIndex=InsertIndex }; ShowPasteDraft(); }
+        else if(brushDraft is not null) ShowBrushDraft([],null);
     }
     private bool MatchesTimeline(StepRow row)
     {
@@ -31,7 +34,13 @@ public partial class CastleEditor
         if (updating || document is null || TimelineSearch is null || TimelineType is null) return;
         if (!ResolveBrushDraft()) { ClearTimelineFilters(); return; }
         updating = true;
-        try { selection.Clear(); RefreshTimeline(); UpdateDetails(); }
+        try
+        {
+            if(orderSelection is null) selection.Clear();
+            RefreshTimeline();
+            if(orderSelection is not null) foreach(var row in Timeline.Items.OfType<StepRow>().Where(row=>selection.Contains(row.Index))) Timeline.SelectedItems.Add(row);
+            UpdateDetails();
+        }
         finally { updating = false; }
     }
     private void StepJumpKeyDown(object sender, KeyEventArgs e)
@@ -61,8 +70,15 @@ public partial class CastleEditor
     private void MoveSelectedSteps(HashSet<int> chosen, int target, bool after)
     {
         if (document is null || !ResolveBrushDraft()) return;
-        var map = document.MoveSteps(chosen, target, after);
-        SelectSteps(chosen.Select(index => map[index]).ToArray(), map.GetValueOrDefault(stepIndex, chosen.Select(index => map[index]).Max()), selectedMarkers.ToArray());
+        int oldPreview=previewIndex, oldAnchor=insertionAnchor, oldCurrent=stepIndex;
+        suppressFollowSelection=true;
+        try
+        {
+            var map=document.MoveSteps(chosen,target,after);
+            previewIndex=map.GetValueOrDefault(oldPreview,-1); insertionAnchor=map.GetValueOrDefault(oldAnchor,-1);
+            SelectSteps(chosen.Select(index=>map[index]).ToArray(),map.GetValueOrDefault(oldCurrent,chosen.Select(index=>map[index]).Max()),selectedMarkers.ToArray());
+        }
+        finally { suppressFollowSelection=false; }
     }
 }
 

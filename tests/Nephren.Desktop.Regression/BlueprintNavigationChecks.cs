@@ -40,6 +40,7 @@ internal static partial class DesktopRegression
         Assert(((Point)Field(map,"center")!) == before && input.IsKeyboardFocusWithin, "View navigation stole text input.");
         map.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,Environment.TickCount) { RoutedEvent=Mouse.MouseEnterEvent });
         Assert(input.IsKeyboardFocusWithin,"Entering the canvas interrupted a text edit.");
+        ((TabControl)Field(editor,"InspectorTabs")!).SelectedIndex=1; window.UpdateLayout();
         var combo = (ComboBox)Field(editor,"MarkerScale")!;
         Assert(!(bool)Call(editor,"TryHandleNavigationKey",Key.Down,ModifierKeys.None,combo)!, "View navigation intercepted a size selector.");
         combo.Focus(); map.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,Environment.TickCount) { RoutedEvent=Mouse.MouseEnterEvent });
@@ -90,7 +91,7 @@ internal static partial class DesktopRegression
         {
             map.CenterOn(new(48+index%3,8));
             var watch=Stopwatch.StartNew(); var visual=new DrawingVisual();
-            using(var drawing=visual.RenderOpen()) Call(map,"OnRender",drawing);
+            using(var drawing=visual.RenderOpen()) Call(map,"DrawSnapshot",drawing);
             samples.Add(watch.Elapsed.TotalMilliseconds);
         }
         samples.Sort();

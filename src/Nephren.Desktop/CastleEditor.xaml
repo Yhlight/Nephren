@@ -64,12 +64,21 @@
             </StackPanel>
             <Border x:Name="ToolsPane" Grid.Row="1" Grid.RowSpan="3" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" Padding="7">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <StackPanel Margin="3,0,0,6">
                         <TextBlock Text="绘图工具" FontWeight="SemiBold" />
                         <TextBlock x:Name="ActiveTool" Style="{StaticResource MutedLabel}" FontSize="11" Margin="0,3,0,0" />
+                        <Grid Margin="0,7,0,0">
+                            <TextBox x:Name="ToolSearch" MinHeight="28" TextChanged="ToolFiltersChanged" ToolTip="搜索建筑名称、类型编号或常见别名（Ctrl+F）" AutomationProperties.Name="搜索绘图工具"/>
+                            <TextBlock Text="搜索工具" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" IsHitTestVisible="False">
+                                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text,ElementName=ToolSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
                     </StackPanel>
-                    <ListBox x:Name="ToolList" Grid.Row="1" SelectionChanged="ToolChanged" Background="Transparent" BorderThickness="0"
+                    <ComboBox x:Name="ToolPage" Grid.Row="1" SelectedIndex="0" SelectionChanged="ToolFiltersChanged" Margin="0,0,0,5" AutomationProperties.Name="工具范围">
+                        <ComboBoxItem Content="全部"/><ComboBoxItem Content="常用"/><ComboBoxItem Content="最近"/>
+                    </ComboBox>
+                    <ListBox x:Name="ToolList" Grid.Row="2" SelectionChanged="ToolChanged" Background="Transparent" BorderThickness="0"
                              PreviewMouseLeftButtonDown="ToolDragMouseDown" PreviewMouseMove="ToolDragMouseMove"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="绘图工具">
                         <ListBox.GroupStyle><StaticResource ResourceKey="OptionSections" /></ListBox.GroupStyle>
@@ -109,6 +118,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <TextBlock x:Name="ToolEmptyNote" Grid.Row="2" Style="{StaticResource MutedLabel}" TextWrapping="Wrap" VerticalAlignment="Top" Margin="4,7" Visibility="Collapsed"/>
                 </Grid>
             </Border>
             <GridSplitter x:Name="ToolsSplitter" Grid.Row="1" Grid.RowSpan="3" Grid.Column="1" ResizeDirection="Columns" HorizontalAlignment="Stretch"
@@ -183,8 +193,8 @@
             <GridSplitter x:Name="InspectorSplitter" Grid.Row="1" Grid.RowSpan="3" Grid.Column="3" ResizeDirection="Columns" HorizontalAlignment="Stretch"
                           Style="{StaticResource WorkspaceSplitter}" AutomationProperties.Name="调整蓝图属性宽度" />
             <Border x:Name="InspectorPane" Grid.Row="1" Grid.RowSpan="3" Grid.Column="4" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" Padding="9">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel>
+                <TabControl x:Name="InspectorTabs" SelectionChanged="InspectorTabChanged" Background="Transparent" BorderThickness="0">
+                    <TabItem Header="对象属性"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
                         <Expander x:Name="ConstructionSection" Header="施工属性" Style="{StaticResource InspectorSection}" IsExpanded="True">
                             <StackPanel>
                                 <TextBlock x:Name="SelectionLabel" Style="{StaticResource MutedLabel}" Margin="0,3,0,6" />
@@ -194,6 +204,8 @@
                                     <ComboBoxItem Content="当前步之后" ToolTip="插在时间轴当前步骤之后，后续步骤顺延。适合修改城堡的某个建造阶段。"/>
                                     <ComboBoxItem Content="序列末尾" ToolTip="追加到全部施工步骤之后，不受当前预览到哪一步影响。"/>
                                 </ComboBox>
+                                <TextBlock x:Name="InsertionSummary" Style="{StaticResource MutedLabel}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                                <CheckBox x:Name="FollowSelection" Content="预览跟随选择" IsChecked="True" Margin="0,0,0,8" Checked="FollowSelectionChanged" Unchecked="FollowSelectionChanged" ToolTip="关闭后，选择建筑不会改变施工预览；时间轴导航仍可切换预览步骤。"/>
                                 <CheckBox x:Name="ConfirmBrush" Content="连续笔刷二次确认" Margin="0,0,0,8" Unchecked="ConfirmBrushDisabled"
                                           ToolTip="可分多次拖绘，Enter 统一提交、Esc 取消。同类墙和地面合为一步；楼梯和杀人坑保留各自步骤。"/>
                                 <CheckBox x:Name="PauseStep" Content="在此步暂停" Checked="PauseChanged" Unchecked="PauseChanged"
@@ -207,6 +219,13 @@
                                 </DockPanel>
                             </StackPanel>
                         </Expander>
+                        <Expander x:Name="MarkersSection" Header="驻军和器械" Style="{StaticResource InspectorSection}" IsExpanded="True">
+                            <ListBox x:Name="MarkerList" DisplayMemberPath="Label" SelectionMode="Extended" Background="Transparent" BorderThickness="0" MaxHeight="160"
+                                     PreviewMouseRightButtonDown="MarkerRightDown" ContextMenuOpening="MarkerContextOpening"
+                                     SelectionChanged="MarkerSelected" AutomationProperties.Name="驻军和器械标记" />
+                        </Expander>
+                    </StackPanel></ScrollViewer></TabItem>
+                    <TabItem Header="显示设置"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
                         <Expander Header="渲染与图层" Style="{StaticResource InspectorSection}" IsExpanded="True">
                             <StackPanel>
                                 <CheckBox x:Name="ShowArtwork" Content="游戏原版素材" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged"
@@ -239,13 +258,9 @@
                                 </ComboBox>
                             </StackPanel>
                         </Expander>
-                        <Expander x:Name="MarkersSection" Header="驻军和器械" Style="{StaticResource InspectorSection}" IsExpanded="True">
-                            <ListBox x:Name="MarkerList" DisplayMemberPath="Label" SelectionMode="Extended" Background="Transparent" BorderThickness="0" MaxHeight="160"
-                                     PreviewMouseRightButtonDown="MarkerRightDown" ContextMenuOpening="MarkerContextOpening"
-                                     SelectionChanged="MarkerSelected" AutomationProperties.Name="驻军和器械标记" />
-                        </Expander>
-                    </StackPanel>
-                </ScrollViewer>
+
+                    </StackPanel></ScrollViewer></TabItem>
+                </TabControl>
             </Border>
         </Grid>
     </Grid>

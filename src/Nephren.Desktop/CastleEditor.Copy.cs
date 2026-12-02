@@ -38,6 +38,7 @@ public partial class CastleEditor
     }
     private void BeginPaste()
     {
+        CancelOrderTarget();
         if (document is null) return;
         string? source = CastleClipboard.Read();
         if (source is null) { Message?.Invoke(this, "剪贴板没有蓝图选区，请先在画布或时间轴选择并复制。"); return; }
@@ -46,6 +47,7 @@ public partial class CastleEditor
     }
     private void BeginPasteFragment(CastleFragment fragment)
     {
+        CancelOrderTarget();
         if (document is null) return;
         if (!ResolveBrushDraft()) return;
         fragment = fragment.Normalize();
@@ -67,7 +69,7 @@ public partial class CastleEditor
         if (pasteDraft is not { } draft || pasteFragment is not { } fragment || document is null) return;
         Map.SetPasteMode(true);
         pastePreview = draft.Target is { } target ? document.PreviewPaste(fragment, draft.InsertIndex, target) : null;
-        string where = draft.InsertIndex == 0 ? "插入最前" : $"插入第 {draft.InsertIndex} 步之后";
+        string where = draft.InsertIndex == steps.Count ? "追加至末尾" : draft.InsertIndex == 0 ? "插入最前" : $"插入第 {draft.InsertIndex} 步之后";
         PlacementStatus.Text = $"粘贴 · {fragment.StepCount} 步、{fragment.MarkerCount} 个标记 · {where}";
         string? problem = pastePreview?.Problem;
         string hint = draft.Target is null ? "移动鼠标选择位置；点击或 Enter 放置，Esc 取消。" : "点击或 Enter 放置，Esc 取消。标记按目标空闲编号分配。";
@@ -104,6 +106,7 @@ public partial class CastleEditor
     private void EditorKeyDown(object sender, KeyEventArgs e)
     {
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (!e.Handled) e.Handled = HandleInteractionKey(key,Keyboard.Modifiers,e.OriginalSource as DependencyObject);
         if (!e.Handled) e.Handled = HandleSelectionKey(key, Keyboard.Modifiers,
             e.OriginalSource is TextBoxBase or PasswordBox || Keyboard.FocusedElement is TextBoxBase or PasswordBox);
         if (!e.Handled) e.Handled = TryHandleNavigationKey(key, Keyboard.Modifiers, e.OriginalSource as DependencyObject);

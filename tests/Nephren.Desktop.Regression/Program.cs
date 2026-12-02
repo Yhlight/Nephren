@@ -129,7 +129,11 @@ internal static partial class DesktopRegression
                    ("Blueprint step numbers avoid clutter, preserve artwork and meet render budget", BlueprintStepNumberBudget),
                    ("Updates show translated rate limits and retain verified cached releases", UpdateRateLimitUi),
                    ("Blueprint compact context actions preserve selection and explain insertion", BlueprintContextPolish),
-                   ("Blueprint retained scenes reuse hover and pan frames without stale pixels", BlueprintSceneCaching) })
+                   ("Blueprint retained scenes reuse hover and pan frames without stale pixels", BlueprintSceneCaching),
+                   ("Blueprint pointer transactions default to marquee and reject cell-edge jitter",BlueprintPointerTransactions),
+                   ("Blueprint target insertion preserves independent construction anchors",BlueprintTargetInsertion),
+                   ("Blueprint quick tools and editor preferences preserve document content",BlueprintQuickToolsPreferences),
+                   ("Blueprint stable step layers avoid hover layout rebuilds and match snapshots",BlueprintStableStepLayers) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

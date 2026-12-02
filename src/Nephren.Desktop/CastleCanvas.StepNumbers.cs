@@ -10,7 +10,9 @@ public sealed partial class CastleCanvas
     private sealed record NumberAnchor(CastleCell Cell, int Size, CastleCell[] Tiles, CastleCellBounds Bounds);
     private NumberAnchor?[] numberAnchors = [];
     private sealed record NumberGlyph(DrawingGroup Drawing, double Width);
-    private readonly Dictionary<int, NumberGlyph> numberTexts = new();
+    private readonly Dictionary<(int Index, bool Future), NumberGlyph> numberTexts = new();
+    private readonly LinkedList<(int Index, bool Future)> numberTextOrder = new();
+    private readonly Dictionary<(int Index,bool Future),LinkedListNode<(int Index,bool Future)>> numberTextNodes=[];
     private double numberDpi;
     private DrawingGroup? numberLayer;
     private Point numberCenter;
@@ -18,14 +20,15 @@ public sealed partial class CastleCanvas
     private Size numberSize;
     private int numberStep;
     private bool numberFuture;
-    private HashSet<int> numberPriority = [];
     private readonly List<Rect> numberBadges = [];
-    private sealed record NumberLayerCache(DrawingGroup Drawing, Point Center, double Zoom, Size Size, int Step, bool Future, HashSet<int> Priority, Rect[] Badges);
+    private readonly Dictionary<int, Rect> numberPositions = [];
+    internal int NumberLayoutBuildCount { get; private set; }
+    private sealed record NumberLayerCache(DrawingGroup Drawing, Point Center, double Zoom, Size Size, int Step, bool Future, Rect[] Badges, Dictionary<int,Rect> Positions);
     private readonly List<NumberLayerCache> numberLayers = [];
     internal int LastStepNumberCount { get; private set; }
     private void PrepareStepNumbers(IReadOnlyList<CastleStep> values)
     {
-        numberTexts.Clear();
+        numberTexts.Clear(); numberTextOrder.Clear(); numberTextNodes.Clear();
         numberLayer = null;
         numberLayers.Clear();
         numberAnchors = values.Select(step =>
@@ -45,29 +48,26 @@ public sealed partial class CastleCanvas
         LastStepNumberCount = 0;
         if (!displayOptions.ShowStepNumbers) return;
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        if (dpi != numberDpi) { numberTexts.Clear(); numberLayers.Clear(); numberLayer = null; numberDpi = dpi; }
-        int hovered = hover is { } here && hoverBuildings.TryGetValue(here, out var hit) ? hit.Step : -1;
-        var priority = selected.Where(index => index >= 0 && index < numberAnchors.Length).Append(hovered).Where(index => index >= 0).Distinct().ToArray();
-        var prioritySet = priority.ToHashSet();
+        if (dpi != numberDpi) { numberTexts.Clear(); numberTextOrder.Clear(); numberTextNodes.Clear(); numberLayers.Clear(); numberLayer = null; numberDpi = dpi; }
         var shift = new Vector((numberCenter.X - center.X) * cellSize, (center.Y - numberCenter.Y) * cellSize);
         if (numberLayer is null || Math.Abs(numberZoom - cellSize) > 1e-7 || numberSize != RenderSize || numberStep != stepIndex || numberFuture != showFuture ||
-            !numberPriority.SetEquals(prioritySet) || Math.Abs(shift.X) > 48 || Math.Abs(shift.Y) > 48)
+            Math.Abs(shift.X) > 48 || Math.Abs(shift.Y) > 48)
         {
             var cached = numberLayers.LastOrDefault(item => Math.Abs(item.Zoom - cellSize) <= 1e-7 && item.Size == RenderSize && item.Step == stepIndex &&
-                item.Future == showFuture && item.Priority.SetEquals(prioritySet) && Math.Abs(item.Center.X - center.X) * cellSize <= 48 && Math.Abs(item.Center.Y - center.Y) * cellSize <= 48);
+                item.Future == showFuture && Math.Abs(item.Center.X - center.X) * cellSize <= 48 && Math.Abs(item.Center.Y - center.Y) * cellSize <= 48);
             if (cached is not null)
             {
-                numberLayer = cached.Drawing; numberCenter = cached.Center; numberZoom = cached.Zoom; numberSize = cached.Size; numberStep = cached.Step; numberFuture = cached.Future; numberPriority = cached.Priority;
-                numberBadges.Clear(); numberBadges.AddRange(cached.Badges);
+                numberLayer = cached.Drawing; numberCenter = cached.Center; numberZoom = cached.Zoom; numberSize = cached.Size; numberStep = cached.Step; numberFuture = cached.Future;
+                numberBadges.Clear(); numberBadges.AddRange(cached.Badges); numberPositions.Clear(); foreach(var pair in cached.Positions) numberPositions[pair.Key]=pair.Value;
                 shift = new((numberCenter.X - center.X) * cellSize, (center.Y - numberCenter.Y) * cellSize);
             }
             else
             {
-                numberBadges.Clear(); numberCenter = center; numberZoom = cellSize; numberSize = RenderSize; numberStep = stepIndex; numberFuture = showFuture; numberPriority = prioritySet;
+                numberBadges.Clear(); numberPositions.Clear(); numberCenter = center; numberZoom = cellSize; numberSize = RenderSize; numberStep = stepIndex; numberFuture = showFuture;
                 var layer = new DrawingGroup();
-                using (var context = layer.Open()) BuildLayer(context, priority, prioritySet, dpi);
-                layer.Freeze(); numberLayer = layer; shift = new();
-                numberLayers.Add(new(layer, center, cellSize, RenderSize, stepIndex, showFuture, prioritySet, numberBadges.ToArray()));
+                using (var context = layer.Open()) BuildLayer(context, dpi);
+                layer.Freeze(); numberLayer = layer; NumberLayoutBuildCount++; shift = new();
+                numberLayers.Add(new(layer, center, cellSize, RenderSize, stepIndex, showFuture, numberBadges.ToArray(), new(numberPositions)));
                 if (numberLayers.Count > 4) numberLayers.RemoveAt(0);
             }
         }
@@ -76,13 +76,12 @@ public sealed partial class CastleCanvas
         LastStepNumberCount = numberBadges.Count(badge => { badge.Offset(shift); return badge.IntersectsWith(viewport); });
     }
 
-    private void BuildLayer(DrawingContext drawing, int[] priority, HashSet<int> prioritySet, double dpi)
+    private void BuildLayer(DrawingContext drawing, double dpi)
     {
         var occupied = new HashSet<(int, int)>();
         // A small overscan keeps pan frames on a frozen drawing instead of repeating label layout.
         var visible = new Rect(-72, -72, ActualWidth + 144, ActualHeight + 144);
-        foreach (int index in priority) Draw(index, true);
-        for (int index = 0; index < numberAnchors.Length; index++) if (!prioritySet.Contains(index)) Draw(index, false);
+        for (int index = 0; index < numberAnchors.Length; index++) Draw(index, false);
 
         void Draw(int index, bool important)
         {
@@ -106,19 +105,7 @@ public sealed partial class CastleCanvas
                 if (closest is not { } found) return;
                 position = found;
             }
-            if (!numberTexts.TryGetValue(index, out var text))
-            {
-                var formatted = new FormattedText((index + 1).ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                    Labels, 11, Brushes.White, dpi);
-                var glyph = new DrawingGroup(); double width = formatted.Width + 8;
-                using (var context = glyph.Open())
-                {
-                    context.DrawRoundedRectangle(Outside, null, new Rect(0, 0, width, 18), 3, 3);
-                    context.DrawText(formatted, new Point(4, (18 - formatted.Height) / 2));
-                }
-                glyph.Freeze(); text = new(glyph, width);
-                numberTexts[index] = text;
-            }
+            var text = NumberText(index,dpi);
             var badge = new Rect(position.X - text.Width / 2, position.Y - 9, text.Width, 18);
             var choices = new[] { new Vector(0, 0), new Vector(0, -20), new Vector(0, 20), new Vector(badge.Width + 3, 0), new Vector(-badge.Width - 3, 0) };
             foreach (var shift in choices)
@@ -136,11 +123,54 @@ public sealed partial class CastleCanvas
             if (important) Paint(badge);
             void Paint(Rect rect)
             {
-                drawing.PushOpacity(index > stepIndex ? 0.65 : 0.94);
                 drawing.PushTransform(new TranslateTransform(rect.X, rect.Y)); drawing.DrawDrawing(text.Drawing); drawing.Pop();
                 if (important) drawing.DrawRoundedRectangle(null, CursorOutline, rect, 3, 3);
-                drawing.Pop(); numberBadges.Add(rect);
+                numberBadges.Add(rect); numberPositions[index]=rect;
             }
         }
     }
+    private NumberGlyph NumberText(int index,double dpi)
+    {
+        var key=(index,index>stepIndex);
+        if(numberTexts.TryGetValue(key,out var cached))
+        { var node=numberTextNodes[key]; numberTextOrder.Remove(node); numberTextOrder.AddLast(node); return cached; }
+        var formatted=new FormattedText((index+1).ToString(CultureInfo.InvariantCulture),CultureInfo.InvariantCulture,FlowDirection.LeftToRight,
+            Labels,11,key.Item2 ? MakeBrush("#A8B5B0") : Brushes.White,dpi);
+        var group=new DrawingGroup(); double width=formatted.Width+8;
+        using(var context=group.Open())
+        {
+            context.DrawRoundedRectangle(Outside,null,new Rect(0,0,width,18),3,3);
+            context.DrawText(formatted,new Point(4,(18-formatted.Height)/2));
+        }
+        group.Freeze(); var glyph=new NumberGlyph(group,width);
+        if(numberTexts.Count>=2048) { var oldest=numberTextOrder.First!.Value; numberTexts.Remove(oldest); numberTextNodes.Remove(oldest); numberTextOrder.RemoveFirst(); }
+        numberTexts[key]=glyph; numberTextNodes[key]=numberTextOrder.AddLast(key); return glyph;
+    }
+    private void DrawImportantNumbers(DrawingContext drawing)
+    {
+        if(!displayOptions.ShowStepNumbers) return;
+        double dpi=VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        foreach(int index in selected) Draw(index);
+        if(hover is {} cell && hoverBuildings.TryGetValue(cell,out var hit) && !selected.Contains(hit.Step)) Draw(hit.Step);
+        void Draw(int index)
+        {
+            if(index<0 || index>=numberAnchors.Length || !showFuture && index>stepIndex || numberAnchors[index] is not {} anchor) return;
+            var shift=new Vector((numberCenter.X-center.X)*cellSize,(center.Y-numberCenter.Y)*cellSize);
+            if(numberPositions.TryGetValue(index,out var existing))
+            { existing.Offset(shift); drawing.DrawRoundedRectangle(null,CursorOutline,existing,3,3); return; }
+            var viewport=new Rect(RenderSize); Rect? location=null;
+            foreach(var tile in anchor.Tiles)
+            {
+                var bounds=CellRect(tile); bounds.Size=new Size(anchor.Size*cellSize,anchor.Size*cellSize); bounds.Intersect(viewport);
+                if(!bounds.IsEmpty && bounds.Width>0 && bounds.Height>0) { location=bounds; break; }
+            }
+            if(location is not {} visible) return;
+            var glyph=NumberText(index,dpi);
+            var rect=new Rect(Math.Clamp(visible.X+(visible.Width-glyph.Width)/2,0,Math.Max(0,ActualWidth-glyph.Width)),
+                Math.Clamp(visible.Y+(visible.Height-18)/2,0,Math.Max(0,ActualHeight-18)),glyph.Width,18);
+            drawing.PushTransform(new TranslateTransform(rect.X,rect.Y)); drawing.DrawDrawing(glyph.Drawing); drawing.Pop();
+            drawing.DrawRoundedRectangle(null,CursorOutline,rect,3,3); LastStepNumberCount++;
+        }
+    }
+
 }

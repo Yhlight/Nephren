@@ -1,6 +1,6 @@
 # 当前候选版独立环境验收
 
-完整解压 `Nephren-0.3.0-preview.4-win-x64-acceptance.zip`。`application` 是完整应用，`runner` 是自包含验收程序，均不要求另装 .NET、游戏、FFmpeg 或 SDK。`baseline`（如果提供）仅用于旧版格式往返。运行系统自带 Windows PowerShell 5.1 或 PowerShell 7：
+完整解压 `Nephren-0.3.0-preview.5-win-x64-acceptance.zip`。`application` 是完整应用，`runner` 是自包含验收程序，均不要求另装 .NET、游戏、FFmpeg 或 SDK。`baseline`（如果提供）仅用于旧版格式往返。运行系统自带 Windows PowerShell 5.1 或 PowerShell 7：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-EnvironmentAcceptance.ps1

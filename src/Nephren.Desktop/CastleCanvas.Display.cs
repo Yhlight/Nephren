@@ -18,7 +18,7 @@ public sealed partial class CastleCanvas
             cellSize = Math.Clamp(Math.Min((size.Width - 12) / (right - left + 3), (size.Height - 12) / (top - bottom + 3)), 1, 40);
         }
         var drawing = new DrawingGroup { ClipGeometry = new RectangleGeometry(new Rect(size)) };
-        using (var context = drawing.Open()) OnRender(context);
+        using (var context = drawing.Open()) DrawSnapshot(context);
         drawing.Freeze(); var image = new DrawingImage(drawing); image.Freeze(); return image;
     }
     private BlueprintDisplayOptions displayOptions = new();

@@ -16,6 +16,7 @@ public partial class CastleEditor
     private void TransformSelectionClick(object sender, RoutedEventArgs e) => Run(BeginTransform);
     private void BeginTransform()
     {
+        CancelOrderTarget();
         if (document is null || !ResolveBrushDraft()) return;
         if (selection.Count + selectedMarkers.Count == 0) throw new InvalidDataException("请先选择建筑、施工步骤或标记。");
         var fragment = document.CopySelection(selection, selectedMarkers);

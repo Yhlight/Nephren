@@ -44,7 +44,7 @@ public partial class MainWindow : Window
         string? FfmpegPath = null, bool WorkOffline = false, double? WindowWidth = null, double? WindowHeight = null,
         double? LibraryWidth = null, double? FilesHeight = null, bool ReviewOpen = false, Dictionary<string, string[]>? LastFiles = null,
         bool WorkspaceInfoCollapsed = false,Dictionary<string,string[]>? LibraryOrders = null,
-        BlueprintDisplayOptions? BlueprintDisplay = null, bool CheckForUpdates = true, bool? IncludePrereleaseUpdates = null);
+        BlueprintDisplayOptions? BlueprintDisplay = null, bool CheckForUpdates = true, bool? IncludePrereleaseUpdates = null, BlueprintEditorPreferences? BlueprintEditor = null);
     private sealed record LibraryEntry(string Label, string Note, LordIdentity? Identity, LocalLord? Local,
         BitmapSource? Portrait, BitmapSource? PortraitBackground = null, ArchivedCustomLord? Archive = null)
     {
@@ -75,6 +75,7 @@ public partial class MainWindow : Window
         libraryOrders = new(settings.LibraryOrders ?? [],StringComparer.OrdinalIgnoreCase);
         InitializeComponent();
         CastlePane.SetDisplayOptions(settings.BlueprintDisplay ?? new());
+        CastlePane.SetEditorPreferences(settings.BlueprintEditor ?? new());
         CastlePane.SetFragmentLibrary(new CastleFragmentLibrary(Path.Combine(Path.GetDirectoryName(settingsPath)!, "blueprint-fragments")));
         LibraryList.ContextMenu = new ContextMenu();
         LibraryFiles.ContextMenu = new ContextMenu();
@@ -1070,6 +1071,7 @@ public partial class MainWindow : Window
         if (loading || OperationWindow.IsBusy)
             return;
         ModifierKeys modifiers = Keyboard.Modifiers;
+        if(CastleTab.IsChecked==true && blueprintWindow is null && CastlePane.HandleInteractionKey(e.Key==Key.System?e.SystemKey:e.Key,modifiers,e.OriginalSource as DependencyObject)) { e.Handled=true; return; }
         if (CastleTab.IsChecked == true && blueprintWindow is null && CastlePane.TryHandleNavigationKey(e.Key, modifiers, e.OriginalSource as DependencyObject))
         { e.Handled = true; return; }
         if (e.Key == Key.F1 && modifiers == ModifierKeys.None)

@@ -126,7 +126,7 @@ public partial class CastleEditor
     {
         var draft = brushDraft!;
         var preview = BrushPreview(draft, conflicts, problem);
-        PlacementStatus.Text = $"{preview.Label} · 已暂存 {preview.Cells.Count} 格 · 可继续绘制";
+        PlacementStatus.Text = $"{preview.Label} · 已暂存 {preview.Cells.Count} 格 · {InsertionDescription} · 可继续绘制";
         PlacementProblem.Text = problem ?? "";
         PlacementProblem.Foreground = (System.Windows.Media.Brush)FindResource("Error");
         PlacementProblem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
@@ -165,13 +165,13 @@ public partial class CastleEditor
 
     private void ConfirmPlacementClick(object sender, RoutedEventArgs e)
     {
-        ConfirmPlacement();
+        if(orderSelection is not null) CommitCurrentOrderTarget(); else ConfirmPlacement();
         Map.Focus();
     }
 
     private void CancelPlacementClick(object sender, RoutedEventArgs e)
     {
-        CancelPlacement();
+        if(orderSelection is not null) CancelOrderTarget(); else CancelPlacement();
         Map.Focus();
     }
 
@@ -253,7 +253,7 @@ public partial class CastleEditor
                 .Select(cell => new CastleCell(cell.X + dx, cell.Y + dy)).Where(cell => cell.IsInterior).Select(cell => cell.Offset).ToArray();
             return new CastleStep(step.Type, anchors, step.Pause);
         }).ToArray();
-        return new($"移动 {indexes.Count} 个步骤", preview, conflicts,
+        return new($"移动 {indexes.Count} 个步骤 · X {dx:+0;-0;0} / Y {dy:+0;-0;0}", preview, conflicts,
             conflicts.Length > 0 ? $"移动会使 {conflicts.Length} 格越界或与现有占地重叠。" : null, moved,
             Markers: markerCells.Where(item => item.Cell.IsInterior).Select(item => item.Marker with { Offset = item.Cell.Offset }).ToArray());
     }
@@ -268,6 +268,7 @@ public partial class CastleEditor
 
     private void ToolDragMouseDown(object sender, MouseButtonEventArgs e)
     {
+        CancelOrderTarget();
         toolDragStart = e.GetPosition(ToolList);
         draggedTool = e.OriginalSource is DependencyObject node && ItemsControl.ContainerFromElement(ToolList, node) is
             ListBoxItem { Content: ToolItem { Tool.Kind: CastleToolKind.Building or CastleToolKind.Marker } item } ? item : null;

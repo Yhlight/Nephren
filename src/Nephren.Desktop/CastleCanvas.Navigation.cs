@@ -18,11 +18,11 @@ public sealed partial class CastleCanvas
             if (!IsKeyboardFocusWithin || !IsVisible || dragStart is not null || panStart is not null) { StopKeyboardPan(); return; }
             PanKeyboard(Math.Clamp(panClock.Elapsed.TotalSeconds, 0, 0.06)); panClock.Restart();
         };
-        LostKeyboardFocus += (_, _) => StopKeyboardPan();
+        LostKeyboardFocus += (_, _) => { StopKeyboardPan(); EndSpacePan(); };
         Loaded += (_, _) => { navigationWindow = Window.GetWindow(this); if (navigationWindow is not null) navigationWindow.Deactivated += StopPanOnDeactivation; };
         Unloaded += (_, _) => { StopKeyboardPan(); if (navigationWindow is not null) navigationWindow.Deactivated -= StopPanOnDeactivation; navigationWindow = null; };
     }
-    private void StopPanOnDeactivation(object? sender, EventArgs e) => StopKeyboardPan();
+    private void StopPanOnDeactivation(object? sender, EventArgs e) { StopKeyboardPan(); EndSpacePan(); CancelGesture(); }
     internal bool BeginKeyboardPan(Key key, ModifierKeys modifiers)
     {
         if (key is not (Key.W or Key.A or Key.S or Key.D or Key.Left or Key.Right or Key.Up or Key.Down) ||

@@ -80,31 +80,41 @@ public sealed partial class CastleFragment
     }
 }
 
+public sealed record CastleStepMovePreview(bool CanMove,string? Problem,IReadOnlyDictionary<int,int> IndexMap);
+
 public sealed partial class CastleDocument
 {
-    public IReadOnlyDictionary<int, int> MoveSteps(IReadOnlySet<int> selected, int target, bool after)
+    public CastleStepMovePreview PreviewMoveSteps(IReadOnlySet<int> selected,int target,bool after)
     {
-        int count = Steps.Count;
-        if (selected.Count == 0 || selected.Any(index => index < 0 || index >= count) || target < 0 || target >= count)
-            throw new InvalidDataException("请选择有效的施工步骤和目标步号。");
-        var order = Enumerable.Range(0, count).ToList();
-        if (!selected.Contains(target))
+        if(selected.Contains(target)) return new(false,"目标步骤属于当前选区。",new Dictionary<int,int>());
+        try { var order=PlanStepOrder(RequireArray(Root,"frames"),selected,target,after); return new(true,null,StepIndexMap(order)); }
+        catch(InvalidDataException error) { return new(false,error.Message,new Dictionary<int,int>()); }
+    }
+    public IReadOnlyDictionary<int,int> MoveSteps(IReadOnlySet<int> selected,int target,bool after)
+    {
+        var order=PlanStepOrder(RequireArray(Root,"frames"),selected,target,after);
+        if(!order.SequenceEqual(Enumerable.Range(0,order.Length))) EditFrames(frames=>
         {
-            order.RemoveAll(selected.Contains);
-            order.InsertRange(order.IndexOf(target) + (after ? 1 : 0), selected.Order());
-            EditFrames(frames =>
-            {
-                if (ReadStep(frames[0]).Type == 61 && order[0] != 0)
-                    throw new InvalidDataException("主堡应保留为第一个施工步骤。");
-                var previous = DisconnectedFrames(frames);
-                var reordered = new JsonArray(order.Select(index => frames[index]!.DeepClone()).ToArray());
-                if (DisconnectedFrames(reordered).Any(index => !previous.Contains(order[index])))
-                    throw new InvalidDataException("调整顺序后，仓库、粮仓或军械库无法与先前同类建筑共边。");
-                var originals = frames.ToArray(); frames.Clear();
-                foreach (int index in order) frames.Add(originals[index]);
-            });
-        }
-        return order.Select((old, next) => (old, next)).ToDictionary(pair => pair.old, pair => pair.next);
+            var originals=frames.ToArray(); frames.Clear(); foreach(int index in order) frames.Add(originals[index]);
+        });
+        return StepIndexMap(order);
+    }
+    private static IReadOnlyDictionary<int,int> StepIndexMap(int[] order) => order.Select((old,next)=>(old,next)).ToDictionary(pair=>pair.old,pair=>pair.next);
+    private static int[] PlanStepOrder(JsonArray frames,IReadOnlySet<int> selected,int target,bool after)
+    {
+        int count=frames.Count;
+        if(selected.Count==0 || selected.Any(index=>index<0 || index>=count) || target<0 || target>=count)
+            throw new InvalidDataException("请选择有效的施工步骤和目标步号。");
+        var order=Enumerable.Range(0,count).ToList();
+        if(selected.Contains(target)) return order.ToArray();
+        order.RemoveAll(selected.Contains); order.InsertRange(order.IndexOf(target)+(after?1:0),selected.Order());
+        if(ReadStep(frames[0]).Type==61 && order[0]!=0) throw new InvalidDataException("主堡应保留为第一个施工步骤。");
+        var previous=DisconnectedFrames(frames);
+        var reordered=new JsonArray(order.Select(index=>frames[index]!.DeepClone()).ToArray());
+        if(DisconnectedFrames(reordered).Any(index=>!previous.Contains(order[index])))
+            throw new InvalidDataException("调整顺序后，仓库、粮仓或军械库无法与先前同类建筑共边。");
+        if(CountPauses(reordered).OutOfRange>CountPauses(frames).OutOfRange) throw new InvalidDataException(PauseTooLate);
+        return order.ToArray();
     }
 
     private static HashSet<int> DisconnectedFrames(JsonArray frames)

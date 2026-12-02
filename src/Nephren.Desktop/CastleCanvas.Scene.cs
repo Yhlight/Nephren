@@ -19,7 +19,7 @@ public sealed partial class CastleCanvas
     internal int TileBuildCount { get; private set; }
     private void InvalidateScene() { sceneDrawings.Clear(); }
 
-    private void DrawCachedScene(DrawingContext drawing)
+    private SceneDrawing GetSceneDrawing()
     {
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var cached = sceneDrawings.LastOrDefault(item => Math.Abs(item.Zoom-cellSize)<1e-7 && item.Size==RenderSize && item.Dpi==dpi && item.Selection.SetEquals(selected) &&
@@ -36,6 +36,11 @@ public sealed partial class CastleCanvas
             cached = new(scene,center,cellSize,RenderSize,dpi,selected.ToHashSet(),selectedMarker,selectedMarkers.ToHashSet());
             sceneDrawings.Add(cached); if (sceneDrawings.Count>4) sceneDrawings.RemoveAt(0); SceneBuildCount++;
         }
+        return cached;
+    }
+    private void DrawCachedScene(DrawingContext drawing)
+    {
+        var cached=GetSceneDrawing();
         drawing.PushTransform(new TranslateTransform((cached.Center.X-center.X)*cellSize,(center.Y-cached.Center.Y)*cellSize));
         drawing.DrawDrawing(cached.Drawing); drawing.Pop();
     }

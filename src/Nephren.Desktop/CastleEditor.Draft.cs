@@ -7,13 +7,13 @@ namespace Nephren.Desktop;
 
 public partial class CastleEditor
 {
-    private sealed record CanvasDraft(BrushDraft? Brush, int Index, string? Delay, PasteDraft? Paste = null, TransformDraft? Transform = null);
+    private sealed record CanvasDraft(BrushDraft? Brush, int Index, string? Delay, PasteDraft? Paste = null, TransformDraft? Transform = null,int? PreviewIndex=null,int? InsertionAnchor=null);
     public event EventHandler? PendingChanged;
     internal void CancelWorkspaceDraft() => CancelPlacement();
     internal bool HasPendingEdits => document is not null && (HasPlacementDraft || PauseDelay.Text.Trim() != displayedDelay);
 
     internal string CaptureDraft() => !HasPendingEdits ? "" : JsonSerializer.Serialize(new CanvasDraft(brushDraft, stepIndex,
-        PauseDelay.Text.Trim() == displayedDelay ? null : PauseDelay.Text, pasteDraft, transformDraft));
+        PauseDelay.Text.Trim() == displayedDelay ? null : PauseDelay.Text, pasteDraft, transformDraft,previewIndex,insertionAnchor));
 
     internal static bool CanReadRecoveryDraft(string source)
     {
@@ -31,6 +31,8 @@ public partial class CastleEditor
         var draft = JsonSerializer.Deserialize<CanvasDraft>(source);
         if (draft is null) return;
         stepIndex = Math.Clamp(draft.Index, 0, Math.Max(0, steps.Count - 1));
+        previewIndex=Math.Clamp(draft.PreviewIndex ?? draft.Index,-1,Math.Max(0,steps.Count-1));
+        insertionAnchor=Math.Clamp(draft.InsertionAnchor ?? draft.Index,-1,Math.Max(0,steps.Count-1));
         if (draft.Delay is not null) PauseDelay.Text = draft.Delay;
         brushDraft = draft.Brush;
         if (brushDraft is not null) ShowBrushDraft([], null);
@@ -46,6 +48,7 @@ public partial class CastleEditor
             brushDraft = null; pasteDraft = null; pasteFragment = null;
             transformDraft = transform; Map.SetPasteMode(true); ShowTransformDraft();
         }
+        bool previous=updating; updating=true; try { UpdateDetails(); } finally { updating=previous; }
     }
 
     internal bool ResolveBrushDraft()

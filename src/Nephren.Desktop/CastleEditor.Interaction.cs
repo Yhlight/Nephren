@@ -1,0 +1,106 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Nephren.Core;
+
+namespace Nephren.Desktop;
+
+public partial class CastleEditor
+{
+    private HashSet<int>? orderSelection;
+    private int? orderTargetIndex;
+    private bool orderBefore;
+    private CastleStepMovePreview? orderPreview;
+    private int previewIndex=-1, insertionAnchor=-1;
+    private bool suppressFollowSelection;
+    internal bool HasActiveInteraction => orderSelection is not null || HasPlacementDraft || Map.IsDragging;
+    private Window? interactionWindow;
+    private void StopInteractionOnDeactivate(object? sender,EventArgs e) { CancelOrderTarget(); Map.CancelGesture(); Map.EndSpacePan(); }
+    private void InitializeInteraction()
+    {
+        Loaded+=(_,_)=> { interactionWindow=Window.GetWindow(this); if(interactionWindow is not null) interactionWindow.Deactivated+=StopInteractionOnDeactivate; };
+        PreviewKeyUp+=(_,e)=> { if(e.Key==Key.Space) Map.EndSpacePan(); if(orderSelection is not null && e.Key is Key.LeftShift or Key.RightShift) UpdateOrderTargetIndex(orderTargetIndex,false); };
+        Unloaded+=(_,_)=> { if(interactionWindow is not null) interactionWindow.Deactivated-=StopInteractionOnDeactivate; interactionWindow=null; CancelOrderTarget(); Map.CancelGesture(); Map.EndSpacePan(); };
+        Timeline.MouseMove+=(_,e)=> { if(orderSelection is not null) UpdateOrderTargetIndex(TimelineRow(e.OriginalSource),Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)); };
+    }
+    private bool IsSelectedAt(CastleCell cell) => ShowMarkers.IsChecked==true && selectedMarkers.Contains(FindMarker(cell)) ||
+        TryGetShownStep(cell,out int index) && selection.Contains(index);
+    internal bool HandleInteractionKey(Key key,ModifierKeys modifiers,DependencyObject? source)
+    {
+        if(document is null) return false;
+        if(key==Key.Escape && orderSelection is not null) { CancelOrderTarget(); return true; }
+        if(modifiers==ModifierKeys.Control && key==Key.F) { FocusToolSearch(); return true; }
+        if(NavigationInputBlocked(source ?? Keyboard.FocusedElement as DependencyObject,false)) return false;
+        if(key==Key.Escape)
+        {
+            if(orderSelection is not null) { CancelOrderTarget(); return true; }
+            if(Map.CancelGesture()) { if(HasPlacementDraft) CancelPlacement(); return true; }
+            if(focusMode) { ToggleFocusMode(); return true; }
+        }
+        if(orderSelection is not null)
+        {
+            if(key==Key.Enter) { CommitCurrentOrderTarget(); return true; }
+            if(key is Key.LeftShift or Key.RightShift) { UpdateOrderTargetIndex(orderTargetIndex,true); return true; }
+            if(key==Key.Delete) return true;
+        }
+        if(modifiers==ModifierKeys.Control && key==Key.M) { Run(BeginOrderTarget); return true; }
+        if(modifiers==ModifierKeys.None && Map.IsKeyboardFocusWithin)
+        {
+            if(key==Key.Space) { Map.BeginSpacePan(); return true; }
+            if(key==Key.F) { FocusSelection(); return true; }
+            if(key==Key.Tab) { ToggleFocusMode(); return true; }
+        }
+        return false;
+    }
+    private void FocusSelection()
+    {
+        var cells=selection.SelectMany(index=>steps[index].Offsets.Select(CastleCell.FromOffset))
+            .Concat(selectedMarkers.Select(index=>CastleCell.FromOffset(markers[index].Offset))).ToArray();
+        if(cells.Length>0) Map.CenterOn(new((cells.Min(c=>c.X)+cells.Max(c=>c.X))/2,(cells.Min(c=>c.Y)+cells.Max(c=>c.Y))/2));
+    }
+    private void BeginOrderTarget()
+    {
+        if(document is null || selection.Count==0 || !ResolveBrushDraft()) return;
+        CancelOrderTarget(); orderSelection=selection.ToHashSet(); orderTargetIndex=null;
+        PlacementBar.Visibility=Visibility.Visible; TransformActions.Visibility=Visibility.Collapsed;
+        PlacementCommit.Content="调整顺序"; PlacementCommit.IsEnabled=false;
+        PlacementStatus.Text=$"已锁定 {orderSelection.Count} 个施工步骤。点击目标插到之后；Shift 点击插到之前。";
+        PlacementProblem.Visibility=Visibility.Collapsed; Map.SetPasteMode(true);
+    }
+    private void UpdateOrderTarget(CastleCell? cell,bool before) => UpdateOrderTargetIndex(cell is {} here && TryGetShownStep(here,out int index) ? index : null,before);
+    private void UpdateOrderTargetIndex(int? index,bool before)
+    {
+        if(orderSelection is null || document is null || orderTargetIndex==index && orderBefore==before && orderPreview is not null) return;
+        orderTargetIndex=index; orderBefore=before;
+        orderPreview=index is int target ? document.PreviewMoveSteps(orderSelection,target,!before) : null;
+        Map.SetOrderTarget(index);
+        PlacementStatus.Text=index is int value ? $"将所选 {orderSelection.Count} 个步骤移到第 {value+1} 步{(before?"之前":"之后")}" : "指向画布建筑或时间轴步骤，选择插入目标。";
+        PlacementCommit.IsEnabled=orderPreview?.CanMove==true;
+        PlacementProblem.Text=orderPreview?.Problem ?? "";
+        PlacementProblem.Visibility=orderPreview?.Problem is not null ? Visibility.Visible : Visibility.Collapsed;
+    }
+    private void CommitOrderTarget(CastleCell cell,bool before) { UpdateOrderTarget(cell,before); CommitCurrentOrderTarget(); }
+    private void CommitCurrentOrderTarget()
+    {
+        if(orderSelection is not {} chosen || orderTargetIndex is not int target || orderPreview?.CanMove!=true) return;
+        bool after=!orderBefore; CancelOrderTarget(); Run(()=>MoveSelectedSteps(chosen,target,after));
+    }
+    private void CancelOrderTarget()
+    {
+        if(orderSelection is null) return;
+        orderSelection=null; orderTargetIndex=null; orderPreview=null;
+        Map.SetOrderTarget(null); Map.SetPasteMode(false); PlacementBar.Visibility=Visibility.Collapsed;
+    }
+    private bool AddOrderTargetActions(ContextMenu menu)
+    {
+        if(orderSelection is null) return false;
+        ContextActions.Add(menu,"确认调整顺序",(_,_)=>CommitCurrentOrderTarget(),orderPreview?.CanMove==true);
+        ContextActions.Add(menu,"取消调整顺序",(_,_)=>CancelOrderTarget()); return true;
+    }
+}
+
+public sealed partial class CastleCanvas
+{
+    internal void BeginSpacePan() { spacePan=true; ClearMarkerHover(); Cursor=Cursors.Hand; }
+    internal void EndSpacePan() { spacePan=false; if(panStart is not null) ReleaseMouseCapture(); Cursor=Cursors.Cross; }
+}

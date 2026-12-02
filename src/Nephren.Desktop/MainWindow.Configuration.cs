@@ -20,6 +20,7 @@ public partial class MainWindow
         try { settings=values.Deserialize<Settings>() ?? throw new InvalidDataException("配置内容为空。"); }
         catch(JsonException error) { throw new InvalidDataException("配置字段类型无效。",error); }
         settings.BlueprintDisplay?.Validate();
+        settings.BlueprintEditor?.Validate();
         foreach(string? path in new[]{settings.GamePath,settings.DataDirectory,settings.FfmpegPath})
             if(path is not null && (!Path.IsPathFullyQualified(path) || path.IndexOfAny(Path.GetInvalidPathChars()) >= 0)) throw new InvalidDataException("配置中的目录或程序位置必须是有效绝对路径。");
         foreach(double? size in new[]{settings.WindowWidth,settings.WindowHeight,settings.LibraryWidth,settings.FilesHeight})
@@ -51,7 +52,7 @@ public partial class MainWindow
             RestoreBounds.Width > 0 ? RestoreBounds.Width : Width,RestoreBounds.Height > 0 ? RestoreBounds.Height : Height,
             LibraryColumn.ActualWidth >= 228 ? LibraryColumn.ActualWidth : null,LibraryFilesHeight.ActualHeight >= 100 ? LibraryFilesHeight.ActualHeight : null,
             ReviewPane.Visibility == Visibility.Visible,workspaceSelections,WorkspaceInfo.Visibility == Visibility.Collapsed,libraryOrders,
-            CastlePane.DisplayOptions,checkForUpdates,includePrereleaseUpdates);
+            CastlePane.DisplayOptions,checkForUpdates,includePrereleaseUpdates,CastlePane.EditorPreferences);
         try { configurationState=configurationStore.Save(configurationState,JsonSerializer.SerializeToNode(settings)!.AsObject()); }
         catch(Exception error) when(error is IOException or InvalidDataException or UnauthorizedAccessException)
         {

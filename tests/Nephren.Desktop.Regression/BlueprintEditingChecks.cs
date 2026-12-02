@@ -94,7 +94,7 @@ internal static partial class DesktopRegression
             map.CenterOn(new(48+index%3,8));
             if (index % 2 == 0) map.ZoomBy(index % 4 == 0 ? 1.2 : 1 / 1.2);
             var watch=Stopwatch.StartNew(); var visual=new DrawingVisual();
-            using(var context=visual.RenderOpen()) Call(map,"OnRender",context);
+            using(var context=visual.RenderOpen()) Call(map,"DrawSnapshot",context);
             if(index>=80) (enabled?onSamples:offSamples).Add(watch.Elapsed.TotalMilliseconds);
         }
         offSamples.Sort(); onSamples.Sort(); double without=offSamples[offSamples.Count/2],with=onSamples[onSamples.Count/2];
