@@ -24,6 +24,12 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Updates select semantic versions, release channels and trusted assets", UpdateChecks.Versions),
+    ("Updates verify downloaded bytes, cancellation and existing-file protection", UpdateChecks.Downloads),
+    ("Updates reject corrupt, duplicate, device and traversing package paths", UpdateChecks.Packages),
+    ("Update installation preserves extras and rolls back every directory transition", UpdateChecks.Installation),
+    ("Updates protect stale plans, nested data and locked installations", UpdateChecks.Conflicts),
+    ("Display and update preferences survive configuration backup and restore", UpdateChecks.DisplayPreferences),
     ("Headless workflow saves multiple drafts, media and selection", WorkflowChecks.SaveAndSelection),
     ("Headless leave handles save, discard, cancellation, busy and failure", WorkflowChecks.LeaveAndCancellation),
     ("Headless file selection shares ordering and preserves foreign drafts", WorkflowChecks.FileSelection),

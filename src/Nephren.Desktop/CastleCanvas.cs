@@ -19,7 +19,8 @@ public sealed partial class CastleCanvas : FrameworkElement
     private static readonly Brush Outside = MakeBrush("#14191D");
     private static readonly Brush Ground = MakeBrush("#253333");
     private static readonly Brush Reserved = MakeBrush("#3A4949");
-    private static readonly Brush Footprint = MakeBrush("#48687968");
+    private static readonly Brush Footprint = MakeBrush("#496A80");
+    private static readonly Pen FootprintOutline = MakePen("#92B6C9", 1);
     private static readonly Brush Future = MakeBrush("#3A4546");
     private static readonly Brush MarkerBrush = MakeBrush("#E2A866");
     private static readonly Brush MarkerText = MakeBrush("#191B19");
@@ -110,7 +111,8 @@ public sealed partial class CastleCanvas : FrameworkElement
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
         System.Windows.Automation.AutomationProperties.SetName(this, "城堡画布");
         markerHoverDelay.Tick += ShowMarkerHover;
-        IsVisibleChanged += (_, _) => ClearMarkerHover();
+        IsVisibleChanged += (_, _) => { ClearMarkerHover(); StopKeyboardPan(); };
+        InitializeKeyboardPan();
     }
 
     public CastleTool? Tool { get; set; }
@@ -123,6 +125,7 @@ public sealed partial class CastleCanvas : FrameworkElement
 
     internal void SetArtwork(CastleArtwork? value)
     {
+        orderMasks.Clear();
         artwork = value;
         ClearMarkerHover();
         InvalidateVisual();
@@ -234,6 +237,7 @@ public sealed partial class CastleCanvas : FrameworkElement
         DrawTileLayer(drawing, builtTiles);
         for (int index = 0; index <= stepIndex && index < steps.Count; index++)
             DrawStep(drawing, steps[index], null, selected.Contains(index));
+        if (displayOptions.ConstructionOrder) DrawConstructionOrder(drawing);
         if (showMarkers)
         {
             for (int index = 0; index < markers.Count; index++)
@@ -282,7 +286,7 @@ public sealed partial class CastleCanvas : FrameworkElement
                 else
                 {
                     if (showFootprints || highlight)
-                        drawing.DrawRoundedRectangle(Footprint, highlight ? SelectionOutline : Outline, buildingRect, 2, 2);
+                        drawing.DrawRoundedRectangle(Footprint, highlight ? SelectionOutline : FootprintOutline, buildingRect, 2, 2);
                     drawing.PushOpacity(faded is null ? 1 : 0.36);
                     DrawArtwork(drawing, sprite, buildingRect);
                     drawing.Pop();
@@ -315,7 +319,7 @@ public sealed partial class CastleCanvas : FrameworkElement
         var sprite = showArtwork && cellSize >= 8 ? artwork?.Get(CastleToolKind.Marker, marker.Type) : null;
         if (sprite is not null)
         {
-            double width = Math.Clamp(cellSize, 14, 34);
+            double width = Math.Clamp(cellSize, 14, 34) * displayOptions.MarkerScale;
             var icon = new Rect(point.X - width / 2, point.Y - width / 2, width, width);
             drawing.DrawRoundedRectangle(Outside, highlight ? SelectionOutline : Outline, icon, 3, 3);
             DrawArtwork(drawing, sprite, icon);
@@ -327,7 +331,7 @@ public sealed partial class CastleCanvas : FrameworkElement
             }
             return;
         }
-        double size = Math.Clamp(cellSize * 0.52, 2.5, 10);
+        double size = Math.Clamp(cellSize * 0.52, 2.5, 10) * displayOptions.MarkerScale;
         drawing.DrawEllipse(highlight ? Selected : MarkerBrush, highlight ? SelectionOutline : Outline, point, size, size);
         if (size >= 6)
             DrawText(drawing, (marker.Number + 1).ToString(CultureInfo.InvariantCulture),
@@ -473,6 +477,7 @@ public sealed partial class CastleCanvas : FrameworkElement
     protected override void OnPreviewKeyUp(KeyEventArgs e)
     {
         base.OnPreviewKeyUp(e);
+        EndKeyboardPan(e.Key);
         if (dragStart is not null && e.Key is Key.LeftShift or Key.RightShift)
             InvalidateVisual();
     }
@@ -559,7 +564,7 @@ public sealed partial class CastleCanvas : FrameworkElement
     private void RefreshView()
     {
         ClearMarkerHover();
-        if (pasteMode && IsMouseOver)
+        if (IsMouseOver && dragStart is null && panStart is null)
         {
             hover = CellAt(Mouse.GetPosition(this));
             CellChanged?.Invoke(this, hover.Value.IsInterior ? hover : null);

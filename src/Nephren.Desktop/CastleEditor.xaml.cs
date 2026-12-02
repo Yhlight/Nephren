@@ -325,7 +325,7 @@ public partial class CastleEditor : UserControl
             mosques);
         Map.Show(steps, markers, stepIndex, ShowFuture.IsChecked == true, ShowMarkers.IsChecked == true, selection, markerIndex, selectedMarkers);
         ZoomLabel.Text = $"{Map.Zoom:0.#} px";
-        MapStatus.Text = hover is CastleCell cell ? $"X {cell.X:00}  ·  Y {cell.Y:00}" : "滚轮缩放 · 中键平移";
+        MapStatus.Text = hover is CastleCell cell ? $"X {cell.X:00}  ·  Y {cell.Y:00}" : "滚轮缩放 · 中键 / WASD 平移";
     }
 
     private void RequestNew(object sender, RoutedEventArgs e) => NewRequested?.Invoke(this, EventArgs.Empty);
@@ -758,6 +758,9 @@ public partial class CastleEditor : UserControl
 
     private void MapKeyDown(object sender, KeyEventArgs e)
     {
+        if ((e.Key is Key.W or Key.A or Key.S or Key.D ||
+            selection.Count + selectedMarkers.Count == 0 && !HasPlacementDraft && Keyboard.Modifiers == ModifierKeys.None) &&
+            Map.BeginKeyboardPan(e.Key, Keyboard.Modifiers)) { e.Handled = true; return; }
         if (e.Key == Key.Enter && HasPlacementDraft)
             ConfirmPlacement();
         else if ((e.Key == Key.Escape && Map.CancelGesture()) || (HasPlacementDraft && e.Key is Key.Escape or Key.Delete))

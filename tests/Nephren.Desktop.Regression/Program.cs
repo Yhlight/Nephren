@@ -113,7 +113,13 @@ internal static partial class DesktopRegression
                    ("RC3 portrait brush entries share artwork and dispatch avatar editing", Rc3AvatarBrush),
                    ("RC3 configuration columns, automatic details and empty state stay usable", Rc3ConfigurationList),
                    ("RC3 settings recovery owns its dialog and preserves pending inputs", Rc3SettingsRecovery),
-                   ("RC3 recovery targets and shortcut help use concise actionable text", Rc3RecoveryAndHelp) })
+                   ("RC3 recovery targets and shortcut help use concise actionable text", Rc3RecoveryAndHelp),
+                   ("Blueprint display uses true construction indices and restores its original view", BlueprintOrderRendering),
+                   ("Blueprint display scales markers and distinguishes occupied ground", BlueprintMarkerScaleAndFootprints),
+                   ("Blueprint display navigation and preferences preserve raw document input", BlueprintNavigationAndPreferences),
+                   ("Blueprint display controls remain reachable in compact layouts", BlueprintHoverScaleLayout),
+                   ("Update UI rejects damaged downloads and stages verified packages without losing drafts", UpdateUiDownload),
+                   ("Update UI preserves channel choices and provides reachable settings routes", UpdateUiChannels) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

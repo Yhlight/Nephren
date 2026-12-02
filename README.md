@@ -1,6 +1,6 @@
 # Nephren
 
-当前源码版本：**0.2.0-rc.3**。统一头像画笔入口，整理配置备份与恢复界面、设置入口和帮助；核查资源建筑的人口与数量条件并统一说明。范围仍为 Windows x64 离线创作、文件交换及已记录游戏基线。[下载已发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/rc3-validation.md) · [资源建筑研究](docs/industry-behavior-research.md)
+当前源码版本：**0.3.0-preview.1**。新增 GitHub 更新客户端、WASD 视角移动、可切换的统一染色与施工步号，支持调整驻军器械图标及悬浮提示大小，提高建筑占地与空地的辨识度。已发布的 rc.3 保留。[下载发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/preview0301-validation.md)
 
 Nephren 是《要塞：十字军东征决定版》的 Windows AI 编辑器。可以离线编辑领主行为和城堡蓝图、制作头像、导入和导出领主。连接自己的游戏安装后，可读取默认模板和原版素材。已验证的兼容性基线为游戏 V2.8.2（Steam Build 24816905）和官方编辑器 V1.11（Steam Build 24595650）。
 
@@ -163,7 +163,7 @@ pwsh -NoProfile -File scripts/Build-Release.ps1
 | 游戏内验收 | 用户反馈核心游戏使用闭环已实测通过；多人和 Extreme 按独立场景证据记录。 |
 | 已完成的工作区批次 | preview.1～5 完成统一保存、文件与媒体管理、独立蓝图窗口和界面修复；preview.6～8 完成可追溯发布、增量编辑、后台输出及存储治理。旧 UI 审查表保留修复前证据。 |
 | 当前编辑与支持能力 | preview.9 完成蓝图复制粘贴；preview.10 增加新手与排障支持；preview.11 完成恢复与工作区备份；preview.12 完成配置保护及 GitHub 预发布准备。 |
-| 当前候选版与后续验收 | rc.2 沿用保守范围，冻结新增功能并处理验证反馈；干净 Windows、跨屏 DPI、多人和 Extreme 保持未验证。安装器、自动更新、旋转/镜像、施工资源估算和经典社区 AIC 迁移后续安排。 |
+| 当前开发版与后续验收 | 0.3 预览线增加更新和蓝图显示，0.2 候选包保留。干净 Windows、跨屏 DPI、多人和 Extreme 仍需人工验收；安装器、旋转/镜像、资源估算和经典社区 AIC 迁移后续安排。 |
 
 程序从游戏本体的托管 `AIVLoader` 获取 376 套城堡。游戏默认行为由独立进程读取本体原生模块，当前支持 Steam Build 24816905 的模块指纹。其他游戏版本可继续编辑已有的 JSON 文件。原版编辑器的 JSON 模板适合作为比对文件。原版 PNG 在运行时从游戏安装读取，发布包提供渲染代码和示意符号。
 

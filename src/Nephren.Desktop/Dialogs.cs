@@ -382,6 +382,12 @@ internal sealed class CloneWindow : EditorDialog
 
 internal sealed class SettingsWindow : EditorDialog
 {
+    internal Action<Window>? UpdatesRequested { get; set; }
+    private readonly CheckBox autoUpdates = new() { Content = "启动时检查更新", IsChecked = true, Margin = new Thickness(0, 5, 0, 5) };
+    private readonly CheckBox prereleaseUpdates = new() { Content = "接收候选版与预览版", IsChecked = true, Margin = new Thickness(0, 0, 0, 5) };
+    public bool CheckForUpdates => autoUpdates.IsChecked == true;
+    public bool IncludePrereleaseUpdates => prereleaseUpdates.IsChecked == true;
+    internal void SetUpdatePreferences(bool check, bool prerelease) { autoUpdates.IsChecked = check; prereleaseUpdates.IsChecked = prerelease; }
     internal Action<Window>? ConfigurationRequested { get; set; }
     internal Action<Window>? RecoveryRequested { get; set; }
     private readonly Button saveSettings;
@@ -466,6 +472,10 @@ internal sealed class SettingsWindow : EditorDialog
         configuration.Click+=(_,_)=>ConfigurationRequested?.Invoke(this); Panel.Children.Add(configuration);
         var recovery = new Button { Content="恢复中心…", HorizontalAlignment=HorizontalAlignment.Left, Margin=new Thickness(0,5,0,5) };
         recovery.Click += (_,_) => RecoveryRequested?.Invoke(this); Panel.Children.Add(recovery);
+        AddLabel("软件更新"); Panel.Children.Add(autoUpdates); Panel.Children.Add(prereleaseUpdates);
+        AddNote().Text = "离线工作时暂停自动检查，仍可手动检查更新。";
+        var updates = new Button { Content = "检查更新…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 5, 0, 5) };
+        updates.Click += (_, _) => UpdatesRequested?.Invoke(this); Panel.Children.Add(updates);
         configurationNote=AddNote();
         if (manageStorage is not null)
         {

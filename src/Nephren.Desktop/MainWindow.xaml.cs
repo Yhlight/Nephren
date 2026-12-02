@@ -43,7 +43,8 @@ public partial class MainWindow : Window
     private sealed record Settings(string? GamePath, string? DataDirectory, Dictionary<int, GameAssetRef>? ArtworkBindings = null,
         string? FfmpegPath = null, bool WorkOffline = false, double? WindowWidth = null, double? WindowHeight = null,
         double? LibraryWidth = null, double? FilesHeight = null, bool ReviewOpen = false, Dictionary<string, string[]>? LastFiles = null,
-        bool WorkspaceInfoCollapsed = false,Dictionary<string,string[]>? LibraryOrders = null);
+        bool WorkspaceInfoCollapsed = false,Dictionary<string,string[]>? LibraryOrders = null,
+        BlueprintDisplayOptions? BlueprintDisplay = null, bool CheckForUpdates = true, bool? IncludePrereleaseUpdates = null);
     private sealed record LibraryEntry(string Label, string Note, LordIdentity? Identity, LocalLord? Local,
         BitmapSource? Portrait, BitmapSource? PortraitBackground = null, ArchivedCustomLord? Archive = null)
     {
@@ -64,6 +65,7 @@ public partial class MainWindow : Window
         configuredGamePath = settings.GamePath;
         ffmpegPath = settings.FfmpegPath;
         workOffline = settings.WorkOffline;
+        checkForUpdates = settings.CheckForUpdates; includePrereleaseUpdates = settings.IncludePrereleaseUpdates ?? ReleaseVersion.Parse(ApplicationVersion).Prerelease.Length > 0;
         gamePath = workOffline ? null : GameLibrary.FindInstallation(configuredGamePath);
         string? data = settings.DataDirectory;
         deployment = new LordDeployment(data is not null && Path.IsPathFullyQualified(data) && !File.Exists(data)
@@ -72,6 +74,7 @@ public partial class MainWindow : Window
         workspaceSelections = settings.LastFiles ?? [];
         libraryOrders = new(settings.LibraryOrders ?? [],StringComparer.OrdinalIgnoreCase);
         InitializeComponent();
+        CastlePane.SetDisplayOptions(settings.BlueprintDisplay ?? new());
         LibraryList.ContextMenu = new ContextMenu();
         LibraryFiles.ContextMenu = new ContextMenu();
         libraryPane = new WorkspacePane(LibraryToggle, LibraryPane, LibrarySplitter, "领主库", LibraryColumn, LibrarySplitterColumn);
@@ -96,6 +99,7 @@ public partial class MainWindow : Window
         UpdateConfigurationStatus();
         UpdateCompactLayout(new Size(Width, Height));
         Loaded += Start;
+        Closed += (_, _) => updateLifetime.Cancel();
     }
 
     private async void Start(object sender, RoutedEventArgs e)
@@ -109,6 +113,7 @@ public partial class MainWindow : Window
         }
         await OpenStartupFile();
         await RestoreArtworkAsync();
+        await CheckStartupUpdate();
     }
 
     private async Task OpenStartupFile()
@@ -1006,7 +1011,8 @@ public partial class MainWindow : Window
         Run(() =>
         {
             var dialog = new SettingsWindow(gamePath ?? configuredGamePath, deployment.DataDirectory, ffmpegPath, workOffline,
-                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace) { Owner = owner }.ShowDialog()) { SupportRequested = SettingsSupport,ConfigurationRequested=SettingsConfiguration,RecoveryRequested=SettingsRecovery };
+                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace) { Owner = owner }.ShowDialog()) { SupportRequested = SettingsSupport,ConfigurationRequested=SettingsConfiguration,RecoveryRequested=SettingsRecovery,UpdatesRequested=SettingsUpdates };
+            dialog.SetUpdatePreferences(checkForUpdates, includePrereleaseUpdates);
             if(DialogOwner.IsVisible) dialog.Owner=DialogOwner;
             dialog.SetConfigurationStatus(configurationRestartRequired ? "配置已恢复，重启后再修改设置。" : configurationState.Message,configurationState.CanWrite && !configurationRestartRequired);
             dialog.FocusSection(focus);
@@ -1024,7 +1030,14 @@ public partial class MainWindow : Window
             if (dataChanged && !LordPane.ConfirmMediaChanges())
                 return;
             string? preferred = dialog.GamePath;
+            bool previousCheck = checkForUpdates, previousChannel = includePrereleaseUpdates;
+            checkForUpdates = dialog.CheckForUpdates; includePrereleaseUpdates = dialog.IncludePrereleaseUpdates;
+            try
+            {
             SaveSettings(preferred, updated.DataDirectory, artworkBindings, dialog.FfmpegPath, dialog.WorkOffline);
+            }
+            catch { checkForUpdates = previousCheck; includePrereleaseUpdates = previousChannel; throw; }
+            if (previousChannel != includePrereleaseUpdates) { availableUpdate = null; preparedUpdate = null; UpdateButton.Content = "软件更新"; }
             configuredGamePath = preferred;
             ffmpegPath = dialog.FfmpegPath;
             workOffline = dialog.WorkOffline;

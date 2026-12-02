@@ -48,6 +48,8 @@ jobs:
           path: |
             artifacts/Nephren-*-win-x64-validation/*.log
             artifacts/Nephren-*-win-x64-validation/package-smoke/**
+            artifacts/Nephren-*-win-x64-validation/self-update/self-update-result.json
             artifacts/.release-*/validation/*.log
             artifacts/.release-*/validation/package-smoke/**
+            artifacts/.release-*/validation/self-update/self-update-result.json
             artifacts/Nephren-*-win-x64-acceptance/validation/**

@@ -8,9 +8,14 @@ namespace Nephren.Desktop;
 
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--apply-update", string plan])
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Shutdown(await UpdateRunner.Run(plan)); return;
+        }
         if (e.Args is ["--read-game-lords", string gamePath, string output])
         {
             try

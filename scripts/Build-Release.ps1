@@ -112,7 +112,7 @@ try {
         schemaVersion = 1
         version = $version
         source = [ordered]@{ commit = $commit; branch = $branch; dirty = $false }
-        distribution = [ordered]@{ repository = 'https://github.com/Yhlight/Nephren'; license = 'MIT'; channel = 'GitHub prerelease'; automaticUpdates = $false
+        distribution = [ordered]@{ repository = 'https://github.com/Yhlight/Nephren'; license = 'MIT'; channel = 'GitHub prerelease'; automaticUpdates = $true; updateProtocol = 1
             configurationFormat = 1; workspaceFormat = 3
             executableSignature = [string](Get-AuthenticodeSignature -LiteralPath (Join-Path $stagedDirectory 'Nephren.exe')).Status
             assemblySignature = [string](Get-AuthenticodeSignature -LiteralPath (Join-Path $stagedDirectory 'Nephren.dll')).Status }
@@ -145,6 +145,8 @@ try {
         '--', '--package', $unpacked, $commit, $version, '--evidence', (Join-Path $logs 'package-smoke')) -RequireCases
     Invoke-DotnetStep '08-library-repeat' @('run', '--project', 'tests/Nephren.Desktop.Regression', '-c', 'Release', '--no-build', '--no-restore',
         '--', '--package', $unpacked, $commit, $version, '--scenario', 'library', '--repeat', '20', '--evidence', (Join-Path $logs 'package-smoke')) -RequireCases
+    & (Join-Path $PSScriptRoot 'Test-SelfUpdate.ps1') -PackageDirectory $unpacked -EvidenceDirectory (Join-Path $logs 'self-update') -BaselineDirectory (Join-Path $outputRoot 'Nephren-0.2.0-rc.3-win-x64')
+    $steps.Add([pscustomobject]@{ name='09-self-update';exitCode=0;passedCases=1;log='self-update/self-update-result.json' })
     $info.validation.steps = @($steps.ToArray())
     $info.validation.packageStartup = 'passed: offline first startup, behavior sample, blueprint sample, public help, recovery center, configuration, protected corrupt configuration, ignored recovery startup, library double-click and keyboard opening'
     Write-PackageMetadata
@@ -165,7 +167,7 @@ try {
     [IO.File]::Move("$stagedZip.sha256", "$finalZip.sha256")
     [IO.Directory]::Move($logs, "$finalDirectory-validation")
     $kit = Join-Path $runRoot "$packageName-acceptance"
-    $baselineVersion = if ($null -ne $releasePolicy) { $releasePolicy.previousVersion.version } else { '0.2.0-preview.14' }
+    $baselineVersion = if ($null -ne $releasePolicy) { $releasePolicy.previousVersion.version } else { '0.2.0-rc.3' }
     & (Join-Path $PSScriptRoot 'New-AcceptanceKit.ps1') -PackageDirectory $finalDirectory -OutputDirectory $kit -BaselineDirectory (Join-Path $outputRoot "Nephren-$baselineVersion-win-x64")
     foreach ($directory in @($kit, "$finalDirectory-acceptance")) {
         if (-not [IO.Path]::GetFullPath($directory).StartsWith([IO.Path]::GetFullPath($outputRoot) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Acceptance move escaped the artifact root.' }

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Nephren.Core;
 
@@ -29,25 +30,31 @@ public sealed partial class CastleCanvas
 
     private void IndexBuilding(CastleStep step, int index)
     {
-        if (CastleCatalog.Find(step.Type) is not { Kind: CastleToolKind.Building } building)
+        if (CastleCatalog.Find(step.Type) is not { } building)
             return;
         foreach (int offset in step.Offsets.Where(offset => offset is >= 0 and <= 9999))
         {
             CastleCell anchor = CastleCell.FromOffset(offset);
             var target = new MarkerHoverTarget(building.Id, anchor, index);
             // Keep the hit area identical to the solid footprint used to draw the building.
-            for (int row = 0; row < building.Size; row++)
-                for (int column = 0; column < building.Size; column++)
-                    hoverBuildings[new CastleCell(anchor.X + column, anchor.Y - row)] = target;
+            foreach (var tile in CastleCatalog.Footprint(step.Type, anchor).Where(tile => !tile.Reserved))
+                hoverBuildings[tile.Cell] = target;
         }
     }
 
     private void UpdateMarkerHover(CastleCell cell)
     {
-        if (!cell.IsInterior || (Tool?.Kind != CastleToolKind.Select && (!showMarkers || markers.Count == 0)))
+        if (!cell.IsInterior || pasteMode || dragStart is not null)
         {
             ClearMarkerHover();
             return;
+        }
+        if (showMarkers)
+        {
+            Point pointer = Mouse.GetPosition(this);
+            var hit = markers.Where(marker => marker.Offset is >= 0 and <= 9999 && MarkerBounds(marker).Contains(pointer))
+                .OrderBy(marker => (CellRect(CastleCell.FromOffset(marker.Offset)).TopLeft - pointer).LengthSquared).FirstOrDefault();
+            if (hit is not null) cell = CastleCell.FromOffset(hit.Offset);
         }
         var target = hoverBuildings.GetValueOrDefault(cell, new MarkerHoverTarget(0, cell));
         if (target.Type == 0 && (!showMarkers || markers.Count == 0))
@@ -91,10 +98,12 @@ public sealed partial class CastleCanvas
     private StackPanel? CreateMarkerHoverContent(MarkerHoverTarget target)
     {
         var groups = showMarkers ? MarkersForHover(target).GroupBy(marker => marker.Type).OrderBy(group => group.Key).ToArray() : [];
-        if (groups.Length == 0 && (target.Step < 0 || Tool?.Kind != CastleToolKind.Select))
+        if (groups.Length == 0 && target.Step < 0)
             return null;
 
         var content = new StackPanel { MinWidth = 112 };
+        content.LayoutTransform = new ScaleTransform(displayOptions.HoverScale, displayOptions.HoverScale);
+        content.MaxWidth = Math.Max(180, Math.Min(380, SystemParameters.WorkArea.Width / displayOptions.HoverScale - 40));
         content.Children.Add(new TextBlock
         {
             Text = target.Type == 0 ? "驻军与器械" : CastleCatalog.Name(target.Type, mosques),
@@ -104,9 +113,12 @@ public sealed partial class CastleCanvas
         });
         if (target.Step >= 0 && CastleCatalog.Find(target.Type) is { Size: int width })
         {
-            string timing = target.Step > stepIndex ? " · 后续施工" : "";
-            content.Children.Add(new TextBlock { Text = $"第 {target.Step + 1} 步 · 占地 {width} × {width}{timing}",
-                Foreground = AreaLabel, Margin = new Thickness(0, 0, 0, groups.Length > 0 ? 5 : 0) });
+            string timing = target.Step > stepIndex ? " · 后续施工" : target.Step == stepIndex ? " · 当前步骤" : "";
+            content.Children.Add(new TextBlock { Text = $"第 {target.Step + 1} / {steps.Count} 步{timing}",
+                Foreground = AreaLabel, TextWrapping = TextWrapping.Wrap });
+            string area = CastleCatalog.Find(target.Type)?.Kind == CastleToolKind.Building ? $"占地 {width} × {width} · " : "";
+            content.Children.Add(new TextBlock { Text = $"{area}坐标（{target.Anchor.X}，{target.Anchor.Y}）",
+                Foreground = AreaLabel, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, groups.Length > 0 ? 5 : 0) });
         }
         if (groups.Length == 0)
             return content;

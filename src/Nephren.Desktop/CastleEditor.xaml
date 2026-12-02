@@ -58,6 +58,7 @@
                     <Button x:Name="InspectorToggle" Style="{StaticResource MapButton}" />
                     <Button x:Name="TimelineToggle" Style="{StaticResource MapButton}" />
                     <Button x:Name="WindowModeButton" Content="独立窗口" Click="RequestWindowMode" Style="{StaticResource MapButton}" ToolTip="将蓝图编辑器移到独立窗口，可最大化或按 F11 全屏使用。"/>
+                    <CheckBox x:Name="ConstructionOrder" Content="施工步号" Checked="DisplayOptionsChanged" Unchecked="DisplayOptionsChanged" Margin="3,0,9,0" VerticalAlignment="Center" ToolTip="统一染色并显示施工步号；关闭后恢复原图。" />
                     <Button x:Name="CopySelectionButton" Content="复制选区" Click="CopySelectionClick" Style="{StaticResource MapButton}"
                             ToolTip="Ctrl+C。复制完整施工步骤及所选标记。框选触及的墙组会整步复制，保留暂停和附加字段。" />
                     <Button x:Name="PasteSelectionButton" Content="粘贴选区…" Click="PasteSelectionClick" Style="{StaticResource MapButton}"
@@ -224,6 +225,15 @@
                                           ToolTip="淡显当前施工步之后的建筑，方便查看完整布局。" />
                                 <CheckBox x:Name="ShowMarkers" Content="驻军和器械标记" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged"
                                           ToolTip="显示驻军与防御器械。悬停建筑或标记可查看兵种与数量。" />
+                                <TextBlock Text="驻军与器械图标大小" Margin="0,9,0,3" />
+                                <ComboBox x:Name="MarkerScale" SelectedIndex="2" SelectionChanged="DisplayScaleChanged" AutomationProperties.Name="驻军与器械图标大小">
+                                    <ComboBoxItem Content="50%" Tag="0.5"/><ComboBoxItem Content="75%" Tag="0.75"/><ComboBoxItem Content="100%" Tag="1"/>
+                                    <ComboBoxItem Content="125%" Tag="1.25"/><ComboBoxItem Content="150%" Tag="1.5"/><ComboBoxItem Content="200%" Tag="2"/><ComboBoxItem Content="300%" Tag="3"/>
+                                </ComboBox>
+                                <TextBlock Text="悬浮提示大小" Margin="0,8,0,3" />
+                                <ComboBox x:Name="HoverScale" SelectedIndex="0" SelectionChanged="DisplayScaleChanged" AutomationProperties.Name="悬浮提示大小">
+                                    <ComboBoxItem Content="100%" Tag="1"/><ComboBoxItem Content="125%" Tag="1.25"/><ComboBoxItem Content="150%" Tag="1.5"/><ComboBoxItem Content="200%" Tag="2"/>
+                                </ComboBox>
                             </StackPanel>
                         </Expander>
                         <Expander x:Name="MarkersSection" Header="驻军和器械" Style="{StaticResource InspectorSection}" IsExpanded="True">

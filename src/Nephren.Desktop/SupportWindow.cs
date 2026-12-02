@@ -60,7 +60,8 @@ internal sealed class SupportWindow : EditorDialog
         var help = Tab("帮助与快捷键","help");
         Note(help,"作品与文件","双击或按 Enter 打开领主；拖拽调整领主顺序。");
         Note(help,"文件与编辑","Ctrl+O 打开文件\nCtrl+S 保存全部\nCtrl+Shift+S 另存副本\nCtrl+Z / Ctrl+Y 撤销 / 重做\nCtrl+0～3 切换工作页\nF2 重命名 · Delete 移除 · Enter 打开或定位");
-        Note(help,"蓝图画布","Shift+拖动 框选 · Ctrl+Shift+拖动 追加选区\nCtrl+C / Ctrl+V 复制 / 粘贴\nEnter 放置 · Esc 取消\n滚轮缩放 · 中键拖动平移\n独立窗口：F11 全屏 · Ctrl+Shift+D 停靠");
+        Note(help,"蓝图画布","Shift+拖动 框选 · Ctrl+Shift+拖动 追加选区\nCtrl+C / Ctrl+V 复制 / 粘贴\nEnter 放置 · Esc 取消\n滚轮缩放 · 中键 / WASD 平移\n方向键微调选区；无选区时移动视角\n独立窗口：F11 全屏 · Ctrl+Shift+D 停靠");
+        Note(help,"蓝图显示","“施工步号”可切换统一染色与编号。属性中的“渲染与图层”可调整驻军、器械图标和悬浮提示大小。");
         Note(help,"备份与恢复","恢复中心可恢复草稿、历史版本和作品备份。配置备份保存目录与界面偏好，恢复后重启生效。");
         Button(help,"打开恢复中心",()=>Choose("recovery"),allowStart);
         Button(help,"配置备份与恢复",()=>Choose("configuration"),allowStart);
@@ -86,7 +87,7 @@ internal sealed class SupportWindow : EditorDialog
         var about = Tab("关于","about");
         Note(about,"Nephren",context.Version);
         Note(about,"用途与支持范围","《要塞：十字军东征决定版》的 Windows x64 领主行为与城堡蓝图编辑器，支持离线使用。原生模板适配：游戏 V2.8.2 / Steam Build 24816905。");
-        Note(about,"更新与反馈","在 GitHub Releases 下载完整 ZIP 更新，使用 Issues 模板反馈问题。");
+        Note(about,"更新与反馈","底栏“软件更新”可检查、下载并安装新版，也可在 GitHub Releases 下载完整 ZIP。使用 Issues 模板反馈问题。");
         Button(about,"GitHub 发布与下载",()=>OpenUrl("https://github.com/Yhlight/Nephren/releases"));
         Button(about,"提交问题",()=>OpenUrl("https://github.com/Yhlight/Nephren/issues/new/choose"));
         Note(about,"第三方组件与日志","运行时和第三方组件许可位于包内 licenses 与 THIRD-PARTY-NOTICES.md。日志在设置文件旁轮转保存。");
