@@ -12,7 +12,7 @@ public partial class MainWindow
     private Task ShowRecoveryAsync() => ShowRecoveryFromAsync(null);
     private async Task ShowRecoveryFromAsync(Window? owner)
     {
-        if (loading || OperationWindow.IsBusy || WorkspaceMessageBox.IsShowing) return;
+        if (loading || OperationWindow.IsBusy || !WorkspaceMessageBox.CanInteractWith(owner ?? DialogOwner)) return;
         try
         {
             CheckpointBeforeOperation();

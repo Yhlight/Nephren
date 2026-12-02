@@ -151,7 +151,7 @@ internal static class EnvironmentAcceptance
         {
             var assembly = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
             string version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
-            Assert(version.StartsWith("0.2.0-preview.14+", StringComparison.Ordinal) || version.StartsWith("0.2.0-preview.15+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.1+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.2+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.3+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.1+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.2+", StringComparison.Ordinal), "兼容对照必须是 preview.14、preview.15、rc.1～rc.3 或 0.3.0-preview.1～2。");
+            Assert(version.StartsWith("0.2.0-preview.14+", StringComparison.Ordinal) || version.StartsWith("0.2.0-preview.15+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.1+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.2+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.3+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.1+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.2+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.3+", StringComparison.Ordinal), "兼容对照必须是 preview.14、preview.15、rc.1～rc.3 或 0.3.0-preview.1～3。");
             Type type = assembly.GetType("Nephren.Core.LordWorkspaceSession")!;
             using (var previous = (IDisposable)type.GetMethod("Recover")!.Invoke(null, [workspace])!)
                 type.GetMethod("SetPendingState")!.Invoke(previous, ["older writer draft"]);

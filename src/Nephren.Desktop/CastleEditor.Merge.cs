@@ -8,11 +8,12 @@ namespace Nephren.Desktop;
 public partial class CastleEditor
 {
     private readonly List<CastleCellBounds> mergeAreas = [];
+    private bool canMerge;
+    private string MergeLabel => mergeAreas.Count > 0 ? $"快捷合并（{mergeAreas.Count} 块）…" : "快捷合并…";
 
     private void SetMergeAreas()
     {
         Map.SetMergeAreas(mergeAreas.ToArray());
-        MergeButton.Content = mergeAreas.Count > 0 ? $"快捷合并（{mergeAreas.Count} 块）" : "快捷合并";
     }
 
     private void ClearMergeAreas()

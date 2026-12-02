@@ -61,8 +61,8 @@ internal sealed class SupportWindow : EditorDialog
         Note(help,"作品与文件","双击或按 Enter 打开领主；拖拽调整领主顺序。");
         Note(help,"文件与编辑","Ctrl+O 打开文件\nCtrl+S 保存全部\nCtrl+Shift+S 另存副本\nCtrl+Z / Ctrl+Y 撤销 / 重做\nCtrl+0～3 切换工作页\nF2 重命名 · Delete 移除 · Enter 打开或定位");
         Note(help,"蓝图画布","Shift+拖动 框选 · Ctrl+Shift+拖动 追加选区\nCtrl+C / Ctrl+V 复制 / 粘贴\nEnter 放置 · Esc 取消\n滚轮缩放 · 中键 / WASD / 方向键 平移\nAlt+方向键 微调选区或粘贴位置\n独立窗口：F11 全屏 · Ctrl+Shift+D 停靠");
-        Note(help,"施工步骤","时间轴可搜索、按类型筛选和输入步号跳转。多选后拖动或点“移动所选”，调整整组施工顺序。");
-        Note(help,"旋转与片段","选区可旋转、镜像，Enter 确认、Esc 取消。保存为片段后可在其他蓝图插入，片段库支持文件导入和导出。");
+        Note(help,"施工步骤","时间轴可搜索、按类型筛选和输入步号跳转。多选后拖动，或右键“施工顺序”调整整组顺序。施工属性中的“新内容插入位置”决定新建筑、粘贴和片段的加入位置。");
+        Note(help,"旋转与片段","右键选区可复制、旋转、镜像或保存为片段。Enter 确认预览、Esc 取消；顶部“片段库”可插入和分享已保存内容。");
         Note(help,"蓝图显示","施工步号直接显示在画布上，密集时自动避让。属性中的“渲染与图层”可切换步号、调整驻军与器械图标和悬浮提示大小。");
         Note(help,"备份与恢复","恢复中心可恢复草稿、历史版本和作品备份。配置备份保存目录与界面偏好，恢复后重启生效。");
         Button(help,"打开恢复中心",()=>Choose("recovery"),allowStart);

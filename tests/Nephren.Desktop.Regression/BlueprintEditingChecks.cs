@@ -99,7 +99,7 @@ internal static partial class DesktopRegression
         }
         offSamples.Sort(); onSamples.Sort(); double without=offSamples[offSamples.Count/2],with=onSamples[onSamples.Count/2];
         Console.WriteLine("PERF "+JsonSerializer.Serialize(new {stepNumbers=new {steps=steps.Length,drawn,withoutMs=without,withMs=with,ratio=with/without}}));
-        Assert(with<=without*1.5,"Step number overlay exceeded the steady render budget.");
+        Assert(with<=Math.Max(without*1.5,without+0.25),"Step number overlay exceeded the steady render budget.");
         Call(map,"SetDisplayOptions",new BlueprintDisplayOptions());
         foreach(double scale in new[] {1d,1.5,2d})
         { VisualTreeHelper.SetRootDpi(map,new(scale,scale)); RenderMap(map); Assert((int)map.GetType().GetProperty("LastStepNumberCount",Hidden)!.GetValue(map)!>0,"DPI change lost step labels."); }

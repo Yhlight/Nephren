@@ -7,11 +7,13 @@ namespace Nephren.Desktop;
 
 internal static class ContextActions
 {
-    public static void Add(ContextMenu menu, string label, RoutedEventHandler handler, bool enabled = true)
+    public static MenuItem Add(ContextMenu menu, string label, RoutedEventHandler handler, bool enabled = true, string? tooltip = null)
     {
-        var item = new MenuItem { Header = label, IsEnabled = enabled };
+        var item = new MenuItem { Header = label, IsEnabled = enabled, ToolTip = tooltip };
+        ToolTipService.SetShowOnDisabled(item, true);
         item.Click += handler;
         menu.Items.Add(item);
+        return item;
     }
 
     public static void FileMenu(ContextMenu menu, Action<string> execute, bool blueprint, bool savedDirectoryExists)
@@ -57,7 +59,7 @@ internal static class ContextActions
         };
         list.ContextMenuOpening += (_, e) =>
         {
-            if (OperationWindow.IsBusy || WorkspaceMessageBox.IsShowing) { e.Handled = true; return; }
+            if (OperationWindow.IsBusy || !WorkspaceMessageBox.CanInteractWith(Window.GetWindow(list))) { e.Handled = true; return; }
             bool keyboard = e.CursorLeft < 0 && e.CursorTop < 0;
             list.ContextMenu.Items.Clear();
             populate(list.ContextMenu, (keyboard || rowUnderPointer) && list.SelectedItems.Count > 0);
@@ -69,7 +71,7 @@ internal static class ContextActions
     {
         var item = new MenuItem { Header = button.Content, Tag = command, IsEnabled = button.IsEnabled, ToolTip = button.ToolTip };
         ToolTipService.SetShowOnDisabled(item, true);
-        item.Click += (_, _) => { if (button.IsEnabled && !OperationWindow.IsBusy && !WorkspaceMessageBox.IsShowing) button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); };
+        item.Click += (_, _) => { if (button.IsEnabled && !OperationWindow.IsBusy && WorkspaceMessageBox.CanInteractWith(Window.GetWindow(button))) button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); };
         menu.Items.Add(item);
     }
 

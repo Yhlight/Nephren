@@ -8,6 +8,11 @@ namespace Nephren.Desktop;
 public partial class CastleEditor
 {
     private int InsertIndex => InsertionMode.SelectedIndex == 1 ? steps.Count : Math.Clamp(stepIndex + 1, 0, steps.Count);
+    private void InsertionModeChanged(object sender,SelectionChangedEventArgs e)
+    {
+        if (pasteDraft is not { } draft || document is null) return;
+        pasteDraft = draft with { InsertIndex = InsertIndex }; ShowPasteDraft();
+    }
     private bool MatchesTimeline(StepRow row)
     {
         string query = TimelineSearch.Text.Trim();

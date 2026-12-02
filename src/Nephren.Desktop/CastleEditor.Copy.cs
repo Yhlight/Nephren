@@ -145,11 +145,14 @@ public partial class CastleEditor
     }
     private void AddCopyActions(ContextMenu menu)
     {
-        ContextActions.Add(menu, "复制选区", CopySelectionClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft);
+        ContextActions.Add(menu, "复制选区", CopySelectionClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft,
+            "复制完整施工步骤及所选标记，可跨蓝图粘贴；多格墙组会整步复制。");
         ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+C";
-        ContextActions.Add(menu, "粘贴选区…", PasteSelectionClick, document is not null);
+        ContextActions.Add(menu, "粘贴选区…", PasteSelectionClick, document is not null && !HasPlacementDraft,
+            "按施工插入位置加入复制内容。移动鼠标预览，点击或 Enter 放置，Esc 取消。");
         ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+V";
-        ContextActions.Add(menu, "旋转 / 镜像选区…", TransformSelectionClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft);
-        ContextActions.Add(menu, "保存为片段…", SaveFragmentClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft);
+        AddTransformMenu(menu);
+        ContextActions.Add(menu, "保存为片段…", SaveFragmentClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft,
+            "将选中的完整步骤和标记保存到本地片段库，之后可在其他蓝图插入或导出分享。");
     }
 }

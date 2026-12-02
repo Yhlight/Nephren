@@ -125,6 +125,7 @@ public sealed partial class CastleCanvas : FrameworkElement
 
     internal void SetArtwork(CastleArtwork? value)
     {
+        InvalidateScene();
         artwork = value;
         ClearMarkerHover();
         InvalidateVisual();
@@ -132,6 +133,7 @@ public sealed partial class CastleCanvas : FrameworkElement
 
     internal void SetLayers(bool renderArtwork, bool grid, bool footprints, bool labels, bool mosqueAppearance)
     {
+        if (showArtwork != renderArtwork || showGrid != grid || showFootprints != footprints || showLabels != labels || mosques != mosqueAppearance) InvalidateScene();
         if (showArtwork != renderArtwork || mosques != mosqueAppearance)
             ClearMarkerHover();
         showArtwork = renderArtwork;
@@ -144,6 +146,7 @@ public sealed partial class CastleCanvas : FrameworkElement
     public void Show(IReadOnlyList<CastleStep> value, IReadOnlyList<CastleMarker> markerValues, int step,
         bool future, bool markersVisible, IReadOnlySet<int> selection, int? marker, IReadOnlySet<int>? markerSelection = null)
     {
+        if (!ReferenceEquals(steps, value) || !ReferenceEquals(markers, markerValues) || stepIndex != step || showFuture != future || showMarkers != markersVisible) InvalidateScene();
         if (!ReferenceEquals(steps, value)) PrepareStepNumbers(value);
         if (!ReferenceEquals(steps, value) || stepIndex != step || showFuture != future)
         {
@@ -205,6 +208,26 @@ public sealed partial class CastleCanvas : FrameworkElement
         int first = CastleCell.First, edge = CastleCell.Last + 1;
         var map = new Rect(Project(first, edge), Project(edge, first));
         drawing.PushClip(new RectangleGeometry(map));
+        DrawCachedScene(drawing);
+        DrawStepNumbers(drawing);
+        DrawPreview(drawing);
+        foreach (var area in mergeAreas)
+        {
+            Rect bounds = CellRect(new CastleCell(area.Left, area.Bottom));
+            bounds.Union(CellRect(new CastleCell(area.Right, area.Top)));
+            drawing.DrawRectangle(null, CursorOutline, bounds);
+        }
+        foreach (int offset in mergePreview)
+            drawing.DrawRectangle(SelectionFill, SelectionOutline, CellRect(CastleCell.FromOffset(offset)));
+        drawing.Pop();
+        drawing.DrawRectangle(null, MajorGrid, map);
+    }
+
+    private void DrawSceneContent(DrawingContext drawing)
+    {
+        int first = CastleCell.First, edge = CastleCell.Last + 1;
+        var map = new Rect(Project(first, edge), Project(edge, first));
+        drawing.PushClip(new RectangleGeometry(map));
         drawing.DrawRectangle(Ground, null, map);
         if (showArtwork && artwork?.Ground is { } ground)
         {
@@ -245,18 +268,7 @@ public sealed partial class CastleCanvas : FrameworkElement
             if (selectedMarker is int marker && marker < markers.Count)
                 DrawMarker(drawing, markers[marker], highlight: true);
         }
-        DrawStepNumbers(drawing);
-        DrawPreview(drawing);
-        foreach (var area in mergeAreas)
-        {
-            Rect bounds = CellRect(new CastleCell(area.Left, area.Bottom));
-            bounds.Union(CellRect(new CastleCell(area.Right, area.Top)));
-            drawing.DrawRectangle(null, CursorOutline, bounds);
-        }
-        foreach (int offset in mergePreview)
-            drawing.DrawRectangle(SelectionFill, SelectionOutline, CellRect(CastleCell.FromOffset(offset)));
         drawing.Pop();
-        drawing.DrawRectangle(null, MajorGrid, map);
     }
 
     private void DrawStep(DrawingContext drawing, CastleStep step, Brush? faded, bool highlight)
@@ -268,7 +280,7 @@ public sealed partial class CastleCanvas : FrameworkElement
         if (drawnAsTile && !highlight)
             return;
         var sprite = building && showArtwork ? artwork?.Get(CastleToolKind.Building, step.Type, mosques) : null;
-        var viewport = new Rect(RenderSize);
+        var viewport = SceneViewport;
         foreach (int offset in step.Offsets.Where(offset => offset is >= 0 and <= 9999))
         {
             CastleCell cell = CastleCell.FromOffset(offset);
@@ -284,14 +296,14 @@ public sealed partial class CastleCanvas : FrameworkElement
                 if (sprite is null)
                 {
                     drawing.DrawRoundedRectangle(fill, highlight ? SelectionOutline : Outline, buildingRect, 2, 2);
-                    if (showFootprints) drawing.DrawRoundedRectangle(FootprintHatch, null, buildingRect, 2, 2);
+                    if (showFootprints) drawing.DrawRoundedRectangle(WorldFootprintHatch, null, buildingRect, 2, 2);
                 }
                 else
                 {
                     if (showFootprints || highlight)
                     {
                         drawing.DrawRoundedRectangle(Footprint, null, buildingRect, 2, 2);
-                        drawing.DrawRoundedRectangle(showFootprints ? FootprintHatch : null, highlight ? SelectionOutline : Outline, buildingRect, 2, 2);
+                        drawing.DrawRoundedRectangle(showFootprints ? WorldFootprintHatch : null, highlight ? SelectionOutline : Outline, buildingRect, 2, 2);
                     }
                     drawing.PushOpacity(faded is null ? 1 : 0.36);
                     DrawArtwork(drawing, sprite, buildingRect);
@@ -427,10 +439,7 @@ public sealed partial class CastleCanvas : FrameworkElement
 
     private void DrawText(DrawingContext drawing, string text, Rect rect, Brush brush, double size)
     {
-        var formatted = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Labels, size, brush,
-            VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        if (formatted.Width <= rect.Width && formatted.Height <= rect.Height)
-            drawing.DrawText(formatted, new Point(rect.X + (rect.Width - formatted.Width) / 2, rect.Y + (rect.Height - formatted.Height) / 2));
+        DrawCachedText(drawing,text,rect,brush,size);
     }
 
     private string ShortBuildingName(int id) => id switch

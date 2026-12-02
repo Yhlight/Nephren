@@ -58,28 +58,8 @@
                     <Button x:Name="InspectorToggle" Style="{StaticResource MapButton}" />
                     <Button x:Name="TimelineToggle" Style="{StaticResource MapButton}" />
                     <Button x:Name="WindowModeButton" Content="独立窗口" Click="RequestWindowMode" Style="{StaticResource MapButton}" ToolTip="将蓝图编辑器移到独立窗口，可最大化或按 F11 全屏使用。"/>
-                    <Button x:Name="CopySelectionButton" Content="复制选区" Click="CopySelectionClick" Style="{StaticResource MapButton}"
-                            ToolTip="Ctrl+C。复制完整施工步骤及所选标记。框选触及的墙组会整步复制，保留暂停和附加字段。" />
-                    <Button x:Name="PasteSelectionButton" Content="粘贴选区…" Click="PasteSelectionClick" Style="{StaticResource MapButton}"
-                            ToolTip="Ctrl+V。可跨蓝图使用。移动鼠标预览，点击或 Enter 放置，Esc 取消。" />
-                    <Button x:Name="TransformSelectionButton" Content="旋转 / 镜像…" Click="TransformSelectionClick" Style="{StaticResource MapButton}" IsEnabled="False" />
-                    <Button x:Name="SaveFragmentButton" Content="保存为片段…" Click="SaveFragmentClick" Style="{StaticResource MapButton}" IsEnabled="False" />
-                    <Button Content="片段库…" Click="FragmentLibraryClick" Style="{StaticResource MapButton}" />
-                    <ComboBox x:Name="InsertionMode" SelectedIndex="0" MinWidth="112" Margin="0,0,6,0" AutomationProperties.Name="施工插入位置">
-                        <ComboBoxItem Content="当前步之后"/><ComboBoxItem Content="序列末尾"/>
-                    </ComboBox>
-                    <Button x:Name="MergeButton" Content="快捷合并" Click="QuickMergeClick" Style="{StaticResource MapButton}"
-                            ToolTipService.ShowOnDisabled="True">
-                        <Button.ToolTip>
-                            <TextBlock MaxWidth="320" TextWrapping="Wrap" Text="将两个以上的同类墙、垛口、护城河或沥青步骤合为一步。Shift 拖动框选，Ctrl+Shift 拖动追加区域。" />
-                        </Button.ToolTip>
-                    </Button>
-                    <CheckBox x:Name="ConfirmBrush" Content="连续笔刷二次确认" Margin="6,0,0,0" VerticalAlignment="Center"
-                              Unchecked="ConfirmBrushDisabled">
-                        <CheckBox.ToolTip>
-                            <TextBlock MaxWidth="320" TextWrapping="Wrap" Text="分多次拖绘后按 Enter 提交，Esc 取消。墙、垛口、护城河和沥青按类型共用一步，楼梯和杀人坑各自保留逐格步骤。" />
-                        </CheckBox.ToolTip>
-                    </CheckBox>
+                    <Button x:Name="FragmentLibraryButton" Content="片段库…" Click="FragmentLibraryClick" Style="{StaticResource MapButton}"
+                            ToolTip="管理已保存的蓝图片段并插入当前蓝图。保存新片段：选中内容后右键“保存为片段”。" />
                 </WrapPanel>
             </StackPanel>
             <Border x:Name="ToolsPane" Grid.Row="1" Grid.RowSpan="3" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" Padding="7">
@@ -190,7 +170,6 @@
                             <TextBlock Text="步号" VerticalAlignment="Center" Margin="0,0,5,0"/>
                             <TextBox x:Name="StepJump" Width="52" MinHeight="25" Padding="5,2" ToolTip="输入步号，Enter 跳转" KeyDown="StepJumpKeyDown" AutomationProperties.Name="跳转步号"/>
                             <Button Content="跳转" Click="JumpStepClick" Style="{StaticResource MapButton}"/>
-                            <Button x:Name="MoveSelectionButton" Content="移动所选…" Click="MoveSelectionClick" Style="{StaticResource MapButton}" IsEnabled="False"/>
                         </StackPanel>
                     </WrapPanel>
                     <ListBox x:Name="Timeline" Grid.Row="2" SelectionMode="Extended" SelectionChanged="TimelineSelected" Background="Transparent"
@@ -209,6 +188,14 @@
                         <Expander x:Name="ConstructionSection" Header="施工属性" Style="{StaticResource InspectorSection}" IsExpanded="True">
                             <StackPanel>
                                 <TextBlock x:Name="SelectionLabel" Style="{StaticResource MutedLabel}" Margin="0,3,0,6" />
+                                <TextBlock Text="新内容插入位置" Style="{StaticResource MutedLabel}" Margin="0,0,0,4" />
+                                <ComboBox x:Name="InsertionMode" SelectedIndex="0" Margin="0,0,0,8" AutomationProperties.Name="施工插入位置" SelectionChanged="InsertionModeChanged"
+                                          ToolTip="决定新建筑、笔刷、粘贴和片段加入施工顺序的位置；已有步骤保持原顺序。">
+                                    <ComboBoxItem Content="当前步之后" ToolTip="插在时间轴当前步骤之后，后续步骤顺延。适合修改城堡的某个建造阶段。"/>
+                                    <ComboBoxItem Content="序列末尾" ToolTip="追加到全部施工步骤之后，不受当前预览到哪一步影响。"/>
+                                </ComboBox>
+                                <CheckBox x:Name="ConfirmBrush" Content="连续笔刷二次确认" Margin="0,0,0,8" Unchecked="ConfirmBrushDisabled"
+                                          ToolTip="可分多次拖绘，Enter 统一提交、Esc 取消。同类墙和地面合为一步；楼梯和杀人坑保留各自步骤。"/>
                                 <CheckBox x:Name="PauseStep" Content="在此步暂停" Checked="PauseChanged" Unchecked="PauseChanged"
                                           ToolTipService.ShowOnDisabled="True" />
                                 <TextBlock x:Name="PauseCountLabel" Style="{StaticResource MutedLabel}" Margin="0,3,0,0" />
@@ -218,13 +205,6 @@
                                     <TextBox x:Name="PauseDelay" Padding="5,4" KeyDown="PauseDelayKeyDown" AutomationProperties.Name="全局暂停时长"
                                              ToolTip="所有施工暂停共用这个时长。每点为 50 游戏 tick，例如 100 表示 5,000 tick。领主配置中的常规建造间隔另计。" />
                                 </DockPanel>
-                                <WrapPanel Margin="0,7,0,0">
-                                    <Button Content="上移" Click="MoveStepEarlierClick" Style="{StaticResource MapButton}" />
-                                    <Button Content="下移" Click="MoveStepLaterClick" Style="{StaticResource MapButton}" />
-                                    <Button Content="删除" Click="DeleteSelectionClick" Style="{StaticResource MapButton}" />
-                                </WrapPanel>
-                                <Button Content="平移整座城堡" Click="TranslateClick" Style="{StaticResource MapButton}" Margin="0,7,0,0"
-                                        ToolTip="按网格偏移整张蓝图，驻军和器械标记随建筑一起移动。" />
                             </StackPanel>
                         </Expander>
                         <Expander Header="渲染与图层" Style="{StaticResource InspectorSection}" IsExpanded="True">
@@ -233,28 +213,28 @@
                                           ToolTip="使用从已安装游戏读取的建筑和标记图像预览。" />
                                 <TextBlock x:Name="ArtworkSource" Style="{StaticResource MutedLabel}" Margin="1,3,0,6" FontSize="11" />
                                 <TextBlock Text="宗教建筑外观" Style="{StaticResource MutedLabel}" Margin="0,2,0,3" />
-                                <ComboBox x:Name="WorshipAppearance" SelectionChanged="WorshipAppearanceChanged" Margin="0,0,0,7"
+                                <ComboBox x:Name="WorshipAppearance" SelectionChanged="WorshipAppearanceChanged" Margin="0,0,0,7" ToolTip="选择教堂或清真寺的预览外观。跟随领主派系时自动选择；不改变领主派系设置。"
                                           AutomationProperties.Name="宗教建筑外观">
                                     <ComboBoxItem Content="跟随领主派系" />
                                     <ComboBoxItem Content="教堂" />
                                     <ComboBoxItem Content="清真寺" />
                                 </ComboBox>
-                                <CheckBox x:Name="ShowGrid" Content="网格" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4" />
+                                <CheckBox x:Name="ShowGrid" Content="网格" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4" ToolTip="显示游戏地块边界，便于对齐建筑和墙体。" />
                                 <CheckBox x:Name="ShowFootprints" Content="占地及预留格" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4"
                                           ToolTip="显示建筑占地、主堡的初始仓库和营火，以及军事建筑的聚集地。" />
-                                <CheckBox x:Name="ShowLabels" Content="建筑名称" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4" />
-                                <CheckBox x:Name="ShowStepNumbers" Content="施工步号" IsChecked="True" Checked="DisplayOptionsChanged" Unchecked="DisplayOptionsChanged" Margin="0,0,0,4" />
+                                <CheckBox x:Name="ShowLabels" Content="建筑名称" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4" ToolTip="在建筑下方显示名称。缩得较小时会自动隐藏。" />
+                                <CheckBox x:Name="ShowStepNumbers" Content="施工步号" IsChecked="True" Checked="DisplayOptionsChanged" Unchecked="DisplayOptionsChanged" Margin="0,0,0,4" ToolTip="显示建筑或墙组在施工时间轴中的步号。密集时自动避让，选中和悬停步骤优先显示。" />
                                 <CheckBox x:Name="ShowFuture" Content="后续步骤" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4"
                                           ToolTip="淡显当前施工步之后的建筑，方便查看完整布局。" />
                                 <CheckBox x:Name="ShowMarkers" Content="驻军和器械标记" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged"
                                           ToolTip="显示驻军与防御器械。悬停建筑或标记可查看兵种与数量。" />
                                 <TextBlock Text="驻军与器械图标大小" Margin="0,9,0,3" />
-                                <ComboBox x:Name="MarkerScale" SelectedIndex="2" SelectionChanged="DisplayScaleChanged" AutomationProperties.Name="驻军与器械图标大小">
+                                <ComboBox x:Name="MarkerScale" SelectedIndex="2" SelectionChanged="DisplayScaleChanged" AutomationProperties.Name="驻军与器械图标大小" ToolTip="调整驻军与器械图标的显示大小，不改变放置格子或数量。">
                                     <ComboBoxItem Content="50%" Tag="0.5"/><ComboBoxItem Content="75%" Tag="0.75"/><ComboBoxItem Content="100%" Tag="1"/>
                                     <ComboBoxItem Content="125%" Tag="1.25"/><ComboBoxItem Content="150%" Tag="1.5"/><ComboBoxItem Content="200%" Tag="2"/><ComboBoxItem Content="300%" Tag="3"/>
                                 </ComboBox>
                                 <TextBlock Text="悬浮提示大小" Margin="0,8,0,3" />
-                                <ComboBox x:Name="HoverScale" SelectedIndex="0" SelectionChanged="DisplayScaleChanged" AutomationProperties.Name="悬浮提示大小">
+                                <ComboBox x:Name="HoverScale" SelectedIndex="0" SelectionChanged="DisplayScaleChanged" AutomationProperties.Name="悬浮提示大小" ToolTip="放大建筑和标记的悬浮说明窗口，不改变画布缩放。">
                                     <ComboBoxItem Content="100%" Tag="1"/><ComboBoxItem Content="125%" Tag="1.25"/><ComboBoxItem Content="150%" Tag="1.5"/><ComboBoxItem Content="200%" Tag="2"/>
                                 </ComboBox>
                             </StackPanel>

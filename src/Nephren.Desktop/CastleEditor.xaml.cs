@@ -236,7 +236,7 @@ public partial class CastleEditor : UserControl
             PauseCountLabel.Text = $"已设置 {pauseCount} / {CastleDocument.MaxPauses} 个暂停"
                 + (invalidPauses ? " · 请取消超限暂停" : "");
             PauseCountLabel.Foreground = (Brush)FindResource(invalidPauses ? "Warning" : "Muted");
-            MergeButton.IsEnabled = steps.Where(step => CastleCatalog.IsTileGroup(step.Type))
+            canMerge = steps.Where(step => CastleCatalog.IsTileGroup(step.Type))
                 .GroupBy(step => step.Type).Any(group => group.Skip(1).Any());
             markers = document.Markers;
             occupancy.Clear();
@@ -314,9 +314,6 @@ public partial class CastleEditor : UserControl
             : selection.Count > 1 ? $"已选 {selection.Count} 个步骤" : selection.Count == 1 && stepIndex >= 0
                 ? $"{stepIndex + 1}. {CastleCatalog.Name(steps[stepIndex].Type, mosques)}" : "选择施工步骤或标记";
         SelectionLabel.Text = summary;
-        CopySelectionButton.IsEnabled = selection.Count + selectedMarkers.Count > 0;
-        TransformSelectionButton.IsEnabled = SaveFragmentButton.IsEnabled = selection.Count + selectedMarkers.Count > 0;
-        MoveSelectionButton.IsEnabled = selection.Count > 0;
         bool canSelectPause = stepIndex >= 0 && selection.Count == 1 && selectedMarkers.Count == 0;
         bool paused = canSelectPause && steps[stepIndex].Pause;
         string? pauseBlock = canSelectPause && !paused ? PauseAdditionBlock(stepIndex) : null;

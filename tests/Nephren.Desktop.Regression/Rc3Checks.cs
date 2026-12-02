@@ -73,6 +73,7 @@ internal static partial class DesktopRegression
     }
     private static void Rc3SettingsRecovery(MainWindow window,LordWorkspaceSession session,string root)
     {
+        SeedRecoveryRecords(session,root,1);
         HpInput(window).Text="raw-before-settings-recovery";
         var settingsType=typeof(MainWindow).Assembly.GetType("Nephren.Desktop.SettingsWindow")!;
         var settings=(Window)Activator.CreateInstance(settingsType,Hidden,null,[null,session.DataDirectory,null,true,null],null)!;
@@ -84,10 +85,23 @@ internal static partial class DesktopRegression
             var center=Application.Current.Windows.Cast<Window>().FirstOrDefault(item=>item.GetType().Name == "RecoveryWindow" && item.IsVisible);
             if(center is null) { if(DateTime.UtcNow-started > TimeSpan.FromSeconds(15)) { timer.Stop(); settings.Close(); } return; }
             if(Application.Current.Windows.Cast<Window>().Any(item=>item.GetType().Name == "OperationWindow" && item.IsVisible)) return;
-            opened=ReferenceEquals(center.Owner,settings); center.Close(); timer.Stop();
+            timer.Stop();
+            var records=(ListBox)Field(center,"records")!;
+            records.SelectedItem=records.Items.Cast<WorkspaceRecoveryEntry>().Single(entry=>!entry.Active);
+            var contextArgs=(ContextMenuEventArgs)Activator.CreateInstance(typeof(ContextMenuEventArgs),Hidden,null,[records,true,-1d,-1d],null)!;
+            records.RaiseEvent(contextArgs);
+            Assert(!contextArgs.Handled && records.ContextMenu.Items.Count>0,"Recovery right-click actions were blocked by their own modal window.");
+            records.ContextMenu.Items.OfType<MenuItem>().Single(item=>Equals(item.Tag,"ignore")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert(records.SelectedItems.Cast<WorkspaceRecoveryEntry>().Single().Ignored,"Recovery right-click action did not execute inside its modal window.");
+            opened=ReferenceEquals(center.Owner,settings) && !settings.IsEnabled; center.Close(); timer.Stop();
         };
-        settings.Show(); timer.Start();
-        try { StorageChildren(settings).OfType<Button>().Single(button=>Equals(button.Content,"恢复中心…")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
+        settings.Loaded+=(_,_)=>settings.Dispatcher.BeginInvoke(new Action(()=>
+        {
+            StorageChildren(settings).OfType<Button>().Single(button=>Equals(button.Content,"恢复中心…")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            settings.Close();
+        }),DispatcherPriority.ApplicationIdle);
+        timer.Start();
+        try { settings.GetType().GetMethod("ShowDialog",Hidden)!.Invoke(settings,null); }
         finally { timer.Stop(); }
         Assert(opened && settings.IsEnabled && input.Text == "unsaved-settings-path" && HpInput(window).Text == "raw-before-settings-recovery" && ReferenceEquals(Field(window,"workspace"),session),"Settings recovery lost its owner, settings draft or workspace draft.");
         settings.Close();

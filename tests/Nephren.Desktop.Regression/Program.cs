@@ -127,7 +127,9 @@ internal static partial class DesktopRegression
                    ("Blueprint transform previews recover, confirm and undo in both windows", BlueprintTransformEditing),
                    ("Blueprint fragment library renders, searches and inserts shared fragments", BlueprintFragmentEditing),
                    ("Blueprint step numbers avoid clutter, preserve artwork and meet render budget", BlueprintStepNumberBudget),
-                   ("Updates show translated rate limits and retain verified cached releases", UpdateRateLimitUi) })
+                   ("Updates show translated rate limits and retain verified cached releases", UpdateRateLimitUi),
+                   ("Blueprint compact context actions preserve selection and explain insertion", BlueprintContextPolish),
+                   ("Blueprint retained scenes reuse hover and pan frames without stale pixels", BlueprintSceneCaching) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

@@ -98,7 +98,14 @@ public sealed partial class CastleCanvas
     private void DrawTileLayer(DrawingContext drawing, Dictionary<CastleCell, int> tiles, double opacity = 1,
         Dictionary<CastleCell, int>? adjoining = null)
     {
-        var viewport = new Rect(RenderSize);
+        if ((ReferenceEquals(tiles,builtTiles) || ReferenceEquals(tiles,futureTiles)) && tiles.Count > 0)
+            DrawCachedTiles(drawing,tiles,opacity,adjoining);
+        else DrawTileGeometry(drawing,tiles,opacity,adjoining,SceneViewport);
+    }
+
+    private void DrawTileGeometry(DrawingContext drawing, Dictionary<CastleCell, int> tiles, double opacity,
+        Dictionary<CastleCell, int>? adjoining, Rect viewport)
+    {
         viewport.Inflate(cellSize, cellSize);
         var visible = tiles.Where(pair => viewport.IntersectsWith(CellRect(pair.Key))).ToArray();
         var groups = visible.Where(pair => TileStyles.ContainsKey(pair.Value)).GroupBy(pair => pair.Value);

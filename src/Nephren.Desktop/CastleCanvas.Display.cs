@@ -22,8 +22,24 @@ public sealed partial class CastleCanvas
         drawing.Freeze(); var image = new DrawingImage(drawing); image.Freeze(); return image;
     }
     private BlueprintDisplayOptions displayOptions = new();
+    private DrawingBrush? worldHatch;
+    private Point worldHatchOrigin;
+    private DrawingBrush WorldFootprintHatch
+    {
+        get
+        {
+            // A map anchor keeps the stripe phase identical when a retained scene moves.
+            var origin=Project(0,0);
+            if(worldHatch is null || worldHatchOrigin!=origin)
+            {
+                worldHatchOrigin=origin; worldHatch=(DrawingBrush)FootprintHatch.Clone(); worldHatch.Viewport=new Rect(origin,new Size(9,9)); worldHatch.Freeze();
+            }
+            return worldHatch;
+        }
+    }
     internal void SetDisplayOptions(BlueprintDisplayOptions options)
     {
+        if (options.MarkerScale != displayOptions.MarkerScale) InvalidateScene();
         options.Validate(); displayOptions = options; ClearMarkerHover(); InvalidateVisual();
     }
 

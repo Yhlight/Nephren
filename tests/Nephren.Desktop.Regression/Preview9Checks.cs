@@ -121,10 +121,11 @@ internal static partial class DesktopRegression
         string original = document.ToJson();
         clipboard.FailWrite = true;
         string? message = null; editor.Message += (_,text) => message = text;
-        ((Button)Field(editor,"CopySelectionButton")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Call(editor,"TimelineContextOpening",timeline,null);
+        timeline.ContextMenu.Items.OfType<MenuItem>().Single(item=>Equals(item.Header,"复制选区")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert(message?.Contains("clipboard busy fixture") == true && document.ToJson() == original,"A busy clipboard changed data or failed silently.");
         clipboard.Text = "invalid fragment";
-        ((Button)Field(editor,"PasteSelectionButton")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        timeline.ContextMenu.Items.OfType<MenuItem>().Single(item=>Equals(item.Header,"粘贴选区…")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert(message?.Contains("无法读取") == true && Field(editor,"pasteDraft") is null && document.ToJson() == original,"Malformed clipboard data left partial UI state.");
     }
     private static void BlueprintPasteDetached(MainWindow window, LordWorkspaceSession session, string root)
@@ -159,16 +160,15 @@ internal static partial class DesktopRegression
         CopyKey(editor,Key.V,ModifierKeys.Control); PasteTarget(editor,44,55);
         content.Measure(new Size(1000,740)); content.Arrange(new Rect(0,0,1000,740)); content.UpdateLayout();
         Dispatcher.CurrentDispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
-        var copy = (Button)Field(editor,"CopySelectionButton")!;
-        var paste = (Button)Field(editor,"PasteSelectionButton")!;
-        Assert(copy.ActualWidth > 0 && paste.ActualWidth > 0 && ((FrameworkElement)Field(editor,"Map")!).ActualHeight >= 120,"Copy toolbar or canvas was clipped.");
+        var library = (Button)Field(editor,"FragmentLibraryButton")!;
+        Assert(library.ActualWidth > 0 && ((FrameworkElement)Field(editor,"Map")!).ActualHeight >= 120,"Fragment library or canvas was clipped.");
         var picture = new RenderTargetBitmap(1000,740,96,96,PixelFormats.Pbgra32); picture.Render(content);
         var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(picture));
         string path = Path.Combine(AppContext.BaseDirectory,"preview9-ui-preview.png");
         using (var output = File.Create(path)) encoder.Save(output);
         content.Measure(new Size(760,560)); content.Arrange(new Rect(0,0,760,560)); content.UpdateLayout();
-        Assert(paste.TranslatePoint(new Point(paste.ActualWidth,paste.ActualHeight),content).X <= 760 &&
-            ((FrameworkElement)Field(editor,"Map")!).ActualHeight >= 100,"Copy toolbar or preview was clipped in compact layout.");
+        Assert(library.TranslatePoint(new Point(library.ActualWidth,library.ActualHeight),content).X <= 760 &&
+            ((FrameworkElement)Field(editor,"Map")!).ActualHeight >= 100,"Fragment library or preview was clipped in compact layout.");
         picture = new RenderTargetBitmap(760,560,96,96,PixelFormats.Pbgra32); picture.Render(content);
         encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(picture));
         using (var output = File.Create(Path.Combine(AppContext.BaseDirectory,"preview9-ui-compact.png"))) encoder.Save(output);
