@@ -76,6 +76,11 @@ internal static partial class DesktopRegression
     }
     private static void BlueprintStepNumberBudget(MainWindow window,LordWorkspaceSession session,string root)
     {
+        var edgeMap=new CastleCanvas();
+        edgeMap.Show([new(110,[5001],false),new(25,[2001,2098],false)],[],1,false,false,new HashSet<int>(),null);
+        edgeMap.CenterOn(new(50,50)); RenderMap(edgeMap);
+        edgeMap.CenterOn(new(1,50)); RenderMap(edgeMap);
+        Assert((int)edgeMap.GetType().GetProperty("LastStepNumberCount",Hidden)!.GetValue(edgeMap)!>0,"Clipped footprints or disjoint groups lost edge labels.");
         var steps=Enumerable.Range(0,1000).Select(index=>new CastleStep(25,[new CastleCell(2+index%94,2+index/94).Offset],false)).ToArray();
         var map=new CastleCanvas(); Call(map,"SetLayers",false,true,true,false,false);
         map.Show(steps,[],999,false,false,new HashSet<int>(),null); map.CenterOn(new(48,8)); RenderMap(map);

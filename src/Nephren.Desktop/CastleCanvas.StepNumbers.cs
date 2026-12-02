@@ -94,10 +94,17 @@ public sealed partial class CastleCanvas
             var position = new Point(cell.X + anchor.Size * cellSize / 2, cell.Y + anchor.Size * cellSize / 2);
             if (!visible.Contains(position))
             {
-                var closest = anchor.Tiles.Where(tile => CellRect(tile).IntersectsWith(visible)).MinBy(tile =>
-                    (CellRect(tile).TopLeft - new Point(ActualWidth / 2, ActualHeight / 2)).LengthSquared);
-                if (closest == default) return;
-                var rect = CellRect(closest); position = new(rect.X + cellSize / 2, rect.Y + cellSize / 2);
+                Point? closest = null; double distance = double.MaxValue;
+                foreach (var tile in anchor.Tiles)
+                {
+                    var rect = CellRect(tile); rect.Size = new Size(anchor.Size * cellSize, anchor.Size * cellSize); rect.Intersect(visible);
+                    if (rect.IsEmpty || rect.Width <= 0 || rect.Height <= 0) continue;
+                    var candidate = new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2);
+                    double nextDistance = (candidate - new Point(ActualWidth / 2, ActualHeight / 2)).LengthSquared;
+                    if (nextDistance < distance) { distance = nextDistance; closest = candidate; }
+                }
+                if (closest is not { } found) return;
+                position = found;
             }
             if (!numberTexts.TryGetValue(index, out var text))
             {
