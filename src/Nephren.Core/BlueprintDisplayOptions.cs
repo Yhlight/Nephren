@@ -1,6 +1,6 @@
 namespace Nephren.Core;
 
-public sealed record BlueprintDisplayOptions(bool ConstructionOrder = false, double MarkerScale = 1, double HoverScale = 1)
+public sealed record BlueprintDisplayOptions(double MarkerScale = 1, double HoverScale = 1)
 {
     public void Validate()
     {

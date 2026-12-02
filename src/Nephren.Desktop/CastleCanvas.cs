@@ -19,8 +19,8 @@ public sealed partial class CastleCanvas : FrameworkElement
     private static readonly Brush Outside = MakeBrush("#14191D");
     private static readonly Brush Ground = MakeBrush("#253333");
     private static readonly Brush Reserved = MakeBrush("#3A4949");
-    private static readonly Brush Footprint = MakeBrush("#496A80");
-    private static readonly Pen FootprintOutline = MakePen("#92B6C9", 1);
+    private static readonly Brush Footprint = MakeBrush("#48687968");
+    private static readonly Brush FootprintHatch = CreateFootprintHatch();
     private static readonly Brush Future = MakeBrush("#3A4546");
     private static readonly Brush MarkerBrush = MakeBrush("#E2A866");
     private static readonly Brush MarkerText = MakeBrush("#191B19");
@@ -125,7 +125,6 @@ public sealed partial class CastleCanvas : FrameworkElement
 
     internal void SetArtwork(CastleArtwork? value)
     {
-        orderMasks.Clear();
         artwork = value;
         ClearMarkerHover();
         InvalidateVisual();
@@ -237,7 +236,6 @@ public sealed partial class CastleCanvas : FrameworkElement
         DrawTileLayer(drawing, builtTiles);
         for (int index = 0; index <= stepIndex && index < steps.Count; index++)
             DrawStep(drawing, steps[index], null, selected.Contains(index));
-        if (displayOptions.ConstructionOrder) DrawConstructionOrder(drawing);
         if (showMarkers)
         {
             for (int index = 0; index < markers.Count; index++)
@@ -282,11 +280,17 @@ public sealed partial class CastleCanvas : FrameworkElement
                 if (!buildingRect.IntersectsWith(viewport))
                     continue;
                 if (sprite is null)
+                {
                     drawing.DrawRoundedRectangle(fill, highlight ? SelectionOutline : Outline, buildingRect, 2, 2);
+                    if (showFootprints) drawing.DrawRoundedRectangle(FootprintHatch, null, buildingRect, 2, 2);
+                }
                 else
                 {
                     if (showFootprints || highlight)
-                        drawing.DrawRoundedRectangle(Footprint, highlight ? SelectionOutline : FootprintOutline, buildingRect, 2, 2);
+                    {
+                        drawing.DrawRoundedRectangle(Footprint, null, buildingRect, 2, 2);
+                        drawing.DrawRoundedRectangle(showFootprints ? FootprintHatch : null, highlight ? SelectionOutline : Outline, buildingRect, 2, 2);
+                    }
                     drawing.PushOpacity(faded is null ? 1 : 0.36);
                     DrawArtwork(drawing, sprite, buildingRect);
                     drawing.Pop();

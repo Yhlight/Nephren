@@ -108,16 +108,16 @@ internal static class UpdateChecks
     }
     internal static void DisplayPreferences(string root)
     {
-        new BlueprintDisplayOptions(true, 3, 2).Validate();
-        Reject(() => new BlueprintDisplayOptions(false, double.NaN, 1).Validate());
-        Reject(() => new BlueprintDisplayOptions(false, 4, 1).Validate());
-        Reject(() => new BlueprintDisplayOptions(false, 1, 0.5).Validate());
+        new BlueprintDisplayOptions(3, 2).Validate();
+        Reject(() => new BlueprintDisplayOptions(double.NaN, 1).Validate());
+        Reject(() => new BlueprintDisplayOptions(4, 1).Validate());
+        Reject(() => new BlueprintDisplayOptions(1, 0.5).Validate());
         var store = new ConfigurationStore(Path.Combine(root, "settings.json"));
-        var values = JsonSerializer.SerializeToNode(new { BlueprintDisplay = new BlueprintDisplayOptions(true, 1.5, 2), CheckForUpdates = false, IncludePrereleaseUpdates = false })!.AsObject();
+        var values = JsonSerializer.SerializeToNode(new { BlueprintDisplay = new BlueprintDisplayOptions(1.5, 2), CheckForUpdates = false, IncludePrereleaseUpdates = false })!.AsObject();
         store.Save(store.Load(), values); string backup = Path.Combine(root, "display.nephren-settings"); store.Export(store.Load(), backup);
         store.Save(store.Load(), new JsonObject { ["CheckForUpdates"] = true });
         store.Restore(store.Load(), store.InspectBackup(backup));
-        Assert(store.Load().Values!["BlueprintDisplay"]!["ConstructionOrder"]!.GetValue<bool>() && !store.Load().Values!["CheckForUpdates"]!.GetValue<bool>(), "Configuration backup lost display or update preferences.");
+        Assert(store.Load().Values!["BlueprintDisplay"]!["MarkerScale"]!.GetValue<double>() == 1.5 && !store.Load().Values!["CheckForUpdates"]!.GetValue<bool>(), "Configuration backup lost display or update preferences.");
     }
     private static string Package(string root, string name, string version, bool protocol = true)
     {

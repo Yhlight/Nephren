@@ -1069,6 +1069,8 @@ public partial class MainWindow : Window
         if (loading || OperationWindow.IsBusy)
             return;
         ModifierKeys modifiers = Keyboard.Modifiers;
+        if (CastleTab.IsChecked == true && blueprintWindow is null && CastlePane.TryHandleNavigationKey(e.Key, modifiers, e.OriginalSource as DependencyObject))
+        { e.Handled = true; return; }
         if (e.Key == Key.F1 && modifiers == ModifierKeys.None)
         {
             e.Handled = true; await ShowSupportAsync("start"); return;

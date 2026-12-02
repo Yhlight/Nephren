@@ -58,7 +58,6 @@
                     <Button x:Name="InspectorToggle" Style="{StaticResource MapButton}" />
                     <Button x:Name="TimelineToggle" Style="{StaticResource MapButton}" />
                     <Button x:Name="WindowModeButton" Content="独立窗口" Click="RequestWindowMode" Style="{StaticResource MapButton}" ToolTip="将蓝图编辑器移到独立窗口，可最大化或按 F11 全屏使用。"/>
-                    <CheckBox x:Name="ConstructionOrder" Content="施工步号" Checked="DisplayOptionsChanged" Unchecked="DisplayOptionsChanged" Margin="3,0,9,0" VerticalAlignment="Center" ToolTip="统一染色并显示施工步号；关闭后恢复原图。" />
                     <Button x:Name="CopySelectionButton" Content="复制选区" Click="CopySelectionClick" Style="{StaticResource MapButton}"
                             ToolTip="Ctrl+C。复制完整施工步骤及所选标记。框选触及的墙组会整步复制，保留暂停和附加字段。" />
                     <Button x:Name="PasteSelectionButton" Content="粘贴选区…" Click="PasteSelectionClick" Style="{StaticResource MapButton}"
@@ -131,7 +130,7 @@
             <Border Grid.Row="1" Grid.Column="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="33" /></Grid.RowDefinitions>
-                    <local:CastleCanvas x:Name="Map" Gesture="CanvasGesture" CellChanged="CellChanged" ViewChanged="CanvasViewChanged" KeyDown="MapKeyDown"
+                    <local:CastleCanvas x:Name="Map" Gesture="CanvasGesture" CellChanged="CellChanged" ViewChanged="CanvasViewChanged" KeyDown="MapKeyDown" MouseEnter="MapMouseEntered"
                                         AllowDrop="True" DragOver="MapDragOver" DragLeave="MapDragLeave" Drop="MapDrop"
                                         ContextMenuOpening="MapContextOpening" />
                     <Border x:Name="PlacementBar" Background="{StaticResource Raised}" BorderBrush="{StaticResource Border}" BorderThickness="1"

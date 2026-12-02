@@ -96,8 +96,10 @@ public partial class CastleEditor
     }
     private void EditorKeyDown(object sender, KeyEventArgs e)
     {
-        if (!e.Handled) e.Handled = HandleSelectionKey(e.Key, Keyboard.Modifiers,
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (!e.Handled) e.Handled = HandleSelectionKey(key, Keyboard.Modifiers,
             e.OriginalSource is TextBoxBase or PasswordBox || Keyboard.FocusedElement is TextBoxBase or PasswordBox);
+        if (!e.Handled) e.Handled = TryHandleNavigationKey(key, Keyboard.Modifiers, e.OriginalSource as DependencyObject);
     }
     private bool HandleSelectionKey(Key key, ModifierKeys modifiers, bool editingText)
     {
@@ -113,13 +115,17 @@ public partial class CastleEditor
             else Run(CommitPasteDraft);
             return true;
         }
-        if (pasteDraft is { } draft && key is Key.Left or Key.Right or Key.Up or Key.Down)
+        if (modifiers == ModifierKeys.Alt && key is Key.Left or Key.Right or Key.Up or Key.Down &&
+            !NavigationInputBlocked(Keyboard.FocusedElement as DependencyObject, false))
         {
-            var origin = draft.Target ?? new CastleCell(50,50);
-            var target = key switch { Key.Left => origin with { X = origin.X - 1 }, Key.Right => origin with { X = origin.X + 1 },
-                Key.Up => origin with { Y = origin.Y + 1 }, _ => origin with { Y = origin.Y - 1 } };
-            UpdatePasteTarget(target);
-            return true;
+            (int x, int y) = key switch { Key.Left => (-1,0), Key.Right => (1,0), Key.Up => (0,1), _ => (0,-1) };
+            if (pasteDraft is { } draft)
+            {
+                var origin = draft.Target ?? new CastleCell(50,50);
+                UpdatePasteTarget(new(origin.X + x, origin.Y + y)); return true;
+            }
+            if (selection.Count + selectedMarkers.Count > 0)
+            { Run(() => Translate(x, y, selection, selectedMarkers)); return true; }
         }
         return false;
     }

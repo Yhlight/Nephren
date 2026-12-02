@@ -174,8 +174,6 @@ public partial class CastleEditor : UserControl
         PauseDelay.Text = displayedDelay = "";
         SelectDefaultTool();
         RefreshDocument();
-        if (stepIndex >= 0)
-            Navigate(stepIndex);
         Dispatcher.BeginInvoke(() => Map.Fit(), DispatcherPriority.Loaded);
     }
 
@@ -305,7 +303,7 @@ public partial class CastleEditor : UserControl
         string summary = selectedMarkers.Count > 0 && (selection.Count > 0 || selectedMarkers.Count > 1)
             ? $"已选 {selection.Count} 个步骤、{selectedMarkers.Count} 个标记" : markerIndex is int marker
             ? $"{CastleCatalog.Name(markers[marker].Type)} · 标记 {markers[marker].Number + 1}"
-            : selection.Count > 1 ? $"已选 {selection.Count} 个步骤" : stepIndex >= 0
+            : selection.Count > 1 ? $"已选 {selection.Count} 个步骤" : selection.Count == 1 && stepIndex >= 0
                 ? $"{stepIndex + 1}. {CastleCatalog.Name(steps[stepIndex].Type, mosques)}" : "选择施工步骤或标记";
         SelectionLabel.Text = summary;
         CopySelectionButton.IsEnabled = selection.Count + selectedMarkers.Count > 0;
@@ -758,9 +756,7 @@ public partial class CastleEditor : UserControl
 
     private void MapKeyDown(object sender, KeyEventArgs e)
     {
-        if ((e.Key is Key.W or Key.A or Key.S or Key.D ||
-            selection.Count + selectedMarkers.Count == 0 && !HasPlacementDraft && Keyboard.Modifiers == ModifierKeys.None) &&
-            Map.BeginKeyboardPan(e.Key, Keyboard.Modifiers)) { e.Handled = true; return; }
+        if (TryHandleNavigationKey(e.Key, Keyboard.Modifiers, e.OriginalSource as DependencyObject)) { e.Handled = true; return; }
         if (e.Key == Key.Enter && HasPlacementDraft)
             ConfirmPlacement();
         else if ((e.Key == Key.Escape && Map.CancelGesture()) || (HasPlacementDraft && e.Key is Key.Escape or Key.Delete))
@@ -774,19 +770,7 @@ public partial class CastleEditor : UserControl
             markerIndex = null;
             SelectSteps([], stepIndex);
         }
-        else
-        {
-            (int X, int Y) nudge = e.Key switch { Key.Left => (-1, 0), Key.Right => (1, 0), Key.Up => (0, 1), Key.Down => (0, -1), _ => (0, 0) };
-            if (nudge == (0, 0))
-                return;
-            Run(() =>
-            {
-                if (selection.Count + selectedMarkers.Count > 0)
-                    Translate(nudge.X, nudge.Y, selection, selectedMarkers);
-                else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
-                    Translate(nudge.X, nudge.Y);
-            });
-        }
+        else return;
         e.Handled = true;
     }
 

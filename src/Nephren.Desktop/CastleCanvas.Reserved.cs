@@ -23,6 +23,7 @@ public sealed partial class CastleCanvas
                 drawing.PushOpacity(0.36);
             Brush fill = area.Kind switch { CastleReservedKind.Rally => RallyGround, CastleReservedKind.Campfire => CampGround, _ => Reserved };
             drawing.DrawRectangle(fill, Outline, bounds);
+            drawing.DrawRectangle(FootprintHatch, null, bounds);
             if (showGrid && cellSize >= 5)
             {
                 for (int column = 1; column < area.Width; column++)

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -37,16 +38,16 @@ internal static partial class DesktopRegression
         map.Show(document.Steps, document.Markers, 2, true, true, new HashSet<int>(), null);
         map.CenterOn(new(44, 43));
         byte[] normal = MapPixels(RenderMap(map)); string evidence = DisplayEvidence(); SaveMap(map, Path.Combine(evidence, "normal.png"));
-        Call(map, "SetDisplayOptions", new BlueprintDisplayOptions(true));
-        byte[] tinted = MapPixels(RenderMap(map)); SaveMap(map, Path.Combine(evidence, "construction-order.png"));
-        Assert(!normal.SequenceEqual(tinted), "Construction toggle did not change the rendered view.");
+        var legacy = JsonSerializer.Deserialize<BlueprintDisplayOptions>("{\"ConstructionOrder\":true,\"MarkerScale\":1,\"HoverScale\":1}")!;
+        Call(map, "SetDisplayOptions", legacy);
+        Assert(normal.SequenceEqual(MapPixels(RenderMap(map))), "A retired tint setting still changes the view.");
         var targets = (IDictionary)Field(map, "hoverBuildings")!;
         var wallTip = (StackPanel)Call(map, "CreateMarkerHoverContent", targets[new CastleCell(30, 30)])!;
         string wallText = string.Join(" ", StorageChildren(wallTip).OfType<TextBlock>().Select(item => item.Text));
         Assert(wallText.Contains("第 2 / 4 步"), "A grouped wall does not use its real construction step.");
         var futureTip = (StackPanel)Call(map, "CreateMarkerHoverContent", targets[new CastleCell(70, 60)])!;
         Assert(StorageChildren(futureTip).OfType<TextBlock>().Any(item => item.Text.Contains("第 4 / 4 步") && item.Text.Contains("后续施工")), "Future building tooltip has the wrong step.");
-        Call(map, "SetDisplayOptions", new BlueprintDisplayOptions(false));
+        Call(map, "SetDisplayOptions", new BlueprintDisplayOptions());
         Assert(normal.SequenceEqual(MapPixels(RenderMap(map))) && document.ToJson() == original, "Disabling construction mode did not restore the original view or changed data.");
         Console.WriteLine("INFO Blueprint construction display " + evidence);
     }
@@ -62,23 +63,19 @@ internal static partial class DesktopRegression
         Call(map, "SetArtwork", artwork); Call(map, "SetLayers", true, false, true, false, false);
         map.Show(document.Steps, document.Markers, 3, false, true, new HashSet<int>(), null); map.CenterOn(new(44,43));
         string evidence = DisplayEvidence();
-        Call(map, "SetDisplayOptions", new BlueprintDisplayOptions(false, 0.5, 1)); byte[] small = MapPixels(RenderMap(map));
+        Call(map, "SetDisplayOptions", new BlueprintDisplayOptions(0.5, 1)); byte[] small = MapPixels(RenderMap(map));
         SaveMap(map, Path.Combine(evidence, "markers-50.png"));
-        Call(map, "SetDisplayOptions", new BlueprintDisplayOptions(false, 3, 2)); byte[] big = MapPixels(RenderMap(map));
+        Call(map, "SetDisplayOptions", new BlueprintDisplayOptions(3, 2)); byte[] big = MapPixels(RenderMap(map));
         SaveMap(map, Path.Combine(evidence, "markers-300.png"));
         Assert(!small.SequenceEqual(big), "Changing marker size did not affect schematic markers.");
-        Call(map, "SetDisplayOptions", new BlueprintDisplayOptions(true, 3, 2)); var tintedImage = RenderMap(map); SaveMap(map, Path.Combine(evidence, "artwork-tint.png"));
-        byte[] tintPixels = MapPixels(tintedImage); var bakery = (Rect)Call(map, "CellRect", new CastleCell(42, 42))!;
-        int clearPixel = (((int)bakery.Y + 36) * 800 + (int)bakery.X + 2) * 4;
-        Assert(big.AsSpan(clearPixel, 4).SequenceEqual(tintPixels.AsSpan(clearPixel, 4)), "Construction tint painted transparent sprite corners.");
+        SaveMap(map, Path.Combine(evidence, "artwork-hatching.png"));
         var tip = (StackPanel)Call(map, "CreateMarkerHoverContent", ((IDictionary)Field(map, "hoverBuildings")!)[new CastleCell(42, 42)])!;
         Assert(tip.LayoutTransform is ScaleTransform { ScaleX: 2, ScaleY: 2 }, "Tooltip magnification did not scale its content.");
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
-        var ground = ((SolidColorBrush)typeof(CastleCanvas).GetField("Ground", flags)!.GetValue(null)!).Color;
+        var hatch = (DrawingBrush)typeof(CastleCanvas).GetField("FootprintHatch", flags)!.GetValue(null)!;
         var footprint = ((SolidColorBrush)typeof(CastleCanvas).GetField("Footprint", flags)!.GetValue(null)!).Color;
-        Assert(footprint.A == 255 && Luminance(footprint) > Luminance(ground) * 1.8, "Footprint remains too similar to empty ground.");
+        Assert(footprint == (Color)ColorConverter.ConvertFromString("#48687968") && hatch.IsFrozen && hatch.TileMode == TileMode.Tile, "Original footprint tone or cached hatching was lost.");
         Console.WriteLine("INFO Blueprint marker and artwork display " + evidence);
-        static double Luminance(Color color) => 0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B;
     }
     private static void BlueprintNavigationAndPreferences(MainWindow window, LordWorkspaceSession session, string root)
     {
@@ -89,23 +86,23 @@ internal static partial class DesktopRegression
         Assert(((Point)Field(map, "center")!).Y > center.Y && CopyDocument(window).ToJson() == original, "Navigation moved document objects.");
         Assert(!(bool)Call(map, "BeginKeyboardPan", Key.S, ModifierKeys.Control)!, "View navigation intercepted Ctrl+S.");
         HpInput(window).Text = "retained-raw-field";
-        Call(editor, "SetDisplayOptions", new BlueprintDisplayOptions(true, 1.5, 2));
+        Call(editor, "SetDisplayOptions", new BlueprintDisplayOptions(1.5, 2));
         Call(window, "SaveSettings", null, session.DataDirectory, Field(window, "artworkBindings"), null, true);
         var settings = new ConfigurationStore(Path.Combine(root,"settings.json")).Load().Values!;
-        Assert(settings["BlueprintDisplay"]!["ConstructionOrder"]!.GetValue<bool>() && settings["BlueprintDisplay"]!["MarkerScale"]!.GetValue<double>() == 1.5 && HpInput(window).Text == "retained-raw-field", "Preferences were not persisted independently of editor drafts.");
+        Assert(settings["BlueprintDisplay"]!["MarkerScale"]!.GetValue<double>() == 1.5 && HpInput(window).Text == "retained-raw-field", "Preferences were not persisted independently of editor drafts.");
         var reopened = ConfiguredWindow(Path.Combine(root, "settings.json"));
         var preferences = (BlueprintDisplayOptions)typeof(CastleEditor).GetProperty("DisplayOptions", Hidden)!.GetValue(Field(reopened, "CastlePane"))!;
-        Assert(preferences == new BlueprintDisplayOptions(true, 1.5, 2), "Restart lost blueprint display preferences."); reopened.Close();
+        Assert(preferences == new BlueprintDisplayOptions(1.5, 2), "Restart lost blueprint display preferences."); reopened.Close();
         Assert(!CopyKey(editor, Key.W, ModifierKeys.None, true), "Navigation intercepted a text edit.");
     }
     private static void BlueprintHoverScaleLayout(MainWindow window, LordWorkspaceSession session, string root)
     {
-        var editor = CopyEditor(window); Call(editor, "SetDisplayOptions", new BlueprintDisplayOptions(true, 2, 2));
+        var editor = CopyEditor(window); Call(editor, "SetDisplayOptions", new BlueprintDisplayOptions(2, 2));
         var content = (FrameworkElement)editor.Content;
         foreach (var size in new[] { new Size(1200, 800), new Size(640, 540) })
         {
             Rc3Layout(content, size.Width, size.Height);
-            Assert(((CheckBox)Field(editor, "ConstructionOrder")!).ActualHeight > 0 && ((Button)Field(editor, "SaveBlueprintButton")!).ActualHeight > 0, "Compact layout lost construction mode or save.");
+            Assert(((Button)Field(editor, "SaveBlueprintButton")!).ActualHeight > 0 && editor.FindName("ConstructionOrder") is null, "Compact layout lost save or retained tint controls.");
         }
         string evidence = DisplayEvidence(); Rc3Layout(content, 1200, 800); SaveVisual(content, 1200, 800, Path.Combine(evidence, "editor-display-options.png"));
         Console.WriteLine("INFO Blueprint display controls " + evidence);

@@ -84,7 +84,7 @@ internal static partial class DesktopRegression
         try { Call(editor,"CommitPasteDraft"); throw new InvalidOperationException("Colliding paste committed."); } catch (InvalidDataException) { }
         Assert(CopyDocument(window).ToJson() == before && Field(editor,"pasteDraft") is not null,"Failed paste changed target or discarded the draft.");
         PasteTarget(editor,20,70);
-        CopyKey(editor,Key.Right);
+        CopyKey(editor,Key.Right,ModifierKeys.Alt);
         Assert(CopyDocument(window).ToJson() == before && ((CastlePastePreview)Field(editor,"pastePreview")!).Cells.Any(cell => cell.X == 21),"Arrow key moved existing objects instead of the ghost.");
         string draft = (string)Call(editor,"CaptureDraft")!;
         Call(window,"OpenWorkspaceFile",second);
