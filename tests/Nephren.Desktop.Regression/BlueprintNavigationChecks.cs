@@ -65,6 +65,7 @@ internal static partial class DesktopRegression
         var editor = CopyEditor(window); var map = (CastleCanvas)Field(editor,"Map")!;
         string original=CopyDocument(window).ToJson(); Call(window,"DetachCastle",true);
         var detached=(Window)Field(window,"blueprintWindow")!;
+        detached.Activate(); detached.UpdateLayout();
         detached.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
         var toolbar=StorageChildren(detached).OfType<Button>().First(); toolbar.Focus();
         Point before=(Point)Field(map,"center")!;

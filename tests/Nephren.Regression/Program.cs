@@ -24,6 +24,10 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Blueprint transient locks atomically protect all layout mutation paths", BlueprintSessionChecks.Guards),
+    ("Blueprint lock identities survive reorder, undo and workspace rebinding", BlueprintSessionChecks.Identities),
+    ("Blueprint pause batches enforce atomic limits and repair legacy overflow", BlueprintSessionChecks.Pauses),
+    ("Blueprint transient locks never enter files, game data or fragments", BlueprintSessionChecks.Serialization),
     ("Static updates share persistent cache, release channels, ETags and API fallback", UpdateFeedChecks.CacheAndFallback),
     ("Update rate limits survive restart, preserve cached releases and honor cancellation", UpdateFeedChecks.RateLimits),
     ("Blueprint batch moves preserve order, metadata, connectivity and pause bounds", BlueprintEditingChecks.Ordering),

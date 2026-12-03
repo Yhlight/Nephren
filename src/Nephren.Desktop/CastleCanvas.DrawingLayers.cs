@@ -42,7 +42,7 @@ public sealed partial class CastleCanvas
                 context.DrawRectangle(null,CursorOutline,bounds);
             }
             foreach(int offset in mergePreview) context.DrawRectangle(SelectionFill,SelectionOutline,CellRect(Nephren.Core.CastleCell.FromOffset(offset)));
-            DrawOrderTarget(context); context.Pop();
+            DrawOrderTarget(context); DrawEditingIndicators(context); context.Pop();
         }
     }
     private int? orderTarget;

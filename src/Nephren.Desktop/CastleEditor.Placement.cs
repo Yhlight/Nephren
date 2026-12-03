@@ -256,7 +256,7 @@ public partial class CastleEditor
             return new CastleStep(step.Type, anchors, step.Pause);
         }).ToArray();
         return new($"移动 {indexes.Count} 个步骤 · X {dx:+0;-0;0} / Y {dy:+0;-0;0}", preview, conflicts,
-            conflicts.Length > 0 ? $"移动会使 {conflicts.Length} 格越界或与现有占地重叠。" : null, moved,
+            LockedSelectionProblem(indexes, markerIndexes) ?? (conflicts.Length > 0 ? $"移动会使 {conflicts.Length} 格越界或与现有占地重叠。" : null), moved,
             Markers: markerCells.Where(item => item.Cell.IsInterior).Select(item => item.Marker with { Offset = item.Cell.Offset }).ToArray());
     }
 

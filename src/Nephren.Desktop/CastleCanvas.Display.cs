@@ -19,7 +19,7 @@ public sealed partial class CastleCanvas
         }
         var drawing = new DrawingGroup { ClipGeometry = new RectangleGeometry(new Rect(size)) };
         using (var context = drawing.Open()) DrawSnapshot(context);
-        drawing.Freeze(); var image = new DrawingImage(drawing); image.Freeze(); return image;
+        var image = new DrawingImage((DrawingGroup)drawing.GetCurrentValueAsFrozen()); image.Freeze(); return image;
     }
     private BlueprintDisplayOptions displayOptions = new();
     private DrawingBrush? worldHatch;

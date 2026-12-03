@@ -26,7 +26,8 @@ public partial class CastleEditor
             editorPreferences=value with { Favorites=value.Favorites?.Distinct().ToArray(),Recent=value.Recent?.Distinct().Take(8).ToArray() };
             ToolsColumn.Width=new GridLength(Math.Max(122,value.ToolsWidth)); InspectorColumn.Width=new GridLength(Math.Max(154,value.InspectorWidth));
             TimelineHeight.Height=new GridLength(Math.Max(128,value.TimelineHeight));
-            FollowSelection.IsChecked=value.FollowSelection; InspectorTabs.SelectedIndex=value.InspectorTab; ToolPage.SelectedIndex=value.ToolPage; RefreshToolList();
+            FollowSelection.IsChecked=value.FollowSelection; InspectorTabs.SelectedIndex=value.InspectorTab; ToolPage.SelectedIndex=value.ToolPage;
+            SelectionScopeBox.SelectedIndex=(int)value.SelectionScope; RefreshToolList();
         }
         finally { applyingEditorPreferences=false; }
     }

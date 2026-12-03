@@ -14,6 +14,7 @@ public partial class MainWindow
     private LordWorkspaceSession? workspace;
     private readonly WorkspaceCommitService workspaceCommit = new();
     private readonly Dictionary<string, string> editorDrafts = [];
+    private readonly Dictionary<Guid, CastleEditingSession> castleEditingSessions = [];
     private readonly Dictionary<Guid, (LordDocument Document, string Label, bool Custom)> comparisons = [];
     private Dictionary<string, string[]> workspaceSelections = [];
     private Guid? activeLordFile;
@@ -105,6 +106,7 @@ public partial class MainWindow
         try
         {
             workspace = session;
+            castleEditingSessions.Clear();
             editorDrafts.Clear();
             comparisons.Clear();
             activeLordFile = activeCastleFile = null;
@@ -293,6 +295,7 @@ public partial class MainWindow
         workspaceWorkflow = null;
         activeLordFile = activeCastleFile = null;
         editorDrafts.Clear();
+        castleEditingSessions.Clear();
         comparisons.Clear();
         bindingWorkspace = true;
         try { SetLord(null, null, activate: false); SetCastle(null, activate: false); LordPane.ResetProfile(); }
@@ -564,7 +567,7 @@ public partial class MainWindow
         if (choices.Length == 0) { Status.Text = "此作品没有可恢复的文件或素材。"; return; }
         var dialog = new WorkspaceChoiceWindow("恢复文件或素材", choices) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true) return;
-        if (dialog.Selection is WorkspaceFile baseline) workspace.RestoreFile(baseline.Id);
+        if (dialog.Selection is WorkspaceFile baseline) { castleEditingSessions.Remove(baseline.Id); workspace.RestoreFile(baseline.Id); }
         else if (dialog.Selection is ArchivedWorkspaceFile archived)
         {
             string relative = archived.Path;
@@ -592,7 +595,7 @@ public partial class MainWindow
         {
             if (workspace.OriginalName is { } original) workspace.Rename(original);
         }
-        else if (workspace.Baseline.Any(file => file.Id == change.Id)) workspace.RestoreFile(change.Id);
+        else if (workspace.Baseline.Any(file => file.Id == change.Id)) { castleEditingSessions.Remove(change.Id); workspace.RestoreFile(change.Id); }
         else if (workspace.Snapshot.Files.FirstOrDefault(file => file.Id == change.Id) is { } file) workspace.RemoveFile(workspace.Resolve(file.Path));
         RefreshLibrary();
     });

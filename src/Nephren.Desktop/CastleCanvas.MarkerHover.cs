@@ -17,15 +17,22 @@ public sealed partial class CastleCanvas
     private MarkerHoverTarget? markerHoverTarget;
     private ToolTip? markerHoverTip;
 
-    private void IndexHoverBuildings(IReadOnlyList<CastleStep> mapSteps, int firstFuture, bool future)
+    private void IndexHoverBuildings(IReadOnlyList<CastleStep> mapSteps, int firstFuture, bool future,bool rebuild=true)
     {
         ClearMarkerHover();
-        hoverBuildings.Clear();
-        if (future)
-            for (int index = mapSteps.Count - 1; index >= firstFuture; index--)
-                IndexBuilding(mapSteps[index], index);
-        for (int index = 0; index < firstFuture; index++)
-            IndexBuilding(mapSteps[index], index);
+        if(rebuild)
+        {
+            hoverBuildings.Clear(); foreach(var cell in hitSteps.Keys) Update(cell);
+        }
+        else
+            for(int index=Math.Max(0,Math.Min(stepIndex+1,firstFuture));index<Math.Min(mapSteps.Count,Math.Max(stepIndex+1,firstFuture));index++)
+                foreach(var cell in stepHitCells[index]) Update(cell);
+        void Update(CastleCell cell)
+        {
+            var entries=hitSteps[cell];
+            for(int slot=entries.Count-1;slot>=0;slot--) if(entries[slot].Step<firstFuture) { hoverBuildings[cell]=entries[slot]; return; }
+            if(future) hoverBuildings[cell]=entries[0]; else hoverBuildings.Remove(cell);
+        }
     }
 
     private void IndexBuilding(CastleStep step, int index)
@@ -47,10 +54,12 @@ public sealed partial class CastleCanvas
             ClearMarkerHover();
             return;
         }
-        var hit = HitTestContent(Mouse.GetPosition(this));
+        var hit = HitTestSelection(Mouse.GetPosition(this));
         if (hit.Marker >= 0) cell = CastleCell.FromOffset(markers[hit.Marker].Offset);
-        var target = hoverBuildings.GetValueOrDefault(cell, new MarkerHoverTarget(0, cell));
-        if (target.Type == 0 && (!showMarkers || markers.Count == 0))
+        var target = new MarkerHoverTarget(0, cell);
+        if (hit.Step >= 0 && hitSteps.TryGetValue(cell, out var entries)) target = entries.First(value => value.Step == hit.Step);
+        else if (hit.Marker >= 0 && selectionScope == BlueprintSelectionScope.All && hoverBuildings.TryGetValue(cell,out var building)) target=building;
+        if (hit.Step < 0 && hit.Marker < 0)
         {
             ClearMarkerHover();
             return;
@@ -65,9 +74,9 @@ public sealed partial class CastleCanvas
     private IEnumerable<CastleMarker> MarkersForHover(MarkerHoverTarget target)
     {
         if (target.Type == 0)
-            return markers.Where(marker => marker.Offset == target.Anchor.Offset);
-        return markers.Where(marker => marker.Offset is >= 0 and <= 9999 &&
-            hoverBuildings.TryGetValue(CastleCell.FromOffset(marker.Offset), out var building) && building == target);
+            return markers.Where((marker,index) => AllowsMarker(index) && marker.Offset == target.Anchor.Offset);
+        return markers.Where((marker,index) => AllowsMarker(index) && marker.Offset is >= 0 and <= 9999 &&
+            hitSteps.TryGetValue(CastleCell.FromOffset(marker.Offset), out var entries) && entries.Contains(target));
     }
 
     private void ShowMarkerHover(object? sender, EventArgs e)

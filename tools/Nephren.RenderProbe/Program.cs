@@ -8,7 +8,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-internal static class RenderProbe
+internal static partial class RenderProbe
 {
     private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     [STAThread]
@@ -23,6 +23,7 @@ internal static class RenderProbe
         };
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(directory, "Nephren.dll"));
         var core = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(directory, "Nephren.Core.dll"));
+        if (options.Contains("--playback")) { MeasurePlayback(assembly, core, directory, blueprint, game, output, options); return; }
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var document = core.GetType("Nephren.Core.CastleDocument")!.GetMethod("Parse")!.Invoke(null, [File.ReadAllText(blueprint)])!;
         object steps = document.GetType().GetProperty("Steps")!.GetValue(document)!;
@@ -51,6 +52,7 @@ internal static class RenderProbe
         if(options.Contains("--hit-hover") && hitCells.Count<2) throw new InvalidOperationException("Too few visible building targets.");
         double dpi=double.Parse(options.FirstOrDefault(value=>value.StartsWith("--dpi="))?[6..] ?? "1",System.Globalization.CultureInfo.InvariantCulture);
         VisualTreeHelper.SetRootDpi(canvas,new DpiScale(dpi,dpi));
+        if(options.Contains("--memory")) { MeasureMemory(canvas,assembly,blueprint,output,steps,markers,count,hitCells); app.Shutdown(); return; }
         var retained=canvas.GetType().GetMethod("UpdateDrawingLayers",Flags);
         var records = new List<object>();
         foreach (string scenario in new[] { "hover", "pan", "zoom" })

@@ -4,10 +4,11 @@ using Nephren.Core;
 namespace Nephren.Desktop;
 public sealed partial class CastleCanvas
 {
+    internal bool HasPointerGesture => dragStart is not null;
     internal void BeginPointerGesture(Point point,ModifierKeys modifiers)
     {
         pointerStart=point; passedDragThreshold=false; dragStart=CellAt(point); dragModifiers=modifiers;
-        pointerHit=HitTestContent(point);
+        pointerHit=Tool?.Kind==CastleToolKind.Select ? HitTestSelection(point) : HitTestContent(point);
         pointerKind=Tool?.Kind!=CastleToolKind.Select ? CastleGestureKind.Draw :
             modifiers.HasFlag(ModifierKeys.Shift) || IsSelectionAt?.Invoke(pointerHit)!=true ? CastleGestureKind.Marquee : CastleGestureKind.Move;
         dragCells.Clear(); dragCells.Add(dragStart.Value);

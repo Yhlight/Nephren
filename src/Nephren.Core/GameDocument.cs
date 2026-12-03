@@ -70,11 +70,13 @@ public abstract class GameDocument
     protected bool Edit(Action<JsonObject> change)
     {
         var updated = (JsonObject)Root.DeepClone();
+        object? context = BeginEdit(updated);
         change(updated);
         if (JsonNode.DeepEquals(updated, Root))
             return false;
 
         CheckJsonSize(EncodedSaveLength(updated), Title);
+        ValidateEdit(updated, context);
         history.RemoveRange(revision + 1, history.Count - revision - 1);
         history.Add(updated.ToJsonString(Compact));
         int characters = history.Sum(value => value.Length);
@@ -85,6 +87,7 @@ public abstract class GameDocument
         }
         revision = history.Count - 1;
         Root = updated;
+        CommitEdit(context);
         Changed?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -105,8 +108,14 @@ public abstract class GameDocument
     {
         revision = index;
         Root = ParseObject(history[index], checkSize: false);
+        RestoreEditingState();
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    protected virtual object? BeginEdit(JsonObject updated) => null;
+    protected virtual void ValidateEdit(JsonObject updated, object? context) { }
+    protected virtual void CommitEdit(object? context) { }
+    protected virtual void RestoreEditingState() { }
 
     public void Save(string path, bool overwrite = true) => Save(path, overwrite, backupPath: null);
 

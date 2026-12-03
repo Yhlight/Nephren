@@ -53,7 +53,6 @@ public partial class CastleEditor : UserControl
         public ImageSource? Preview => Artwork?.Get(Tool.Kind, Tool.Id, Mosques) is { } preview
             ? preview : CastleCanvas.TileToolPreview(Tool.Id);
     }
-    private sealed record StepRow(int Index, string Number, string Label, string Note);
     private sealed record MarkerRow(int Index, string Label);
 
     public event EventHandler? NewRequested;
@@ -82,6 +81,7 @@ public partial class CastleEditor : UserControl
         Map.PlanMove = PlanMove;
         Map.IsSelectionAt = IsSelectedAt;
         InitializeInteraction();
+        InitializePlayback();
         InitializeToolMenu();
         WorshipAppearance.SelectedIndex = 0;
         PauseDelay.TextChanged += (_, _) => { if (!updating) PendingChanged?.Invoke(this, EventArgs.Empty); };
@@ -165,8 +165,8 @@ public partial class CastleEditor : UserControl
         CancelTimelinePointer();
         ClearTimelineFilters();
         ClearMergeAreas();
-        if (document is not null)
-            document.Changed -= DocumentChanged;
+        if (document is not null) { document.Changed -= DocumentChanged; document.EditingStateChanged-=EditingStateChanged; }
+        StopPlayback();
         document = value;
         EmptyPane.Visibility = value is null ? Visibility.Visible : Visibility.Collapsed;
         EditorPane.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
@@ -182,6 +182,7 @@ public partial class CastleEditor : UserControl
             return;
         }
         document!.Changed += DocumentChanged;
+        document.EditingStateChanged+=EditingStateChanged;
         stepIndex = previewIndex = insertionAnchor = int.MaxValue;
         PauseDelay.Text = displayedDelay = "";
         SelectDefaultTool();
@@ -191,6 +192,7 @@ public partial class CastleEditor : UserControl
 
     private void DocumentChanged(object? sender, EventArgs e)
     {
+        StopPlayback();
         CancelOrderTarget();
         Map.CancelGesture();
         CancelTimelinePointer();
@@ -288,6 +290,7 @@ public partial class CastleEditor : UserControl
 
     private void SelectSteps(IEnumerable<int> indexes, int current, IEnumerable<int>? markerIndexes = null)
     {
+        StopPlayback();
         var chosenSteps = indexes.Where(index => index >= 0 && index < steps.Count).Distinct().ToArray();
         updating = true;
         try
@@ -332,18 +335,21 @@ public partial class CastleEditor : UserControl
                 ? $"{stepIndex + 1}. {CastleCatalog.Name(steps[stepIndex].Type, mosques)}" : "选择施工步骤或标记";
         SelectionLabel.Text = summary;
         InsertionSummary.Text=InsertionDescription;
-        bool canSelectPause = stepIndex >= 0 && selection.Count == 1 && selectedMarkers.Count == 0;
-        bool paused = canSelectPause && steps[stepIndex].Pause;
-        string? pauseBlock = canSelectPause && !paused ? PauseAdditionBlock(stepIndex) : null;
-        PauseStep.IsEnabled = canSelectPause && pauseBlock is null;
-        PauseStep.IsChecked = paused;
-        PauseStep.ToolTip = pauseBlock ?? "为本施工步标记暂停。所有暂停共用全局时长。";
+        bool allPaused = selection.Count > 0 && selection.All(index => steps[index].Pause);
+        bool somePaused = selection.Any(index => steps[index].Pause);
+        var pausePlan = document?.PreviewSetPauses(selection, !allPaused);
+        PauseStep.IsEnabled = selection.Count > 0 && pausePlan?.CanApply == true;
+        PauseStep.IsChecked = allPaused ? true : somePaused ? null : false;
+        PauseStep.Content = selection.Count > 1 ? $"所选 {selection.Count} 步暂停" : "在此步暂停";
+        PauseStep.ToolTip = pausePlan?.Problem ?? "为所选施工步骤设置或取消暂停；标记不参与。所有暂停共用全局时长。";
         TimelineTitle.Text = $"施工预览  {Math.Max(0, previewIndex + 1)} / {steps.Count}";
         UpdateView();
     }
 
     private void UpdateView()
     {
+        UpdatePreviewCursor();
+        UpdateSelectionPolicy();
         Map.SetLayers(ShowArtwork.IsChecked == true, ShowGrid.IsChecked == true, ShowFootprints.IsChecked == true, ShowLabels.IsChecked == true,
             mosques);
         Map.Show(steps, markers, previewIndex, ShowFuture.IsChecked == true, ShowMarkers.IsChecked == true, selection, markerIndex, selectedMarkers);
@@ -411,6 +417,7 @@ public partial class CastleEditor : UserControl
 
     private void UpdateSelectedTool(ToolItem? item)
     {
+        StopPlayback();
         if(orderSelection is not null && item?.Tool.Id!=Map.Tool?.Id) CancelOrderTarget();
         if (pasteDraft is not null && item?.Tool.Id != Map.Tool?.Id && !ResolveBrushDraft())
         {
@@ -437,6 +444,7 @@ public partial class CastleEditor : UserControl
 
     private void TimelineSelected(object sender, SelectionChangedEventArgs e)
     {
+        if (!updating) StopPlayback();
         if(orderSelection is not null) return;
         if (updating || document is null)
             return;
@@ -461,6 +469,7 @@ public partial class CastleEditor : UserControl
 
     private void MarkerSelected(object sender, SelectionChangedEventArgs e)
     {
+        if (!updating) StopPlayback();
         if (updating || document is null)
             return;
         if (!ResolveBrushDraft()) { SelectSteps(selection.ToArray(), stepIndex, selectedMarkers.ToArray()); return; }
@@ -537,13 +546,13 @@ public partial class CastleEditor : UserControl
             if (!mergeAreas.Contains(area))
                 mergeAreas.Add(area);
             SetMergeAreas();
-            int[] range = steps.Select((step, index) => (step, index)).Where(item => IsStepShown(item.index) &&
+            int[] range = steps.Select((step, index) => (step, index)).Where(item => IsStepShown(item.index) && Map.AllowsStep(item.index) &&
                 item.step.Offsets.Any(offset => offset is >= 0 and <= 9999 && CastleCatalog.Footprint(item.step.Type, CastleCell.FromOffset(offset))
                     .Any(tile => !tile.Reserved && mergeAreas.Any(bounds => bounds.Contains(tile.Cell)))))
                 .Select(item => item.index).ToArray();
             markerIndex = null;
             var inArea = ShowMarkers.IsChecked == true ? markers.Select((marker, index) => (marker, index))
-                .Where(item => item.marker.Offset is >= 0 and <= 9999 && mergeAreas.Any(bounds => bounds.Contains(CastleCell.FromOffset(item.marker.Offset))))
+                .Where(item => Map.AllowsMarker(item.index) && item.marker.Offset is >= 0 and <= 9999 && mergeAreas.Any(bounds => bounds.Contains(CastleCell.FromOffset(item.marker.Offset))))
                 .Select(item => item.index).ToArray() : [];
             SelectSteps(control ? selection.Union(range).ToArray() : range,
                 range.Length == 0 ? stepIndex : range.Max(), control ? selectedMarkers.Union(inArea).ToArray() : inArea);
@@ -635,14 +644,14 @@ public partial class CastleEditor : UserControl
 
     private void PauseChanged(object sender, RoutedEventArgs e)
     {
-        if (!updating && PauseStep.IsEnabled && document is not null && stepIndex >= 0)
+        if (!updating && PauseStep.IsEnabled && document is not null && selection.Count > 0)
             Run(() =>
             {
-                try { document.SetPause(stepIndex, PauseStep.IsChecked == true); }
+                try { document.SetPauses(selection, !selection.All(index => steps[index].Pause)); }
                 finally
                 {
                     updating = true;
-                    try { PauseStep.IsChecked = steps[stepIndex].Pause; }
+                    try { UpdateDetails(); }
                     finally { updating = false; }
                 }
             });
@@ -695,6 +704,7 @@ public partial class CastleEditor : UserControl
 
     private void TimelineMouseDown(object sender, MouseButtonEventArgs e)
     {
+        StopPlayback();
         timelineSelectionPointer=null;
         if(orderSelection is not null)
         {
@@ -836,6 +846,7 @@ public partial class CastleEditor : UserControl
 
     private void Run(Action action)
     {
+        StopPlayback();
         try { action(); }
         catch (Exception error) when (error is InvalidDataException or ArgumentException or FormatException or System.Runtime.InteropServices.ExternalException)
         {

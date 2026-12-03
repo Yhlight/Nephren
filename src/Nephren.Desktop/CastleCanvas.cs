@@ -157,14 +157,19 @@ public sealed partial class CastleCanvas : FrameworkElement
     public void Show(IReadOnlyList<CastleStep> value, IReadOnlyList<CastleMarker> markerValues, int step,
         bool future, bool markersVisible, IReadOnlySet<int> selection, int? marker, IReadOnlySet<int>? markerSelection = null)
     {
-        if (!ReferenceEquals(steps, value) || !ReferenceEquals(markers, markerValues) || stepIndex != step || showFuture != future || showMarkers != markersVisible) InvalidateScene();
-        if (!ReferenceEquals(steps, value)) PrepareStepNumbers(value);
+        bool contentChanged=!ReferenceEquals(steps,value), visibilityChanged=showFuture!=future;
+        if (contentChanged || !ReferenceEquals(markers, markerValues) || visibilityChanged || showMarkers != markersVisible) InvalidateScene();
+        if (contentChanged) { PrepareStepNumbers(value); BuildHitIndex(value); hasTileSteps=value.Any(item=>IsTileLayerType(item.Type)); }
         if (!ReferenceEquals(steps, value) || stepIndex != step || showFuture != future)
         {
             int firstFuture = Math.Clamp(step, -1, value.Count - 1) + 1;
-            builtTiles = CollectTiles(value.Take(firstFuture));
-            futureTiles = future ? CollectTiles(value.Skip(firstFuture).Reverse()) : [];
-            IndexHoverBuildings(value, firstFuture, future);
+            bool tilesChanged=contentChanged || visibilityChanged || value.Skip(Math.Max(0,Math.Min(stepIndex,step)+1)).Take(Math.Abs(step-stepIndex)).Any(item=>IsTileLayerType(item.Type) || IsWallSupport(item.Type));
+            if(tilesChanged)
+            {
+                builtTiles = hasTileSteps ? CollectTiles(value.Take(firstFuture)) : [];
+                futureTiles = hasTileSteps && future ? CollectTiles(value.Skip(firstFuture).Reverse()) : [];
+            }
+            IndexHoverBuildings(value, firstFuture, future,contentChanged || visibilityChanged);
         }
         if (!ReferenceEquals(markers, markerValues) || showMarkers != markersVisible)
             ClearMarkerHover();
@@ -238,6 +243,7 @@ public sealed partial class CastleCanvas : FrameworkElement
         DrawStepNumbers(drawing);
         DrawImportantNumbers(drawing);
         DrawOrderTarget(drawing);
+        DrawEditingIndicators(drawing);
         DrawPreview(drawing);
         foreach (var area in mergeAreas)
         {
@@ -279,15 +285,21 @@ public sealed partial class CastleCanvas : FrameworkElement
                 drawing.DrawLine(pen, Project(first, index), Project(edge, index));
             }
 
+        var layers=recordingLayers!;
+        layers.Phase=Math.Clamp(stepIndex,-1,steps.Count-1); layers.Built=builtTiles; layers.Future=futureTiles;
         if (showFuture)
         {
-            DrawTileLayer(drawing, futureTiles, opacity: 0.32, adjoining: builtTiles);
+            using(var context=layers.FutureTiles.Open()) DrawTileLayer(context, futureTiles, opacity: 0.32, adjoining: builtTiles);
+            drawing.DrawDrawing(layers.FutureTiles);
             for (int index = steps.Count - 1; index > stepIndex; index--)
-                DrawStep(drawing, steps[index], Future, selected.Contains(index));
+                layers.FutureSteps.Children.Add(SceneStep(index,true));
+            drawing.DrawDrawing(layers.FutureSteps);
         }
-        DrawTileLayer(drawing, builtTiles);
+        using(var context=layers.BuiltTiles.Open()) DrawTileLayer(context,builtTiles);
+        drawing.DrawDrawing(layers.BuiltTiles);
         for (int index = 0; index <= stepIndex && index < steps.Count; index++)
-            DrawStep(drawing, steps[index], null, selected.Contains(index));
+            layers.BuiltSteps.Children.Add(SceneStep(index,false));
+        drawing.DrawDrawing(layers.BuiltSteps);
         if (showMarkers)
         {
             for (int index = 0; index < markers.Count; index++)
@@ -612,7 +624,7 @@ public sealed partial class CastleCanvas : FrameworkElement
     }
 
     private Point Project(double x, double y) => new(ActualWidth / 2 + (x - center.X) * cellSize, ActualHeight / 2 - (y - center.Y) * cellSize);
-    private Rect CellRect(CastleCell cell) => new(Project(cell.X, cell.Y + 1), new Size(cellSize, cellSize));
+    internal Rect CellRect(CastleCell cell) => new(Project(cell.X, cell.Y + 1), new Size(cellSize, cellSize));
     private CastleCell CellAt(Point point) => new((int)Math.Floor(center.X + (point.X - ActualWidth / 2) / cellSize),
         (int)Math.Floor(center.Y - (point.Y - ActualHeight / 2) / cellSize));
 

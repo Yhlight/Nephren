@@ -9,6 +9,7 @@ public partial class CastleEditor
 {
     private void MapContextOpening(object sender, ContextMenuEventArgs e)
     {
+        StopPlayback();
         if (document is not { } active || Map.IsDragging || OperationWindow.IsBusy || !WorkspaceMessageBox.CanInteractWith(Window.GetWindow(this)))
         {
             e.Handled = true;
@@ -22,7 +23,11 @@ public partial class CastleEditor
         CastleCell? hit = e.CursorLeft >= 0 ? Map.GetCell(Mouse.GetPosition(Map)) : hover;
         if (hit is { IsInterior: true } cell)
         {
-            var content = e.CursorLeft >= 0 ? Map.HitTestContent(Mouse.GetPosition(Map)) : Map.HitTestCell(cell);
+            var bounds = Map.CellRect(cell);
+            var point = e.CursorLeft >= 0 ? Mouse.GetPosition(Map) : new Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+            var candidates = Map.CandidatesAt(point).ToArray();
+            ContextActions.Add(menu, "选择此处对象…", (_, _) => ChooseCandidate(candidates), candidates.Length > 0, "查看此处重叠的建筑、墙体和标记；包含锁定对象。Ctrl 点击增减选择。");
+            var content = Map.HitTestSelection(point, true);
             int marker = content.Marker;
             if (marker < 0 && content.Step is >= 0 and var index)
             {
@@ -44,6 +49,8 @@ public partial class CastleEditor
             menu.Items.Add(new Separator());
         AddCopyActions(menu);
         AddOrderMenu(menu);
+        AddSelectionMenu(menu);
+        AddReviewMenu(menu);
         ContextActions.Add(menu,"删除所选步骤与标记",DeleteSelectionClick,selection.Count+selectedMarkers.Count>0, "删除整个选区；可用 Ctrl+Z 撤销。").InputGestureText = "Delete";
         menu.Items.Add(new Separator());
         if (canMerge && (preferredMergeType == 0 || CastleCatalog.IsTileGroup(preferredMergeType)))
@@ -59,12 +66,14 @@ public partial class CastleEditor
     private void MarkerRightDown(object sender, MouseButtonEventArgs e) { if(orderSelection is null) ContextActions.SelectRow(MarkerList,e); }
     private void MarkerContextOpening(object sender, ContextMenuEventArgs e)
     {
+        StopPlayback();
         var menu = MarkerList.ContextMenu;
         menu.Items.Clear();
         if (document is null) return;
         if(AddOrderTargetActions(menu)) return;
         if (AddPlacementActions(menu)) { AddLibraryMenu(menu); return; }
         AddCopyActions(menu);
+        AddSelectionMenu(menu);
         AddLibraryMenu(menu);
         menu.Items.Add(new Separator());
         ContextActions.Add(menu, "删除所选步骤与标记", DeleteSelectionClick, selection.Count + selectedMarkers.Count > 0);
@@ -72,6 +81,7 @@ public partial class CastleEditor
 
     private void TimelineContextOpening(object sender, ContextMenuEventArgs e)
     {
+        StopPlayback();
         var menu = Timeline.ContextMenu;
         menu.Items.Clear();
         if (document is null) return;
@@ -80,10 +90,7 @@ public partial class CastleEditor
         if (document is { } active && Timeline.SelectedItem is StepRow row)
         {
             ContextActions.Add(menu, "在画布上定位", (_, _) => FocusStep(row.Index));
-            bool pause = steps[row.Index].Pause;
-            string? pauseBlock = pause ? null : PauseAdditionBlock(row.Index);
-            ContextActions.Add(menu, pause ? "取消此步暂停" : pauseBlock ?? "在此步暂停",
-                (_, _) => Run(() => active.SetPause(row.Index, !pause)), selection.Count <= 1 && pauseBlock is null);
+            AddPauseActions(menu, active);
             ContextActions.Add(menu, "删除所选步骤", DeleteSelectionClick, selection.Count > 0);
             menu.Items.Add(new Separator());
             if (canMerge && selection.Any(index => CastleCatalog.IsTileGroup(steps[index].Type)))
@@ -93,7 +100,19 @@ public partial class CastleEditor
         }
         AddCopyActions(menu);
         AddOrderMenu(menu);
+        AddSelectionMenu(menu);
+        AddReviewMenu(menu);
         AddLibraryMenu(menu);
+    }
+
+    private void AddPauseActions(ContextMenu menu, CastleDocument active)
+    {
+        foreach (bool value in new[] { true, false })
+        {
+            var plan = active.PreviewSetPauses(selection, value);
+            ContextActions.Add(menu, value ? "所选步骤设置暂停" : "所选步骤取消暂停", (_, _) => Run(() => active.SetPauses(selection, value)),
+                plan.CanApply && plan.ChangedSteps > 0, plan.Problem ?? $"修改 {plan.ChangedSteps} 个步骤；标记不参与。所有暂停共用全局时长。");
+        }
     }
 
     private void AddTransformMenu(ContextMenu menu)

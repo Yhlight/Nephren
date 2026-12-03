@@ -19,6 +19,7 @@ public partial class CastleEditor
         CancelOrderTarget();
         if (document is null || !ResolveBrushDraft()) return;
         if (selection.Count + selectedMarkers.Count == 0) throw new InvalidDataException("请先选择建筑、施工步骤或标记。");
+        if (LockedSelectionProblem(selection, selectedMarkers) is { } problem) throw new InvalidDataException(problem);
         var fragment = document.CopySelection(selection, selectedMarkers);
         SelectDefaultTool();
         transformDraft = new(fragment.ToJson(), fragment.Normalize().ToJson(), selection.Order().ToArray(), selectedMarkers.Order().ToArray(), fragment.Origin);

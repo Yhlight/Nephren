@@ -22,8 +22,10 @@ public sealed partial class CastleCanvas
     private bool numberFuture;
     private readonly List<Rect> numberBadges = [];
     private readonly Dictionary<int, Rect> numberPositions = [];
+    private readonly Dictionary<int,DrawingGroup> numberPlacements=[];
     internal int NumberLayoutBuildCount { get; private set; }
-    private sealed record NumberLayerCache(DrawingGroup Drawing, Point Center, double Zoom, Size Size, int Step, bool Future, Rect[] Badges, Dictionary<int,Rect> Positions);
+    private sealed record NumberLayerCache(DrawingGroup Drawing, Point Center, double Zoom, Size Size, int Step, bool Future, Rect[] Badges, Dictionary<int,Rect> Positions, Dictionary<int,DrawingGroup> Placements)
+    { internal int Phase { get; set; }=Step; }
     private readonly List<NumberLayerCache> numberLayers = [];
     internal int LastStepNumberCount { get; private set; }
     private void PrepareStepNumbers(IReadOnlyList<CastleStep> values)
@@ -50,26 +52,35 @@ public sealed partial class CastleCanvas
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         if (dpi != numberDpi) { numberTexts.Clear(); numberTextOrder.Clear(); numberTextNodes.Clear(); numberLayers.Clear(); numberLayer = null; numberDpi = dpi; }
         var shift = new Vector((numberCenter.X - center.X) * cellSize, (center.Y - numberCenter.Y) * cellSize);
-        if (numberLayer is null || Math.Abs(numberZoom - cellSize) > 1e-7 || numberSize != RenderSize || numberStep != stepIndex || numberFuture != showFuture ||
+        if (numberLayer is null || Math.Abs(numberZoom - cellSize) > 1e-7 || numberSize != RenderSize || !showFuture && numberStep != stepIndex || numberFuture != showFuture ||
             Math.Abs(shift.X) > 48 || Math.Abs(shift.Y) > 48)
         {
-            var cached = numberLayers.LastOrDefault(item => Math.Abs(item.Zoom - cellSize) <= 1e-7 && item.Size == RenderSize && item.Step == stepIndex &&
+            var cached = numberLayers.LastOrDefault(item => Math.Abs(item.Zoom - cellSize) <= 1e-7 && item.Size == RenderSize && (showFuture || item.Phase == stepIndex) &&
                 item.Future == showFuture && Math.Abs(item.Center.X - center.X) * cellSize <= 48 && Math.Abs(item.Center.Y - center.Y) * cellSize <= 48);
             if (cached is not null)
             {
-                numberLayer = cached.Drawing; numberCenter = cached.Center; numberZoom = cached.Zoom; numberSize = cached.Size; numberStep = cached.Step; numberFuture = cached.Future;
+                numberLayer = cached.Drawing; numberCenter = cached.Center; numberZoom = cached.Zoom; numberSize = cached.Size; numberStep = cached.Phase; numberFuture = cached.Future;
                 numberBadges.Clear(); numberBadges.AddRange(cached.Badges); numberPositions.Clear(); foreach(var pair in cached.Positions) numberPositions[pair.Key]=pair.Value;
+                numberPlacements.Clear(); foreach(var pair in cached.Placements) numberPlacements[pair.Key]=pair.Value;
                 shift = new((numberCenter.X - center.X) * cellSize, (center.Y - numberCenter.Y) * cellSize);
             }
             else
             {
-                numberBadges.Clear(); numberPositions.Clear(); numberCenter = center; numberZoom = cellSize; numberSize = RenderSize; numberStep = stepIndex; numberFuture = showFuture;
+                numberBadges.Clear(); numberPositions.Clear(); numberPlacements.Clear(); numberCenter = center; numberZoom = cellSize; numberSize = RenderSize; numberStep = stepIndex; numberFuture = showFuture;
                 var layer = new DrawingGroup();
                 using (var context = layer.Open()) BuildLayer(context, dpi);
-                layer.Freeze(); numberLayer = layer; NumberLayoutBuildCount++; shift = new();
-                numberLayers.Add(new(layer, center, cellSize, RenderSize, stepIndex, showFuture, numberBadges.ToArray(), new(numberPositions)));
+                numberLayer = layer; NumberLayoutBuildCount++; shift = new();
+                numberLayers.Add(new(layer, center, cellSize, RenderSize, stepIndex, showFuture, numberBadges.ToArray(), new(numberPositions),new(numberPlacements)));
                 if (numberLayers.Count > 4) numberLayers.RemoveAt(0);
             }
+        }
+        if(showFuture && numberStep!=stepIndex)
+        {
+            // Positions stay fixed when all steps are visible. Only recolor the steps crossing the preview boundary.
+            for(int index=Math.Max(0,Math.Min(numberStep,stepIndex)+1);index<=Math.Max(numberStep,stepIndex);index++)
+                if(numberPlacements.TryGetValue(index,out var placed)) placed.Children[0]=NumberText(index,dpi).Drawing;
+            numberStep=stepIndex;
+            var cached=numberLayers.FirstOrDefault(item=>ReferenceEquals(item.Drawing,numberLayer)); if(cached is not null) cached.Phase=stepIndex;
         }
         drawing.PushTransform(new TranslateTransform(shift.X, shift.Y)); drawing.DrawDrawing(numberLayer); drawing.Pop();
         var viewport = new Rect(RenderSize);
@@ -123,7 +134,8 @@ public sealed partial class CastleCanvas
             if (important) Paint(badge);
             void Paint(Rect rect)
             {
-                drawing.PushTransform(new TranslateTransform(rect.X, rect.Y)); drawing.DrawDrawing(text.Drawing); drawing.Pop();
+                var placed=new DrawingGroup {Transform=new TranslateTransform(rect.X,rect.Y)};
+                placed.Children.Add(text.Drawing); numberPlacements[index]=placed; drawing.DrawDrawing(placed);
                 if (important) drawing.DrawRoundedRectangle(null, CursorOutline, rect, 3, 3);
                 numberBadges.Add(rect); numberPositions[index]=rect;
             }
@@ -151,7 +163,7 @@ public sealed partial class CastleCanvas
         if(!displayOptions.ShowStepNumbers) return;
         double dpi=VisualTreeHelper.GetDpi(this).PixelsPerDip;
         foreach(int index in selected) Draw(index);
-        if(hover is {} cell && hoverBuildings.TryGetValue(cell,out var hit) && !selected.Contains(hit.Step)) Draw(hit.Step);
+        if(hover is {} cell && HoverStepAt(cell) is >=0 and var hovered && !selected.Contains(hovered)) Draw(hovered);
         void Draw(int index)
         {
             if(index<0 || index>=numberAnchors.Length || !showFuture && index>stepIndex || numberAnchors[index] is not {} anchor) return;

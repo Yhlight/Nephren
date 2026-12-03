@@ -7,4 +7,5 @@
     <Nullable>enable</Nullable>
     <StartupObject>RenderProbe</StartupObject>
   </PropertyGroup>
+  <ItemGroup><None Include="../../src/Nephren.Desktop/App.xaml" Link="TestTheme.xaml" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

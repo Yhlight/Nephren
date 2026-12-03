@@ -37,11 +37,7 @@ public sealed partial class CastleDocument : GameDocument
 
     public void SetPauseDelay(int delay) => Edit(root => root["pauseDelayAmount"] = delay);
 
-    public void SetPause(int step, bool pause) => EditFrames(frames =>
-    {
-        if (frames[step] is JsonObject frame)
-            frame["shouldPause"] = pause;
-    });
+    public void SetPause(int step, bool pause) => SetPauses(new HashSet<int> { step }, pause);
 
     public int InsertSteps(int index, IReadOnlyList<CastleStep> steps, IReadOnlySet<int>? replacedOffsets = null)
     {

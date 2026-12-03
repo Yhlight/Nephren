@@ -15,7 +15,7 @@ public partial class CastleEditor
     private bool suppressFollowSelection;
     internal bool HasActiveInteraction => orderSelection is not null || HasPlacementDraft || Map.IsDragging;
     private Window? interactionWindow;
-    private void StopInteractionOnDeactivate(object? sender,EventArgs e) { CancelOrderTarget(); CancelTimelinePointer(); Map.CancelGesture(); Map.EndSpacePan(); }
+    private void StopInteractionOnDeactivate(object? sender,EventArgs e) { StopPlayback(); CancelOrderTarget(); CancelTimelinePointer(); Map.CancelGesture(); Map.EndSpacePan(); }
     private void InitializeInteraction()
     {
         Loaded+=(_,_)=> { interactionWindow=Window.GetWindow(this); if(interactionWindow is not null) interactionWindow.Deactivated+=StopInteractionOnDeactivate; };
@@ -43,11 +43,12 @@ public partial class CastleEditor
             }
         };
     }
-    private bool IsSelectedAt(CastleHit hit) => hit.Marker >= 0 ? selectedMarkers.Contains(hit.Marker) : selection.Contains(hit.Step);
-    private CastleHit GestureHit(CastleGesture gesture) => gesture.StartHit ?? Map.HitTestCell(gesture.Start);
+    private bool IsSelectedAt(CastleHit hit) => hit.Marker >= 0 ? selectedMarkers.Contains(hit.Marker) && document?.LockedMarkers.Contains(hit.Marker) != true : selection.Contains(hit.Step) && document?.LockedSteps.Contains(hit.Step) != true;
+    private CastleHit GestureHit(CastleGesture gesture) => gesture.StartHit ?? (Map.Tool?.Kind==CastleToolKind.Select ? Map.SelectionHitCell(gesture.Start) : Map.HitTestCell(gesture.Start));
     internal bool HandleInteractionKey(Key key,ModifierKeys modifiers,DependencyObject? source)
     {
         if(document is null) return false;
+        if(key==Key.Escape && playing) { StopPlayback(); return true; }
         if(key==Key.Escape && orderSelection is not null) { CancelOrderTarget(); return true; }
         if(modifiers==ModifierKeys.Control && key==Key.F) { FocusToolSearch(); return true; }
         if(NavigationInputBlocked(source ?? Keyboard.FocusedElement as DependencyObject,false)) return false;
@@ -68,6 +69,7 @@ public partial class CastleEditor
         if(modifiers==ModifierKeys.Control && key==Key.M) { Run(BeginOrderTarget); return true; }
         if(modifiers==ModifierKeys.None && Map.IsKeyboardFocusWithin)
         {
+            if(key==Key.P) { TogglePlayback(); return true; }
             if(key==Key.Space) { Map.BeginSpacePan(); return true; }
             if(key==Key.F) { FocusSelection(); return true; }
             if(key==Key.Tab) { ToggleFocusMode(); return true; }
@@ -84,6 +86,7 @@ public partial class CastleEditor
     }
     private void BeginOrderTarget()
     {
+        StopPlayback();
         if(document is null || selection.Count==0 || !ResolveBrushDraft()) return;
         CancelOrderTarget(); orderSelection=selection.ToHashSet(); orderTargetIndex=null;
         timelineDrag=null;

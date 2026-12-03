@@ -10,8 +10,8 @@
         </Style>
         <DataTemplate x:Key="TimelineRow">
             <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="49" /><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /></Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Number}" Foreground="{StaticResource Accent}" FontFamily="Cascadia Mono, Consolas" />
+                <Grid.ColumnDefinitions><ColumnDefinition Width="61" /><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /></Grid.ColumnDefinitions>
+                <DockPanel><TextBlock Text="{Binding Cursor}" Width="12" Foreground="{StaticResource Accent}" FontSize="10"/><TextBlock Text="{Binding Number}" Foreground="{StaticResource Accent}" FontFamily="Cascadia Mono, Consolas" /></DockPanel>
                 <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="2" Text="{Binding Note}" Foreground="{StaticResource Muted}" TextAlignment="Right" TextTrimming="CharacterEllipsis" />
             </Grid>
@@ -68,6 +68,9 @@
                     <StackPanel Margin="3,0,0,6">
                         <TextBlock Text="绘图工具" FontWeight="SemiBold" />
                         <TextBlock x:Name="ActiveTool" Style="{StaticResource MutedLabel}" FontSize="11" Margin="0,3,0,0" />
+                        <ComboBox x:Name="SelectionScopeBox" SelectedIndex="0" SelectionChanged="SelectionScopeChanged" Margin="0,6,0,0" MinHeight="27" AutomationProperties.Name="画布选择范围" ToolTip="限制选择工具的单击与框选；时间轴仍可直接选择对象。">
+                            <ComboBoxItem Content="全部对象"/><ComboBoxItem Content="建筑"/><ComboBoxItem Content="墙与地面"/><ComboBoxItem Content="驻军与器械"/>
+                        </ComboBox>
                         <Grid Margin="0,7,0,0">
                             <TextBox x:Name="ToolSearch" MinHeight="28" TextChanged="ToolFiltersChanged" ToolTip="搜索建筑名称、类型编号或常见别名（Ctrl+F）" AutomationProperties.Name="搜索绘图工具"/>
                             <TextBlock Text="搜索工具" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" IsHitTestVisible="False">
@@ -154,6 +157,7 @@
                             <TextBlock x:Name="ZoomLabel" Style="{StaticResource CodeLabel}" Margin="1,0,7,0" VerticalAlignment="Center" />
                             <Button Content="+" Click="ZoomInClick" Style="{StaticResource MapButton}" MinWidth="25" MinHeight="23" Padding="3,0" ToolTip="放大" />
                         </StackPanel>
+                        <TextBlock x:Name="SelectionStatus" DockPanel.Dock="Right" Margin="7,0" Style="{StaticResource MutedLabel}" VerticalAlignment="Center" Text="选择：全部" FontSize="10"/>
                         <TextBlock x:Name="MapStatus" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" Style="{StaticResource CodeLabel}" />
                     </DockPanel>
                 </Grid>
@@ -165,6 +169,7 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <DockPanel Margin="2,0,0,4">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="PlayButton" Content="播放" Click="PlayClick" Style="{StaticResource MapButton}" ContextMenuOpening="PlaybackContextOpening"><Button.ContextMenu><ContextMenu /></Button.ContextMenu></Button>
                             <Button Content="首步" Style="{StaticResource MapButton}" Click="FirstStepClick" />
                             <Button Content="上一步" Style="{StaticResource MapButton}" Click="PreviousStepClick" />
                             <Button Content="下一步" Style="{StaticResource MapButton}" Click="NextStepClick" />
@@ -208,7 +213,7 @@
                                 <CheckBox x:Name="FollowSelection" Content="预览跟随选择" IsChecked="True" Margin="0,0,0,8" Checked="FollowSelectionChanged" Unchecked="FollowSelectionChanged" ToolTip="关闭后，选择建筑不会改变施工预览；时间轴导航仍可切换预览步骤。"/>
                                 <CheckBox x:Name="ConfirmBrush" Content="连续笔刷二次确认" Margin="0,0,0,8" Unchecked="ConfirmBrushDisabled"
                                           ToolTip="可分多次拖绘，Enter 统一提交、Esc 取消。同类墙和地面合为一步；楼梯和杀人坑保留各自步骤。"/>
-                                <CheckBox x:Name="PauseStep" Content="在此步暂停" Checked="PauseChanged" Unchecked="PauseChanged"
+                                <CheckBox x:Name="PauseStep" Content="在此步暂停" Click="PauseChanged"
                                           ToolTipService.ShowOnDisabled="True" />
                                 <TextBlock x:Name="PauseCountLabel" Style="{StaticResource MutedLabel}" Margin="0,3,0,0" />
                                 <TextBlock Text="全局暂停时长" Style="{StaticResource MutedLabel}" Margin="0,10,0,4" />

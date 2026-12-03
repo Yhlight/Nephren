@@ -583,6 +583,11 @@ public partial class MainWindow : Window
         if (castle is not null)
             castle.Changed -= DocumentChanged;
         castle = document;
+        if (castle is not null && workspace is not null && activeCastleFile is Guid fileId)
+        {
+            if (!castleEditingSessions.TryGetValue(fileId, out var session)) castleEditingSessions[fileId] = session = new();
+            castle.UseEditingSession(session);
+        }
         openedCastleTemplate = template;
         castleDraftTarget = draftTarget;
         if (castle is not null)

@@ -34,6 +34,7 @@ public sealed partial class CastleCanvas
 
     private Dictionary<CastleCell, int> builtTiles = [];
     private Dictionary<CastleCell, int> futureTiles = [];
+    private bool hasTileSteps;
 
     private static bool IsSolidWall(int type) => type is 25 or 46;
     private static bool IsCrenel(int type) => type is 26 or 35;
@@ -103,11 +104,12 @@ public sealed partial class CastleCanvas
         else DrawTileGeometry(drawing,tiles,opacity,adjoining,SceneViewport);
     }
 
-    private void DrawTileGeometry(DrawingContext drawing, Dictionary<CastleCell, int> tiles, double opacity,
-        Dictionary<CastleCell, int>? adjoining, Rect viewport)
+    // Original path retained for pixel regression against cached unit geometry.
+    private void DrawTileGeometryReference(DrawingContext drawing, Dictionary<CastleCell, int> tiles, double opacity,
+        Dictionary<CastleCell, int>? adjoining, Rect viewport,CastleCellBounds? chunkArea=null)
     {
         viewport.Inflate(cellSize, cellSize);
-        var visible = tiles.Where(pair => viewport.IntersectsWith(CellRect(pair.Key))).ToArray();
+        var visible = TilesInArea(tiles,chunkArea).Where(pair => viewport.IntersectsWith(CellRect(pair.Key))).ToArray();
         var groups = visible.Where(pair => TileStyles.ContainsKey(pair.Value)).GroupBy(pair => pair.Value);
         var surfaces = new List<(TileStyle Style, StreamGeometry Face, StreamGeometry Light, StreamGeometry Shade)>();
         if (opacity < 1)
@@ -216,6 +218,15 @@ public sealed partial class CastleCanvas
         }
         if (opacity < 1)
             drawing.Pop();
+    }
+
+    private static IEnumerable<KeyValuePair<CastleCell,int>> TilesInArea(Dictionary<CastleCell,int> tiles,CastleCellBounds? area)
+    {
+        if(area is not {} bounds) { foreach(var pair in tiles) yield return pair; yield break; }
+        for(int x=bounds.Left;x<=bounds.Right;x++) for(int y=bounds.Bottom;y<=bounds.Top;y++)
+        {
+            var cell=new CastleCell(x,y); if(tiles.TryGetValue(cell,out int type)) yield return new(cell,type);
+        }
     }
 
     private static void DrawCrenel(DrawingContext drawing, Rect cell, int type)

@@ -141,7 +141,14 @@ internal static partial class DesktopRegression
                    ("Blueprint revision Escape cancels drafts before leaving focus mode",BlueprintRevisionEscapePriority),
                    ("Blueprint revision timeline click collapses selection after the drag threshold",BlueprintRevisionTimelineClick),
                    ("Blueprint revision file opening retains tool search and favorite scope",BlueprintRevisionToolScope),
-                   ("Blueprint revision stair subtypes and unknown types retain canvas interaction",BlueprintRevisionFallbackTypes) })
+                   ("Blueprint revision stair subtypes and unknown types retain canvas interaction",BlueprintRevisionFallbackTypes),
+                   ("Blueprint session selection scopes and locks follow visible paint order",BlueprintSelectionScopes),
+                   ("Blueprint session overlap chooser previews and cancels without editing",BlueprintCandidateReview),
+                   ("Blueprint session locks survive workspace history and prevent keyboard deletion",BlueprintLockWorkspace),
+                   ("Blueprint session playback and pause jumps preserve editing state",BlueprintPlaybackIsolation),
+                   ("Blueprint session playback lifecycle and preferences remain independent",BlueprintPlaybackLifecycle),
+                   ("Blueprint session batch pauses handle mixed markers and preserve raw input",BlueprintBatchPauses),
+                   ("Blueprint session incremental review matches fresh pixels and frozen thumbnails",BlueprintIncrementalReview) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;
