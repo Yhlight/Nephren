@@ -101,6 +101,12 @@ internal static partial class DesktopRegression
             Assert(ReferenceEquals(dialog.Owner, window) && !window.IsEnabled, "Shortcut lookup did not own and protect its workspace.");
             var page = (ComboBox)Field(dialog, "page")!; var search = (TextBox)Field(dialog, "search")!;
             Assert(ShortcutPageId(page.SelectedItem) == "blueprint", "Bottom shortcut entry did not open the current page.");
+            var scroll = (ScrollViewer)Field(dialog, "scroll")!;
+            dialog.UpdateLayout(); scroll.ScrollToEnd(); dialog.UpdateLayout();
+            Assert(scroll.VerticalOffset > 0, "Shortcut scrolling test did not reach the lower commands.");
+            page.SelectedItem = page.Items.Cast<object>().Single(item => ShortcutPageId(item) == "behavior"); dialog.UpdateLayout();
+            Assert(scroll.VerticalOffset == 0, "Switching shortcut pages retained the previous scroll position.");
+            page.SelectedItem = page.Items.Cast<object>().Single(item => ShortcutPageId(item) == "blueprint");
             search.Text = "Ctrl+Shift+E";
             Assert(StorageChildren(dialog).OfType<TextBlock>().Any(text => text.Text == "导出蓝图预览图"), "Shortcut search did not find the PNG export command.");
             page.SelectedItem = page.Items.Cast<object>().Single(item => ShortcutPageId(item) == "recovery"); search.Text = "连续";

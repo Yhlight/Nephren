@@ -120,7 +120,16 @@ internal static partial class DesktopRegression
         var help=PublicHelp(window,"help"); var helpTabs=(TabControl)Field(help,"tabs")!;
         var helpPanel=((ScrollViewer)((TabItem)helpTabs.SelectedItem).Content).Content;
         string text=string.Join("\n",StorageChildren((DependencyObject)helpPanel).OfType<TextBlock>().Select(item=>item.Text));
-        Assert(text.Contains("Ctrl+S") && text.Contains("F11") && !text.Contains("preview.") && !text.Contains("格式 3"),"Shortcut help omits commands or repeats migration internals.");
+        bool shortcutOpened=false;
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(()=>
+        {
+            var reference=Application.Current.Windows.Cast<Window>().Single(item=>item.Title=="快捷键");
+            string commands=string.Join("\n",StorageChildren(reference).OfType<TextBlock>().Select(item=>item.Text));
+            Assert(commands.Contains("Ctrl+S") && commands.Contains("F11") && !commands.Contains("preview.") && !commands.Contains("格式 3"),"Shortcut lookup omits commands or repeats migration internals.");
+            shortcutOpened=true; reference.Close();
+        }));
+        StorageChildren((DependencyObject)helpPanel).OfType<Button>().Single(button=>button.Content?.ToString()?.StartsWith("按页面查看快捷键",StringComparison.Ordinal)==true).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert(shortcutOpened && !text.Contains("preview.") && !text.Contains("格式 3"),"Help does not route to the shared shortcut reference.");
         ((TextBlock)Field(help,"status")!).Text="环境检查完成。"; helpTabs.SelectedIndex=1; helpTabs.SelectedIndex=2;
         Assert(((TextBlock)Field(help,"status")!).Text.Length == 0,"Environment status leaks into shortcut help.");
         Rc3Layout((FrameworkElement)help.Content); SaveVisual((Visual)help.Content,760,600,Path.Combine(evidence,"help-shortcuts.png")); help.Close();

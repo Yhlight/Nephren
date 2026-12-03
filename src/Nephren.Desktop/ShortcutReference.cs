@@ -109,6 +109,7 @@ internal sealed class ShortcutWindow : EditorDialog
 {
     private readonly ComboBox page;
     private readonly TextBox search;
+    private readonly ScrollViewer scroll;
     private readonly StackPanel rows = new();
     private readonly TextBlock count = new();
 
@@ -134,7 +135,7 @@ internal sealed class ShortcutWindow : EditorDialog
         search.Background = (Brush)FindResource("Raised"); search.Foreground = (Brush)FindResource("Text"); search.BorderBrush = (Brush)FindResource("Border"); search.CaretBrush = (Brush)FindResource("Text");
         System.Windows.Automation.AutomationProperties.SetName(search, "快捷键搜索"); Grid.SetRow(search, 1); Grid.SetColumn(search, 1); filters.Children.Add(search);
         Grid.SetRow(filters, 1); layout.Children.Add(filters);
-        var scroll = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        scroll = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Grid.SetRow(scroll, 2); layout.Children.Add(scroll);
         var footer = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
         count.VerticalAlignment = VerticalAlignment.Center; count.Style = (Style)FindResource("MutedLabel");
@@ -166,5 +167,6 @@ internal sealed class ShortcutWindow : EditorDialog
             }
         }
         count.Text = entries.Length == 0 ? "没有匹配的快捷键" : $"{entries.Length} 项";
+        scroll.ScrollToTop();
     }
 }
