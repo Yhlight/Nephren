@@ -98,12 +98,17 @@ internal static class BlueprintPlanningChecks
         Assert(full.Buildings == 3 && full.TileCells == 4 && full.RepeatedPlacements == 1 && full.MarkerCounts[6] == 2, "Statistics confused records, cells or marker numbers.");
         Assert(full.Materials.SequenceEqual(new long[] { 12, 0, 0, 2, 0 }) && full.UnknownTypes.SequenceEqual(new[] { 25 }), "Unknown price treated as zero or verified material mapped incorrectly.");
         var keep = stats.Range(0, 0); Assert(keep.UnknownTypes.Count == 0 && keep.Materials.All(value => value == 0), "Verified zero-cost keep became unknown.");
+        Assert(stats.Range(0, int.MaxValue).Steps == doc.Steps.Count, "Clamped range end overflowed.");
         var selected = doc.CaptureSelection(new HashSet<int>(), new Dictionary<int, IReadOnlySet<int>> { [2] = new HashSet<int> { 4041 } }, new HashSet<int> { 0 });
         var part = stats.Selection(selected); Assert(part.TileCells == 1 && part.Materials[3] == 1 && part.MarkerCounts[6] == 1, "Partial statistics included unselected cells/markers.");
         for (int last = -1; last < doc.Steps.Count; last++)
         {
             var prefix = stats.Range(0, last); Assert(prefix.Steps == last + 1 && prefix.RemainingSteps == doc.Steps.Count - last - 1, "Current progress prefix has off-by-one step.");
         }
+        var varied = CastleDocument.Create(100, Enumerable.Range(1000, 4000).Select(type => new CastleStep(type, [5050], false)), []);
+        long allocated = GC.GetAllocatedBytesForCurrentThread(); var variedStats = new CastleStatistics(varied); allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        Assert(allocated < 16 * 1024 * 1024 && variedStats.Range(100, 199).Steps == 100 && variedStats.Range(100, 199).Quantities.Count == 100,
+            "Many unknown types caused quadratic statistics storage or incorrect sparse ranges.");
     }
     internal static void Workspace(string root)
     {

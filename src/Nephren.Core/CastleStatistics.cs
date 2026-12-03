@@ -24,7 +24,16 @@ public sealed class CastleStatistics
     private readonly IReadOnlyList<CastleStep> steps;
     private readonly IReadOnlyList<CastleMarker> markers;
     private readonly Dictionary<int, long[]> costs;
-    private readonly Dictionary<int, int[]> quantities = [];
+    private sealed record QuantityPrefix(int[] Positions, int[] Totals)
+    {
+        internal int At(int count)
+        {
+            int index = Array.BinarySearch(Positions, count);
+            if (index < 0) index = ~index - 1;
+            return index < 0 ? 0 : Totals[index];
+        }
+    }
+    private readonly Dictionary<int, QuantityPrefix> quantities = [];
     private readonly long[][] costPrefix;
     private readonly int[] repeats;
     private readonly int[] repeatPrefix;
@@ -36,14 +45,18 @@ public sealed class CastleStatistics
         markerIndexes = Enumerable.Range(0, markers.Count).ToDictionary(document.MarkerIdentity, index => index);
         Profile = profile ?? CastleCostProfile.Bundled;
         costs = Profile.Entries.ToDictionary(entry => entry.Type, entry => entry.Materials);
-        foreach (int type in steps.Select(step => step.Type).Distinct()) quantities[type] = new int[steps.Count + 1];
+        // Store occurrences only: unknown/modded type IDs must not create an N × types allocation.
+        foreach (var group in steps.Select((step, index) => (step, index)).GroupBy(item => item.step.Type))
+        {
+            var rows = group.ToArray(); int total = 0;
+            quantities[group.Key] = new(rows.Select(item => item.index + 1).ToArray(), rows.Select(item => total += item.step.Offsets.Count).ToArray());
+        }
         costPrefix = Enumerable.Range(0, Profile.Resources.Length).Select(_ => new long[steps.Count + 1]).ToArray();
         repeats = new int[steps.Count]; repeatPrefix = new int[steps.Count + 1];
         var seen = new HashSet<(int, int)>();
         for (int index = 0; index < steps.Count; index++)
         {
             var step = steps[index];
-            foreach (var (type, prefix) in quantities) prefix[index + 1] = prefix[index] + (type == step.Type ? step.Offsets.Count : 0);
             foreach (int offset in step.Offsets) if (!seen.Add((step.Type, offset))) repeats[index]++;
             repeatPrefix[index + 1] = repeatPrefix[index] + repeats[index];
             for (int resource = 0; resource < costPrefix.Length; resource++) costPrefix[resource][index + 1] = costPrefix[resource][index] + (costs.TryGetValue(step.Type, out var cost) ? cost[resource] * step.Offsets.Count : 0);
@@ -51,8 +64,8 @@ public sealed class CastleStatistics
     }
     public CastleStatisticsResult Range(int first, int last, bool includeMarkers = false)
     {
-        first = Math.Clamp(first, 0, steps.Count); last = Math.Clamp(last + 1, first, steps.Count);
-        var values = quantities.Select(pair => (pair.Key, Count: pair.Value[last] - pair.Value[first])).Where(item => item.Count > 0).ToDictionary(item => item.Key, item => item.Count);
+        first = Math.Clamp(first, 0, steps.Count); last = (int)Math.Clamp((long)last + 1, first, steps.Count);
+        var values = quantities.Select(pair => (pair.Key, Count: pair.Value.At(last) - pair.Value.At(first))).Where(item => item.Count > 0).ToDictionary(item => item.Key, item => item.Count);
         return Result(last - first, values, includeMarkers ? markers.GroupBy(marker => marker.Type).ToDictionary(group => group.Key, group => group.Count()) : [],
             costPrefix.Select(prefix => prefix[last] - prefix[first]).ToArray(), repeatPrefix[last] - repeatPrefix[first], steps.Count - last);
     }
