@@ -1,12 +1,20 @@
 # Nephren
 
-当前源码版本：**0.3.0-preview.8**。新增蓝图预览图 PNG 导出和可按页面搜索的快捷键清单。[下载发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/preview0308-validation.md)
+当前源码版本：**0.3.0-preview.9**。新增局部墙组编辑、对齐与测量、施工阶段与书签，以及数量和材料成本统计。[下载发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮验收](docs/preview0309-validation.md)
 
 Nephren 是《要塞：十字军东征决定版》的 Windows AI 编辑器。可以离线编辑领主行为和城堡蓝图、制作头像、导入和导出领主。连接自己的游戏安装后，可读取默认模板和原版素材。已验证的兼容性基线为游戏 V2.8.2（Steam Build 24816905）和官方编辑器 V1.11（Steam Build 24595650）。
 
 Nephren 使用 C#、.NET 10 和 WPF。它从游戏安装目录读取内置模板，直接编辑 `.lordjson` 领主行为和 `.aivjson` 城堡蓝图，并按游戏的目录规则部署。 [领主配置字段对照](docs/lord-config-reference.md) · [城堡工具与格式对照](docs/castle-reference.md)
 
 项目源码采用 [MIT](LICENSE)；第三方组件与资源遵循各自许可，见 [第三方声明](THIRD-PARTY-NOTICES.md)。[更新记录](CHANGELOG.md) · [公开候选版验收清单](docs/public-release-checklist.md)
+
+## 蓝图施工整理
+
+- 选择范围旁的“局部”开关用于选择墙组中的部分格子。复制只取选区；移动、删除或右键拆分先显示预览，Enter 应用、Esc 取消，一次撤销恢复整次操作。关闭开关恢复整步选择。
+- 右键“布局与局部编辑”提供边缘对齐、居中和等距排列。对齐使用完整步骤的占地外框，等距固定两端；Alt＋拖动临时测量格距，属性显示选区尺寸。
+- 时间轴右键可将连续步骤设为阶段，并为当前预览步添加书签。属性“阶段”页支持筛选、改名和跳转；时间轴阶段标题可折叠。筛选保留选区，列表外选中的步骤会显示数量。阶段末图片按同一取景累计导出到一个新目录。
+- 属性“统计”页按整图、施工进度、选区或阶段显示建造记录、墙格及材料成本。驻军与器械按标记数量统计，不以标记编号推算士兵人数。成本使用已核实游戏版本的名义造价，缺失项目单独列出，不作为零成本。
+- 阶段和书签保存在蓝图旁的 `.aivjson.nephren-blueprint` 文件中。分享单蓝图时同时发送这两个文件；领主 ZIP 和完整备份会携带资料，部署到游戏只输出游戏文件。旧蓝图可直接打开。
 
 ## 运行与使用
 

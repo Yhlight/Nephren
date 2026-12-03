@@ -9,7 +9,9 @@ internal enum BlueprintImageScope { EntireBlueprint, CurrentView }
 
 public sealed partial class CastleCanvas
 {
-    internal BitmapSource CreatePreviewImage(BlueprintImageScope scope, int longEdge)
+    internal BitmapSource CreatePreviewImage(BlueprintImageScope scope, int longEdge) => CreatePreviewImageCore(scope, longEdge, null, null);
+    internal BitmapSource CreateStagePreviewImage(int throughStep, int longEdge, string caption) => CreatePreviewImageCore(BlueprintImageScope.EntireBlueprint, longEdge, throughStep, caption);
+    private BitmapSource CreatePreviewImageCore(BlueprintImageScope scope, int longEdge, int? throughStep, string? caption)
     {
         if (scope is not (BlueprintImageScope.EntireBlueprint or BlueprintImageScope.CurrentView) || longEdge is < 512 or > 4096)
             throw new ArgumentOutOfRangeException(nameof(longEdge));
@@ -27,6 +29,12 @@ public sealed partial class CastleCanvas
         copy.Measure(size); copy.Arrange(new Rect(size));
         if (entire) copy.Fit();
         else { copy.center = center; copy.cellSize = cellSize; }
+        // Fit all frames first, then hide later work: every stage uses identical framing.
+        if (throughStep is { } last)
+        {
+            if (!entire || last < 0 || last >= steps.Count) throw new ArgumentOutOfRangeException(nameof(throughStep));
+            copy.Show(steps, showMarkers ? markers : [], last, false, showMarkers, new HashSet<int>(), null);
+        }
 
         double scale = longEdge / Math.Max(size.Width, size.Height);
         int width = Math.Max(1, (int)Math.Round(size.Width * scale));
@@ -38,6 +46,13 @@ public sealed partial class CastleCanvas
             drawing.PushClip(new RectangleGeometry(new Rect(0, 0, width, height)));
             drawing.PushTransform(new ScaleTransform(scale, scale));
             copy.DrawSnapshot(drawing);
+            if (!string.IsNullOrEmpty(caption))
+            {
+                var text = new FormattedText(caption, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Labels, 15, Brushes.White, 1)
+                { MaxTextWidth = size.Width - 24, Trimming = TextTrimming.CharacterEllipsis };
+                drawing.DrawRectangle(Outside, null, new Rect(0, size.Height - 38, size.Width, 38));
+                drawing.DrawText(text, new Point(12, size.Height - 29));
+            }
             drawing.Pop(); drawing.Pop();
         }
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);

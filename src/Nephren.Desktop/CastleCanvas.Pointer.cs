@@ -9,7 +9,7 @@ public sealed partial class CastleCanvas
     {
         pointerStart=point; passedDragThreshold=false; dragStart=CellAt(point); dragModifiers=modifiers;
         pointerHit=Tool?.Kind==CastleToolKind.Select ? HitTestSelection(point) : HitTestContent(point);
-        pointerKind=Tool?.Kind!=CastleToolKind.Select ? CastleGestureKind.Draw :
+        pointerKind=Tool?.Kind==CastleToolKind.Select && modifiers==ModifierKeys.Alt && !pasteMode ? CastleGestureKind.Measure : Tool?.Kind!=CastleToolKind.Select ? CastleGestureKind.Draw :
             modifiers.HasFlag(ModifierKeys.Shift) || IsSelectionAt?.Invoke(pointerHit)!=true ? CastleGestureKind.Marquee : CastleGestureKind.Move;
         dragCells.Clear(); dragCells.Add(dragStart.Value);
     }
@@ -25,6 +25,6 @@ public sealed partial class CastleCanvas
     {
         TrackPointerGesture(point);
         return new(dragStart!.Value,dragCells.ToArray(),dragModifiers,
-            pointerKind==CastleGestureKind.Draw ? pointerKind : passedDragThreshold ? pointerKind : CastleGestureKind.Click) { StartHit = pointerHit };
+            pointerKind is CastleGestureKind.Draw or CastleGestureKind.Measure ? pointerKind : passedDragThreshold ? pointerKind : CastleGestureKind.Click) { StartHit = pointerHit };
     }
 }

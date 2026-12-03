@@ -17,6 +17,16 @@ internal static partial class RenderProbe
         var editor=(FrameworkElement)Activator.CreateInstance(assembly.GetType("Nephren.Desktop.CastleEditor")!)!;
         var artwork=Activator.CreateInstance(assembly.GetType("Nephren.Desktop.CastleArtwork")!,Flags,null,[game],null)!;
         Invoke(editor,"SetArtwork",artwork); Invoke(editor,"ShowDocument",document);
+        if (options.Contains("--statistics"))
+        {
+            int count = ((System.Collections.IEnumerable)document.GetType().GetProperty("Steps")!.GetValue(document)!).Cast<object>().Count();
+            if (count >= 2)
+            {
+                Invoke(document,"AddStage","前半阶段",0,count/2-1); Invoke(document,"AddStage","后半阶段",count/2,count-1);
+            }
+            ((TabControl)editor.GetType().GetField("InspectorTabs",Flags)!.GetValue(editor)!).SelectedIndex=3;
+            ((ComboBox)editor.GetType().GetField("StatisticsScope",Flags)!.GetValue(editor)!).SelectedIndex=1;
+        }
         var preferences=assembly.GetType("Nephren.Desktop.BlueprintEditorPreferences")!; var constructor=preferences.GetConstructors()[0];
         var values=constructor.GetParameters().Select(parameter=>parameter.Name switch { "PreviewSpeed" => (object)8, "StopAtPause" => false, _=>parameter.DefaultValue }).ToArray();
         Invoke(editor,"SetEditorPreferences",constructor.Invoke(values));

@@ -248,7 +248,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
     private void ShowHistory()
     {
         if (histories.SelectedItem is not WorkspaceHistoryEntry entry) { restoreHistory.IsEnabled = false; historyFiles.ItemsSource = null; return; }
-        historyFiles.ItemsSource = OperationWindow.Run(this,"读取历史文件清单",_=>Task.Run(()=>WorkspaceStorageService.RevisionFiles(dataRoot,entry)));
+        historyFiles.ItemsSource = OperationWindow.Run(this,"读取历史文件清单",_=>Task.Run(()=>WorkspaceStorageService.RevisionFiles(dataRoot,entry).Where(file => !CastleDocument.IsCompanion(file.Path) && !file.Path.Contains(".nephren-blueprint.unbound-", StringComparison.OrdinalIgnoreCase)).ToArray()));
         restoreHistory.IsEnabled = true; SuggestName(entry.Name);
     }
     private void RestoreHistory()

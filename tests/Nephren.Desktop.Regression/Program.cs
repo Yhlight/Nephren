@@ -50,7 +50,10 @@ internal static partial class DesktopRegression
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
-                 { ("Media workspace without active behavior", MediaOnly), ("All edits stage then save together", SaveAll),
+                 { ("Preview9 local cell gestures preview, recover, detach and undo atomically", BlueprintLocalEditing),
+                   ("Preview9 stage filters and bookmarks preserve selection and editing anchors", BlueprintStageInteraction),
+                   ("Preview9 stage PNGs isolate cumulative content and compact panels remain reachable", BlueprintStageImages),
+                   ("Media workspace without active behavior", MediaOnly), ("All edits stage then save together", SaveAll),
                    ("Multiple files retain pending input", MultipleFiles), ("Invalid input survives category changes", InvalidInput),
                    ("New blueprints and refresh synchronize", BlueprintRefresh), ("Rename and undo synchronize bindings", RenameAndUndo),
                    ("Pending edits enable unified undo", PendingUndo), ("Comparison survives snapshots and file switching", Comparison),

@@ -142,9 +142,17 @@ public sealed partial class CastleDocument
         if (!plan.Preview.CanPaste) throw new InvalidDataException(plan.Preview.Problem);
         var frames = RequireArray(root, "frames"); var markers = RequireArray(root, "miscItems");
         int slot = 0;
-        foreach (int index in selected.Order()) frames[index] = plan.Frames[slot++]!.DeepClone();
+        foreach (int index in selected.Order())
+        {
+            var replacement = plan.Frames[slot++]!.DeepClone(); PreserveIdentity(replacement, index); frames[index] = replacement;
+        }
         slot = 0;
-        foreach (int index in selectedMarkers.Order()) markers[index] = plan.Markers[slot++]!.DeepClone();
+        foreach (int index in selectedMarkers.Order())
+        {
+            var replacement = plan.Markers[slot++]!.DeepClone();
+            if (pendingIdentity is not null) pendingIdentity.Nodes[replacement] = pendingIdentity.Before.Markers[index];
+            markers[index] = replacement;
+        }
     });
 
     private static PastePlan PlanTransform(JsonObject root, IReadOnlySet<int> selected, IReadOnlySet<int> selectedMarkers, CastleFragment fragment, CastleCell target)

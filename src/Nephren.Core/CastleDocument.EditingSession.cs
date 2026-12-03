@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace Nephren.Core;
 
-/// <summary>Transient object identities and layout locks. Never serialized into game or recovery files.</summary>
+/// <summary>Shared editing identities and transient layout locks. Locks are never serialized.</summary>
 public sealed class CastleEditingSession
 {
     internal sealed record Ids(Guid[] Steps, Guid[] Markers);
@@ -28,11 +28,23 @@ public sealed partial class CastleDocument
 {
     private CastleEditingSession editingSession = new();
     private CastleEditingSession.Ids? objectIds;
-    private sealed record EditIdentity(Dictionary<JsonNode, Guid> Nodes, Dictionary<Guid, string> Protected);
+    private sealed record EditIdentity(Dictionary<JsonNode, Guid> Nodes, Dictionary<Guid, string> Protected, CastleEditingSession.Ids Before)
+    {
+        internal readonly Dictionary<JsonNode, Guid?> StageSources = new(ReferenceEqualityComparer.Instance);
+    }
+    private EditIdentity? pendingIdentity;
     public event EventHandler? EditingStateChanged;
     public void UseEditingSession(CastleEditingSession session)
     {
-        editingSession = session; objectIds = null; EnsureObjectIds();
+        var current = EnsureObjectIds();
+        editingSession = session;
+        if (!hasCompanion && !IsDirty && !CanUndo && !CanRedo && session.Revisions.TryGetValue(IdentityHash(Root), out var remembered))
+        {
+            objectIds = current = remembered;
+            InitializeEditorHistory();
+        }
+        // Persistent annotation targets take precedence over a transient session cache.
+        editingSession.Remember(IdentityHash(Root), current);
     }
     public IReadOnlySet<int> LockedSteps => LockedIndexes(EnsureObjectIds().Steps);
     public IReadOnlySet<int> LockedMarkers => LockedIndexes(EnsureObjectIds().Markers);
@@ -72,7 +84,7 @@ public sealed partial class CastleDocument
         var protectedObjects = new Dictionary<Guid, string>();
         Add(updated["frames"] as JsonArray, ids.Steps, false);
         Add(updated["miscItems"] as JsonArray, ids.Markers, true);
-        return new EditIdentity(nodes, protectedObjects);
+        return pendingIdentity = new EditIdentity(nodes, protectedObjects, ids);
         void Add(JsonArray? values, Guid[] identities, bool marker)
         {
             if (values is null) return;
@@ -102,7 +114,9 @@ public sealed partial class CastleDocument
         var state = (EditIdentity)context!;
         Guid[] Map(JsonArray? values) => values is null ? [] : values.Select(node => node is not null && state.Nodes.TryGetValue(node, out Guid id) ? id : Guid.NewGuid()).ToArray();
         objectIds = new(Map(Root["frames"] as JsonArray), Map(Root["miscItems"] as JsonArray));
+        UpdateStageRanges(state.Before.Steps, objectIds.Steps, state.StageSources);
         editingSession.Remember(IdentityHash(Root), objectIds);
+        pendingIdentity = null;
     }
     protected override void RestoreEditingState() { objectIds = null; EnsureObjectIds(); }
 }

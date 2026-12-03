@@ -46,7 +46,7 @@ public partial class CastleEditor
         if (preferred == 0 && mergeAreas.Count <= 1 && stepIndex >= 0 && stepIndex < steps.Count)
             preferred = steps[stepIndex].Type;
         var dialog = new MergeTilesWindow(active, candidates, preferred, selection.ToHashSet(), mergeAreas.ToArray(),
-            offsets => Map.SetMergePreview(offsets)) { Owner = Window.GetWindow(this) };
+            offsets => Map.SetMergePreview(offsets), partialCells.Count > 0 ? partialCells.ToDictionary(pair => pair.Key, pair => pair.Value) : null) { Owner = Window.GetWindow(this) };
         try
         {
             if (dialog.ShowDialog() == true)
@@ -66,7 +66,7 @@ internal sealed class MergeTilesWindow : EditorDialog
     public IReadOnlyList<CastleMergeRange> Ranges { get; private set; } = [];
 
     public MergeTilesWindow(CastleDocument document, IReadOnlyList<int> candidates, int preferred, IReadOnlySet<int> selected,
-        IReadOnlyList<CastleCellBounds> areas, Action<IReadOnlyList<int>> draw) : base("快捷合并", 490)
+        IReadOnlyList<CastleCellBounds> areas, Action<IReadOnlyList<int>> draw, IReadOnlyDictionary<int, IReadOnlySet<int>>? cells = null) : base("快捷合并", 490)
     {
         int count = document.Steps.Count;
         AddTitle("快捷合并");
@@ -83,6 +83,7 @@ internal sealed class MergeTilesWindow : EditorDialog
         var onlySelected = new CheckBox { Content = $"仅合并当前选中的步骤（{selected.Count} 步）", IsEnabled = selected.Count > 1,
             IsChecked = selected.Count > 1 && areas.Count == 0, Margin = new Thickness(0, 4, 0, 4) };
         Panel.Children.Add(onlySelected);
+        if (cells is not null) { onlySelected.IsChecked = true; onlySelected.IsEnabled = false; }
         var onlyArea = new CheckBox { IsEnabled = areas.Count > 0, IsChecked = areas.Count > 0, Margin = new Thickness(0, 2, 0, 4),
             Content = areas.Count > 0 ? $"仅合并框选内的格子（{areas.Count} 块）" : "仅合并框选内的格子",
             ToolTip = "选择工具下按 Shift 拖动框选，按 Ctrl+Shift 拖动追加区域。" };
@@ -130,9 +131,9 @@ internal sealed class MergeTilesWindow : EditorDialog
             bool perArea = onlyArea.IsChecked == true && separate.IsChecked == true;
             var entries = perArea
                 ? areas.SelectMany((area, index) => types.Select(id => (Label: $"区域 {index + 1} · {CastleCatalog.Name(id)}",
-                    Range: new CastleMergeRange(id, start - 1, stop - 1, selectedSteps, Area: area)))).ToArray()
+                    Range: new CastleMergeRange(id, start - 1, stop - 1, selectedSteps, Area: area, Cells: cells)))).ToArray()
                 : types.Select(id => (Label: CastleCatalog.Name(id), Range: new CastleMergeRange(id, start - 1, stop - 1,
-                    selectedSteps, Areas: onlyArea.IsChecked == true ? areas : null))).ToArray();
+                    selectedSteps, Areas: onlyArea.IsChecked == true ? areas : null, Cells: cells))).ToArray();
             var batch = document.PreviewMergeBatch(entries.Select(entry => entry.Range).ToArray());
             var rows = entries.Zip(batch.Groups, (entry, preview) => (entry.Label, entry.Range, Preview: preview))
                 .Where(row => item.Type != 0 || row.Preview.Steps > 0).ToArray();

@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Data/lord-fields.json" />
+    <EmbeddedResource Include="Data/blueprint-costs.json" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,82 @@
+using System.Reflection;
+using System.Text.Json;
+
+namespace Nephren.Core;
+
+public sealed record CastleCostEntry(int Type, int Structure, long[] Materials);
+public sealed record CastleCostProfile(string Id, string GameVersion, string Source, string AssemblySha256, string[] Resources, CastleCostEntry[] Entries)
+{
+    private static readonly Lazy<CastleCostProfile> bundled = new(() =>
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Nephren.Core.Data.blueprint-costs.json")!;
+        return JsonSerializer.Deserialize<CastleCostProfile>(stream)!;
+    });
+    public static CastleCostProfile Bundled => bundled.Value;
+}
+public sealed record CastleStatisticsResult(int Steps, int Buildings, int TileCells, int RepeatedPlacements,
+    IReadOnlyDictionary<int, int> Quantities, IReadOnlyDictionary<int, int> MarkerCounts, long[] Materials, IReadOnlyList<int> UnknownTypes, int RemainingSteps);
+
+/// <summary>Immutable per-content revision. Range queries use bounded type/resource prefix sums.</summary>
+public sealed class CastleStatistics
+{
+    private readonly CastleDocument document;
+    private readonly IReadOnlyList<CastleStep> steps;
+    private readonly IReadOnlyList<CastleMarker> markers;
+    private readonly Dictionary<int, long[]> costs;
+    private readonly Dictionary<int, int[]> quantities = [];
+    private readonly long[][] costPrefix;
+    private readonly int[] repeats;
+    private readonly int[] repeatPrefix;
+    public CastleCostProfile Profile { get; }
+    public CastleStatistics(CastleDocument document, CastleCostProfile? profile = null)
+    {
+        this.document = document; steps = document.Steps; markers = document.Markers;
+        Profile = profile ?? CastleCostProfile.Bundled;
+        costs = Profile.Entries.ToDictionary(entry => entry.Type, entry => entry.Materials);
+        foreach (int type in steps.Select(step => step.Type).Distinct()) quantities[type] = new int[steps.Count + 1];
+        costPrefix = Enumerable.Range(0, Profile.Resources.Length).Select(_ => new long[steps.Count + 1]).ToArray();
+        repeats = new int[steps.Count]; repeatPrefix = new int[steps.Count + 1];
+        var seen = new HashSet<(int, int)>();
+        for (int index = 0; index < steps.Count; index++)
+        {
+            var step = steps[index];
+            foreach (var (type, prefix) in quantities) prefix[index + 1] = prefix[index] + (type == step.Type ? step.Offsets.Count : 0);
+            foreach (int offset in step.Offsets) if (!seen.Add((step.Type, offset))) repeats[index]++;
+            repeatPrefix[index + 1] = repeatPrefix[index] + repeats[index];
+            for (int resource = 0; resource < costPrefix.Length; resource++) costPrefix[resource][index + 1] = costPrefix[resource][index] + (costs.TryGetValue(step.Type, out var cost) ? cost[resource] * step.Offsets.Count : 0);
+        }
+    }
+    public CastleStatisticsResult Range(int first, int last, bool includeMarkers = false)
+    {
+        first = Math.Clamp(first, 0, steps.Count); last = Math.Clamp(last + 1, first, steps.Count);
+        var values = quantities.Select(pair => (pair.Key, Count: pair.Value[last] - pair.Value[first])).Where(item => item.Count > 0).ToDictionary(item => item.Key, item => item.Count);
+        return Result(last - first, values, includeMarkers ? markers.GroupBy(marker => marker.Type).ToDictionary(group => group.Key, group => group.Count()) : [],
+            costPrefix.Select(prefix => prefix[last] - prefix[first]).ToArray(), repeatPrefix[last] - repeatPrefix[first], steps.Count - last);
+    }
+    public CastleStatisticsResult Selection(CastleSelection selection)
+    {
+        var values = new Dictionary<int, int>(); int count = 0, repeated = 0;
+        foreach (Guid id in selection.Steps.Concat(selection.Cells.Keys).Distinct())
+        {
+            int index = document.FindStep(id); if (index < 0 || index >= steps.Count) continue;
+            var step = steps[index];
+            int amount = selection.Steps.Contains(id) ? step.Offsets.Count : step.Offsets.Count(selection.Cells[id].Contains);
+            if (amount == 0) continue;
+            count++; values[step.Type] = values.GetValueOrDefault(step.Type) + amount;
+            if (selection.Steps.Contains(id)) repeated += repeats[index];
+            else
+            {
+                var previous = steps.Take(index).Where(other => other.Type == step.Type).SelectMany(other => other.Offsets).ToHashSet();
+                repeated += step.Offsets.Where(selection.Cells[id].Contains).Count(offset => !previous.Add(offset));
+            }
+        }
+        var selectedMarkers = selection.Markers.Select(document.FindMarker).Where(index => index >= 0 && index < markers.Count).Select(index => markers[index]);
+        var material = new long[Profile.Resources.Length];
+        foreach (var (type, amount) in values) if (costs.TryGetValue(type, out var cost)) for (int index = 0; index < material.Length; index++) material[index] += cost[index] * amount;
+        return Result(count, values, selectedMarkers.GroupBy(marker => marker.Type).ToDictionary(group => group.Key, group => group.Count()), material, repeated, 0);
+    }
+    private CastleStatisticsResult Result(int count, Dictionary<int, int> values, Dictionary<int, int> markerCounts, long[] material, int repeated, int remaining) =>
+        new(count, values.Where(pair => !CastleCatalog.IsTileGroup(pair.Key) && pair.Key is not (>= 181 and <= 186)).Sum(pair => pair.Value),
+            values.Where(pair => CastleCatalog.IsTileGroup(pair.Key) || pair.Key is >= 181 and <= 186).Sum(pair => pair.Value), repeated,
+            values, markerCounts, material, values.Keys.Where(type => !costs.ContainsKey(type)).Order().ToArray(), remaining);
+}

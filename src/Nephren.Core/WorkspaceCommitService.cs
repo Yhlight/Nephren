@@ -242,7 +242,7 @@ public sealed class WorkspaceCommitService
             foreach (var file in snapshot.Files)
             {
                 string[] parts = file.Path.Split('/');
-                if (parts.Length != 2 || !(parts[0] == "lord" ? IsGameLordFile(parts[1]) : CustomLordMedia.IsMediaFile(parts[1]))) continue;
+                if (parts.Length != 2 || !(parts[0] == "lord" ? IsGameLordFile(parts[1]) || CastleDocument.IsCompanion(parts[1]) : CustomLordMedia.IsMediaFile(parts[1]))) continue;
                 byte[] bytes = snapshot.Read(file);
                 if (++count > 512 || (total += bytes.Length) > 128 * 1024 * 1024) throw new InvalidDataException("领主 ZIP 超出容量。");
                 string prefix = parts[0] == "lord" ? "CustomLords" : "CustomMedia";
@@ -276,6 +276,7 @@ public sealed class WorkspaceCommitService
 
     public string Deploy(LordWorkspaceSnapshot snapshot, string dataDirectory, string name, bool replaceExisting = false, string? expectedTargetFingerprint = null)
     {
+        snapshot = snapshot with { Files = snapshot.Files.Where(file => !CastleDocument.IsCompanion(file.Path)).ToArray() };
         ValidateForPublication(snapshot);
         var deployment = new LordDeployment(dataDirectory);
         string destination = deployment.Destination(name, true);
@@ -327,6 +328,18 @@ public sealed class WorkspaceCommitService
         return bytes;
     }
 
+    public static IReadOnlyDictionary<string, byte[]?> ReadArchivedFileSet(string dataRoot, ArchivedWorkspaceFile file, string? targetPath = null)
+    {
+        targetPath ??= file.Path;
+        var files = new Dictionary<string, byte[]?> { [targetPath] = ReadArchivedFile(file) };
+        if (!file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)) return files;
+        var entry = WorkspaceStorageService.InspectHistory(dataRoot).Entries.FirstOrDefault(entry => entry.Key == file.Key)
+            ?? throw new IOException("历史版本已变化，请刷新后重试。");
+        var companion = WorkspaceStorageService.RevisionFiles(dataRoot, entry).FirstOrDefault(other => other.Path.Equals(CastleDocument.CompanionPath(file.Path), StringComparison.OrdinalIgnoreCase));
+        files[CastleDocument.CompanionPath(targetPath)] = companion is null ? null : ReadArchivedFile(companion);
+        return files;
+    }
+
     public static void ValidateForPublication(LordWorkspaceSnapshot snapshot) => ValidateDocuments(snapshot, complete: true);
 
     internal static void ValidateDocuments(LordWorkspaceSnapshot snapshot, bool complete)
@@ -336,6 +349,13 @@ public sealed class WorkspaceCommitService
         {
             if (file.Path.StartsWith("lord/", StringComparison.Ordinal))
             {
+                if (CastleDocument.IsCompanion(file.Path))
+                {
+                    if (!snapshot.Files.Any(other => other.Path.Equals(file.Path[..^CastleDocument.CompanionExtension.Length], StringComparison.OrdinalIgnoreCase)))
+                        throw new InvalidDataException("蓝图资料缺少对应蓝图。\n" + file.Path);
+                    GameDocument.CheckJsonSize(snapshot.Read(file).Length, file.Path);
+                    continue;
+                }
                 if (file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) || file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase))
                 {
                     if (!WorkspaceStorageService.IsHash(file.Hash)) throw new InvalidDataException("暂存内容指纹无效。");

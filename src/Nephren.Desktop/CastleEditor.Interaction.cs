@@ -43,7 +43,7 @@ public partial class CastleEditor
             }
         };
     }
-    private bool IsSelectedAt(CastleHit hit) => hit.Marker >= 0 ? selectedMarkers.Contains(hit.Marker) && document?.LockedMarkers.Contains(hit.Marker) != true : selection.Contains(hit.Step) && document?.LockedSteps.Contains(hit.Step) != true;
+    private bool IsSelectedAt(CastleHit hit) => hit.Marker >= 0 ? selectedMarkers.Contains(hit.Marker) && document?.LockedMarkers.Contains(hit.Marker) != true : selection.Contains(hit.Step) && (!partialCells.TryGetValue(hit.Step, out var cells) || cells.Contains(hit.Cell.Offset)) && document?.LockedSteps.Contains(hit.Step) != true;
     private CastleHit GestureHit(CastleGesture gesture) => gesture.StartHit ?? (Map.Tool?.Kind==CastleToolKind.Select ? Map.SelectionHitCell(gesture.Start) : Map.HitTestCell(gesture.Start));
     internal bool HandleInteractionKey(Key key,ModifierKeys modifiers,DependencyObject? source)
     {

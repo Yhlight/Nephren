@@ -67,7 +67,7 @@ public partial class CastleEditor
     {
         previewIndex = Math.Clamp(index, -1, steps.Count - 1);
         TimelineTitle.Text = $"施工预览  {Math.Max(0, previewIndex + 1)} / {steps.Count}";
-        UpdatePreviewCursor(); UpdateView();
+        UpdatePreviewCursor(); UpdateView(); UpdateStatistics();
     }
     private void UpdatePreviewCursor()
     {
@@ -116,8 +116,9 @@ public partial class CastleEditor
             ToolTip = "停在标有暂停的施工步骤；再次播放从下一步继续。关闭后连续播放到末步。" };
         stop.Click += (_, _) => editorPreferences = editorPreferences with { StopAtPause = stop.IsChecked }; items.Add(stop);
     }
-    private sealed class StepRow(int index, string number, string label, string note) : INotifyPropertyChanged
+    private sealed class StepRow(int index, string number, string label, string note, OptionSection? stage = null) : INotifyPropertyChanged
     {
+        public OptionSection? Stage { get; } = stage;
         public int Index { get; } = index;
         public string Number { get; } = number;
         public string Label { get; } = label;

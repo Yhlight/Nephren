@@ -18,6 +18,7 @@ public partial class CastleEditor
     }
     private bool MatchesTimeline(StepRow row)
     {
+        if (filteredStage is { } id && document?.Stages.FirstOrDefault(stage => stage.Id == id) is { } stage && (row.Index < stage.First || row.Index > stage.Last)) return false;
         string query = TimelineSearch.Text.Trim();
         string group = steps[row.Index].Type is >= 181 and <= 186 ? "墙体与地面" : CastleCatalog.Find(steps[row.Index].Type)?.Group ?? "其他建筑";
         return (TimelineType.SelectedIndex <= 0 || (string)TimelineType.SelectedItem == group) &&
@@ -36,9 +37,9 @@ public partial class CastleEditor
         updating = true;
         try
         {
-            if(orderSelection is null) selection.Clear();
+            // Filtering changes the list, not selection or the insertion anchor.
             RefreshTimeline();
-            if(orderSelection is not null) foreach(var row in Timeline.Items.OfType<StepRow>().Where(row=>selection.Contains(row.Index))) Timeline.SelectedItems.Add(row);
+            foreach(var row in Timeline.Items.OfType<StepRow>().Where(row=>selection.Contains(row.Index))) Timeline.SelectedItems.Add(row);
             UpdateDetails();
         }
         finally { updating = false; }

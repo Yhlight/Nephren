@@ -18,6 +18,7 @@ public partial class CastleEditor
     {
         CancelOrderTarget();
         if (document is null || !ResolveBrushDraft()) return;
+        if (partialCells.Count > 0) throw new InvalidDataException("旋转或镜像前，请先拆分局部格子，或切换为整步选择。");
         if (selection.Count + selectedMarkers.Count == 0) throw new InvalidDataException("请先选择建筑、施工步骤或标记。");
         if (LockedSelectionProblem(selection, selectedMarkers) is { } problem) throw new InvalidDataException(problem);
         var fragment = document.CopySelection(selection, selectedMarkers);
@@ -80,7 +81,7 @@ public partial class CastleEditor
     {
         if (document is null || !ResolveBrushDraft()) return;
         if (fragmentLibrary is null) throw new InvalidOperationException("片段库尚未连接。");
-        var fragment = document.CopySelection(selection, selectedMarkers);
+        var fragment = document.CopySelection(CurrentSelection());
         var dialog = new FragmentNameWindow("保存蓝图片段", "新片段", name => fragmentLibrary.Add(name, fragment)) { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() == true) Message?.Invoke(this, "蓝图片段已保存。");
     });

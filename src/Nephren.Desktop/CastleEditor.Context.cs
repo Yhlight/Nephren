@@ -31,7 +31,12 @@ public partial class CastleEditor
             int marker = content.Marker;
             if (marker < 0 && content.Step is >= 0 and var index)
             {
-                if (!selection.Contains(index)) { markerIndex = null; SelectSteps([index], index); }
+                if (!IsSelectedAt(content))
+                {
+                    partialCells.Clear();
+                    if (localCells && CastleCatalog.IsTileGroup(steps[index].Type)) partialCells[index] = new HashSet<int> { cell.Offset };
+                    markerIndex = null; SelectSteps([index], index);
+                }
                 preferredMergeType = steps[index].Type;
                 ContextActions.Add(menu,"使用此工具",(_,_)=>SampleTool(index),CastleCatalog.Find(steps[index].Type is >=181 and <=186 ? 36 : steps[index].Type) is not null);
                 ContextActions.Add(menu, "定位此施工步骤", (_, _) => FocusStep(index));
@@ -50,6 +55,8 @@ public partial class CastleEditor
         AddCopyActions(menu);
         AddOrderMenu(menu);
         AddSelectionMenu(menu);
+        AddLayoutMenu(menu);
+        AddStagesMenu(menu);
         AddReviewMenu(menu);
         ContextActions.Add(menu,"删除所选步骤与标记",DeleteSelectionClick,selection.Count+selectedMarkers.Count>0, "删除整个选区；可用 Ctrl+Z 撤销。").InputGestureText = "Delete";
         menu.Items.Add(new Separator());
@@ -103,6 +110,8 @@ public partial class CastleEditor
         AddCopyActions(menu);
         AddOrderMenu(menu);
         AddSelectionMenu(menu);
+        AddLayoutMenu(menu);
+        AddStagesMenu(menu);
         AddReviewMenu(menu);
         AddLibraryMenu(menu);
     }

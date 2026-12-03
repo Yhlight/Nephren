@@ -144,6 +144,7 @@ public partial class CastleEditor
         if (!HasPlacementDraft)
             return;
         brushDraft = null;
+        spatialDraft = null;
         pasteDraft = null;
         pasteFragment = null;
         pastePreview = null;
@@ -216,6 +217,12 @@ public partial class CastleEditor
 
     private CastlePlacement? PlanMove(CastleGesture gesture)
     {
+        if (partialCells.Count > 0 && document is not null)
+        {
+            var plan = document.PreviewSelectionEdit(CurrentSelection(), CastleSelectionEdit.Move, gesture.End.X - gesture.Start.X, gesture.End.Y - gesture.Start.Y);
+            var p = plan.Placement;
+            return new("移动局部选区", p.Cells, p.CanPaste ? [] : p.Cells, p.Problem, p.Steps, Markers: p.Markers);
+        }
         var hit = GestureHit(gesture);
         if (hit.Marker is >= 0 and var marker)
         {

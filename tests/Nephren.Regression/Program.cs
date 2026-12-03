@@ -24,6 +24,11 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Blueprint partial edits preserve outside cells, identities, pauses and one-step undo", BlueprintPlanningChecks.LocalEditing),
+    ("Blueprint annotations bind companions and protect paired standalone saves", BlueprintPlanningChecks.Annotations),
+    ("Blueprint alignment and spacing preview atomic integer-grid layouts", BlueprintPlanningChecks.Layout),
+    ("Blueprint statistics distinguish unknown, zero, repeated and marker quantities", BlueprintPlanningChecks.Statistics),
+    ("Blueprint companions follow workspace file lifecycle, sharing and game output", BlueprintPlanningChecks.Workspace),
     ("Blueprint transient locks atomically protect all layout mutation paths", BlueprintSessionChecks.Guards),
     ("Blueprint lock identities survive reorder, undo and workspace rebinding", BlueprintSessionChecks.Identities),
     ("Blueprint pause batches enforce atomic limits and repair legacy overflow", BlueprintSessionChecks.Pauses),

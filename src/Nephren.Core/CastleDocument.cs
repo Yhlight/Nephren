@@ -12,10 +12,32 @@ public sealed partial class CastleDocument : GameDocument
     private const string TooManyPauses = "游戏最多容纳 49 个显式施工暂停，请先取消一个已有暂停。";
     private const string PauseTooLate = "第 32767 步及之后的暂停编号超出游戏范围。";
 
-    private CastleDocument(string source, string? path) : base(source, path) { }
+    private CastleDocument(string source, string? path) : base(source, path) { InitializeEditorHistory(); }
 
     public static CastleDocument Parse(string json) => new(json, null);
-    public static CastleDocument Load(string path) => new(ReadFile(path), Path.GetFullPath(path));
+    public static CastleDocument Load(string path)
+    {
+        var result = new CastleDocument(ReadFile(path), Path.GetFullPath(path));
+        string companion = CompanionPath(path);
+        if (File.Exists(companion))
+        {
+            try
+            {
+                result.AttachCompanion(ReadFile(companion));
+                if (result.AnnotationProblem is not null) result.preservedCompanion = File.ReadAllBytes(companion);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.DecoderFallbackException)
+            {
+                result.hasCompanion = true; result.AnnotationProblem = "蓝图资料无法读取，原文件已保留。";
+                try { if (new FileInfo(companion).Length <= MaxJsonBytes) result.preservedCompanion = File.ReadAllBytes(companion); }
+                catch (Exception readError) when (readError is IOException or UnauthorizedAccessException) { }
+            }
+            try { result.CompanionSaved(Path.GetFullPath(path)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            result.InitializeEditorHistory();
+        }
+        return result;
+    }
 
     public static CastleDocument New() => Create(100, [new CastleStep(61, [5544], false)], []);
 

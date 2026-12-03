@@ -76,8 +76,8 @@ public partial class MainWindow
         if (workspace is null) return Task.CompletedTask;
         OperationWindow.Run(DialogOwner,"恢复历史文件",async progress=>
         {
-            byte[] bytes = await Task.Run(()=>WorkspaceCommitService.ReadArchivedFile(file));
-            await workspace.PutFilesAsync(new Dictionary<string,byte[]> { [file.Path] = bytes },progress);
+            var files = await Task.Run(()=>WorkspaceCommitService.ReadArchivedFileSet(workspace.DataDirectory, file));
+            await workspace.PutFileSetAsync(files,progress);
         });
         Status.Text = "已恢复历史文件 · "+file.Path;
         return Task.CompletedTask;

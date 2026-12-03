@@ -70,9 +70,13 @@
                     <StackPanel Margin="3,0,0,6">
                         <TextBlock x:Name="ToolsHeading" Text="绘图工具" FontWeight="SemiBold" />
                         <TextBlock x:Name="ActiveTool" Style="{StaticResource MutedLabel}" FontSize="11" Margin="0,3,0,0" />
+                        <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <CheckBox x:Name="LocalCells" Grid.Column="1" Width="50" MinWidth="0" FontSize="11" Content="局部" Margin="5,6,0,0" VerticalAlignment="Center" Click="LocalCellsChanged" ToolTip="按格子选择墙组的一部分；时间轴仍整步选择。" AutomationProperties.Name="局部格子选择"/>
                         <ComboBox x:Name="SelectionScopeBox" SelectedIndex="0" SelectionChanged="SelectionScopeChanged" Margin="0,6,0,0" MinHeight="27" AutomationProperties.Name="画布选择范围" ToolTip="限制选择工具的单击与框选；时间轴仍可直接选择对象。">
-                            <ComboBoxItem Content="全部对象"/><ComboBoxItem Content="建筑"/><ComboBoxItem Content="墙与地面"/><ComboBoxItem Content="驻军与器械"/>
+                            <ComboBoxItem Content="全部"/><ComboBoxItem Content="建筑"/><ComboBoxItem Content="墙与地面"/><ComboBoxItem Content="驻军与器械"/>
                         </ComboBox>
+                        </Grid>
                         <Grid x:Name="ToolSearchPanel" Margin="0,7,0,0">
                             <TextBox x:Name="ToolSearch" MinHeight="28" TextChanged="ToolFiltersChanged" ToolTip="搜索建筑名称、类型编号或常见别名（Ctrl+F）" AutomationProperties.Name="搜索绘图工具"/>
                             <TextBlock Text="搜索工具" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" IsHitTestVisible="False">
@@ -194,7 +198,7 @@
                              PreviewMouseLeftButtonDown="TimelineMouseDown" PreviewMouseMove="TimelineMouseMove" Drop="TimelineDrop"
                              MouseDoubleClick="TimelineDoubleClick" KeyDown="TimelineKeyDown"
                              PreviewMouseRightButtonDown="TimelineRightDown" ContextMenuOpening="TimelineContextOpening"
-                             AutomationProperties.Name="施工时间轴" VirtualizingPanel.VirtualizationMode="Recycling" />
+                             AutomationProperties.Name="施工时间轴" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.IsVirtualizingWhenGrouping="True" ScrollViewer.CanContentScroll="True"><ListBox.GroupStyle><StaticResource ResourceKey="OptionSections"/></ListBox.GroupStyle></ListBox>
                 </Grid>
             </Border>
             <GridSplitter x:Name="InspectorSplitter" Grid.Row="1" Grid.RowSpan="3" Grid.Column="3" ResizeDirection="Columns" HorizontalAlignment="Stretch"
@@ -266,6 +270,24 @@
                             </StackPanel>
                         </Expander>
 
+                    </StackPanel></ScrollViewer></TabItem>
+                    <TabItem Header="阶段"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+                        <Button Content="阶段与书签…" Click="StageActionsClick" ToolTip="创建阶段、添加书签或导出阶段预览图" Margin="0,0,0,7"/>
+                        <TextBlock Text="施工阶段" FontWeight="SemiBold"/>
+                        <ListBox x:Name="StageList" DisplayMemberPath="Label" MaxHeight="230" MinHeight="60" Background="Transparent" BorderThickness="0" MouseDoubleClick="StageDoubleClick" ContextMenuOpening="StageContextOpening" PreviewMouseRightButtonDown="StageRightDown" ToolTip="双击跳到阶段末；右键筛选、改名或移除划分。" AutomationProperties.Name="施工阶段"/>
+                        <Button Content="显示全部施工步骤" Click="ClearStageFilterClick" Margin="0,4,0,12" ToolTip="清除阶段筛选，保留选区与插入位置。"/>
+                        <TextBlock Text="书签" FontWeight="SemiBold"/>
+                        <ListBox x:Name="BookmarkList" DisplayMemberPath="Label" MaxHeight="230" MinHeight="60" Background="Transparent" BorderThickness="0" MouseDoubleClick="BookmarkDoubleClick" ContextMenuOpening="BookmarkContextOpening" PreviewMouseRightButtonDown="StageRightDown" ToolTip="双击跳转并定位；右键改名或移除。" AutomationProperties.Name="施工书签"/>
+                        <TextBlock x:Name="AnnotationStatus" TextWrapping="Wrap" Style="{StaticResource MutedLabel}" Margin="0,8,0,0"/>
+                        <Button x:Name="ResetAnnotations" Content="备份后重建蓝图资料" Click="ResetAnnotationsClick" Visibility="Collapsed" Margin="0,8,0,0"/>
+                    </StackPanel></ScrollViewer></TabItem>
+                    <TabItem Header="统计"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+                        <ComboBox x:Name="StatisticsScope" SelectedIndex="0" SelectionChanged="StatisticsScopeChanged" ToolTip="按建造记录统计；重复位置单列，驻军标记不表示士兵人数。" AutomationProperties.Name="蓝图统计范围">
+                            <ComboBoxItem Content="整份蓝图"/><ComboBoxItem Content="当前施工进度"/><ComboBoxItem Content="当前选区"/><ComboBoxItem Content="施工阶段"/>
+                        </ComboBox>
+                        <ComboBox x:Name="StatisticsStage" DisplayMemberPath="Label" SelectionChanged="StatisticsScopeChanged" Visibility="Collapsed" Margin="0,6,0,0" AutomationProperties.Name="统计施工阶段"/>
+                        <TextBlock x:Name="StatisticsText" TextWrapping="Wrap" Margin="0,10,0,8"/>
+                        <TextBlock x:Name="StatisticsBasis" TextWrapping="Wrap" Style="{StaticResource MutedLabel}"/>
                     </StackPanel></ScrollViewer></TabItem>
                 </TabControl>
             </Border>

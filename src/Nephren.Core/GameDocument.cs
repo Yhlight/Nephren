@@ -23,17 +23,19 @@ public abstract class GameDocument
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    private readonly List<string> history;
+    private sealed record RevisionState(string Data, string? Editor);
+    private readonly List<RevisionState> history;
     private int revision;
     private string savedSource;
     private string savedContent;
+    private string? savedEditor;
 
     protected GameDocument(string source, string? path)
     {
         Root = ParseObject(source);
         savedSource = source;
         savedContent = Root.ToJsonString(Compact);
-        history = [savedContent];
+        history = [new(savedContent, null)];
         FilePath = path;
         Title = path is null ? "未命名" : Path.GetFileNameWithoutExtension(path);
     }
@@ -41,12 +43,13 @@ public abstract class GameDocument
     protected JsonObject Root { get; private set; }
     public string? FilePath { get; private set; }
     public string Title { get; set; }
-    public bool IsDirty => history[revision] != savedContent;
+    public bool IsDirty => history[revision].Data != savedContent || history[revision].Editor != savedEditor;
     public bool CanUndo => revision > 0;
     public bool CanRedo => revision + 1 < history.Count;
+    public long ContentVersion { get; private set; }
     public event EventHandler? Changed;
 
-    public string ToJson() => IsDirty ? Root.ToJsonString(Pretty) + "\n" : savedSource;
+    public string ToJson() => history[revision].Data != savedContent ? Root.ToJsonString(Pretty) + "\n" : savedSource;
     protected static long EncodedSaveLength(JsonObject value) => Encoding.UTF8.GetByteCount(value.ToJsonString(Pretty)) + 1L;
     internal static void CheckJsonSize(long length, string? name = null)
     {
@@ -67,27 +70,42 @@ public abstract class GameDocument
             throw new InvalidDataException($"{(fileName is null ? "" : fileName + " · ")}{issue.Path} · {issue.Message}");
     }
 
-    protected bool Edit(Action<JsonObject> change)
+    protected bool Edit(Action<JsonObject> change, Action? editorChange = null)
     {
         var updated = (JsonObject)Root.DeepClone();
         object? context = BeginEdit(updated);
         change(updated);
-        if (JsonNode.DeepEquals(updated, Root))
+        if (JsonNode.DeepEquals(updated, Root) && editorChange is null)
             return false;
 
         CheckJsonSize(EncodedSaveLength(updated), Title);
         ValidateEdit(updated, context);
+        JsonObject previous = Root;
+        string? previousEditor = CaptureEditorState();
+        try
+        {
+            Root = updated;
+            CommitEdit(context);
+            editorChange?.Invoke();
+        }
+        catch
+        {
+            Root = previous;
+            RestoreEditorState(previousEditor);
+            throw;
+        }
+        var next = new RevisionState(updated.ToJsonString(Compact), CaptureEditorState());
+        if (next == history[revision]) return false;
         history.RemoveRange(revision + 1, history.Count - revision - 1);
-        history.Add(updated.ToJsonString(Compact));
-        int characters = history.Sum(value => value.Length);
+        history.Add(next);
+        int characters = history.Sum(value => value.Data.Length + (value.Editor?.Length ?? 0));
         while (history.Count > HistoryLimit || (history.Count > 2 && characters > 32 * 1024 * 1024))
         {
-            characters -= history[0].Length;
+            characters -= history[0].Data.Length + (history[0].Editor?.Length ?? 0);
             history.RemoveAt(0);
         }
         revision = history.Count - 1;
-        Root = updated;
-        CommitEdit(context);
+        if (!JsonNode.DeepEquals(previous, updated)) ContentVersion++;
         Changed?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -106,9 +124,10 @@ public abstract class GameDocument
 
     private void RestoreRevision(int index)
     {
+        if (history[revision].Data != history[index].Data) ContentVersion++;
         revision = index;
-        Root = ParseObject(history[index], checkSize: false);
-        RestoreEditingState();
+        Root = ParseObject(history[index].Data, checkSize: false);
+        RestoreEditorState(history[index].Editor);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -116,6 +135,17 @@ public abstract class GameDocument
     protected virtual void ValidateEdit(JsonObject updated, object? context) { }
     protected virtual void CommitEdit(object? context) { }
     protected virtual void RestoreEditingState() { }
+    protected virtual string? CaptureEditorState() => null;
+    protected virtual void RestoreEditorState(string? state) => RestoreEditingState();
+    protected void InitializeEditorHistory()
+    {
+        savedEditor = CaptureEditorState();
+        history[revision] = history[revision] with { Editor = savedEditor };
+    }
+    internal virtual IReadOnlyDictionary<string, byte[]> StorageFiles(string path) => new Dictionary<string, byte[]> { [path] = EncodeForStorage() };
+    protected virtual void CheckCompanionSave(string path) { }
+    protected virtual void CompanionSaved(string path) { }
+    protected virtual void CopyStorageContext(GameDocument copy) { }
 
     public void Save(string path, bool overwrite = true) => Save(path, overwrite, backupPath: null);
 
@@ -133,6 +163,10 @@ public abstract class GameDocument
         copy.savedContent = savedContent;
         copy.FilePath = FilePath;
         copy.Title = Title;
+        copy.RestoreEditorState(CaptureEditorState());
+        copy.InitializeEditorHistory();
+        copy.savedEditor = savedEditor;
+        CopyStorageContext(copy);
         return copy;
     }
 
@@ -140,15 +174,19 @@ public abstract class GameDocument
     {
         savedSource = copy.savedSource;
         savedContent = copy.savedContent;
+        savedEditor = copy.savedEditor;
         FilePath = copy.FilePath;
         Title = copy.Title;
+        if (FilePath is { } path) CompanionSaved(path);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     internal void AcceptSavedCopy()
     {
         savedSource = ToJson();
-        savedContent = history[revision];
+        savedContent = history[revision].Data;
+        savedEditor = history[revision].Editor;
+        if (FilePath is { } path) CompanionSaved(path);
     }
 
     internal void Save(string path, bool overwrite, string? backupPath)
@@ -162,12 +200,15 @@ public abstract class GameDocument
                 return;
         }
         string data = ToJson();
-        byte[] bytes = EncodeForStorage();
-        AtomicFile.WriteBytes(fullPath, bytes, overwrite, backupPath);
+        CheckCompanionSave(fullPath);
+        var payloads = StorageFiles(fullPath);
+        AtomicFile.WriteSet(payloads, overwrite, fullPath, backupPath);
         savedSource = data;
-        savedContent = history[revision];
+        savedContent = history[revision].Data;
+        savedEditor = history[revision].Editor;
         FilePath = fullPath;
         Title = Path.GetFileNameWithoutExtension(path);
+        CompanionSaved(fullPath);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -221,6 +262,33 @@ public abstract class GameDocument
 
 internal static class AtomicFile
 {
+    // Prepare every file first; rollback the complete pair on any publication failure.
+    internal static void WriteSet(IReadOnlyDictionary<string, byte[]> files, bool overwrite = true, string? primary = null, string? backup = null)
+    {
+        var before = new Dictionary<string, byte[]?>();
+        var written = new List<string>();
+        foreach (string path in files.Keys)
+        {
+            WorkspaceStorageService.CheckNoLinks(path);
+            if (!overwrite && File.Exists(path)) throw new IOException("同名文件已存在。\n" + path);
+            before[path] = File.Exists(path) ? File.ReadAllBytes(path) : null;
+        }
+        try
+        {
+            foreach (var (path, bytes) in files)
+            {
+                if (before[path] is { } original && original.AsSpan().SequenceEqual(bytes)) continue;
+                WriteBytes(path, bytes, overwrite, path == primary ? backup : null);
+                written.Add(path);
+            }
+        }
+        catch
+        {
+            foreach (string path in written.AsEnumerable().Reverse())
+                if (before[path] is { } bytes) WriteBytes(path, bytes, true); else File.Delete(path);
+            throw;
+        }
+    }
     public static void WriteText(string destination, string value, bool overwrite = false, string? backupPath = null) =>
         WriteBytes(destination, Encoding.UTF8.GetBytes(value), overwrite, backupPath);
 

@@ -11,7 +11,7 @@ public sealed record BlueprintEditorPreferences(bool FollowSelection=true,int[]?
 {
     public void Validate()
     {
-        if(!Enum.IsDefined(SelectionScope) || PreviewSpeed is not (1 or 2 or 4 or 8) || new[]{ToolsWidth,InspectorWidth,TimelineHeight}.Any(value=>!double.IsFinite(value) || value<0 || value>32768) || InspectorTab is <0 or >1 || ToolPage is <0 or >2 ||
+        if(!Enum.IsDefined(SelectionScope) || PreviewSpeed is not (1 or 2 or 4 or 8) || new[]{ToolsWidth,InspectorWidth,TimelineHeight}.Any(value=>!double.IsFinite(value) || value<0 || value>32768) || InspectorTab is <0 or >3 || ToolPage is <0 or >2 ||
             new[]{Favorites,Recent}.Any(ids=>ids is not null && (ids.Length>4096 || ids.Any(id=>CastleCatalog.Find(id) is null))))
             throw new InvalidDataException("蓝图编辑偏好无效。");
     }

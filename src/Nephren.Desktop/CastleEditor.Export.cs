@@ -49,14 +49,17 @@ internal sealed class BlueprintImageExportWindow : EditorDialog
     internal BlueprintImageScope Scope => (BlueprintImageScope)scope.SelectedIndex;
     internal int LongEdge => (int)resolution.SelectedItem;
 
-    internal BlueprintImageExportWindow() : base("导出蓝图预览图", 500)
+    internal BlueprintImageExportWindow() : this(false) { }
+    internal BlueprintImageExportWindow(bool stages) : base(stages ? "导出阶段预览图" : "导出蓝图预览图", 500)
     {
         ((Border)Content).Background = (Brush)FindResource("Background");
-        AddTitle("导出蓝图预览图");
+        AddTitle(stages ? "导出阶段预览图" : "导出蓝图预览图");
         AddLabel("导出范围");
         scope = new ComboBox { ItemsSource = new[] { "完整蓝图 · 全部施工步骤", "当前画面 · 当前视角与施工预览" }, SelectedIndex = 0, Margin = new Thickness(0, 4, 0, 10) };
         System.Windows.Automation.AutomationProperties.SetName(scope, "预览图导出范围");
         scope.Background = (Brush)FindResource("Raised"); scope.Foreground = (Brush)FindResource("Text"); scope.BorderBrush = (Brush)FindResource("Border");
+        if (stages) scope.ItemsSource = new[] { "每个阶段末 · 统一全图取景" };
+        scope.SelectedIndex = 0;
         Panel.Children.Add(scope);
         AddLabel("图像长边（像素）");
         resolution = new ComboBox { ItemsSource = new[] { 1024, 2048, 4096 }, SelectedItem = 2048, Margin = new Thickness(0, 4, 0, 10),

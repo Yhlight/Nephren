@@ -8,7 +8,7 @@ public readonly record struct CastleCellBounds(int Left, int Bottom, int Right, 
 }
 
 public sealed record CastleMergeRange(int Type, int First, int Last, IReadOnlySet<int>? Selected = null,
-    CastleCellBounds? Area = null, IReadOnlyList<CastleCellBounds>? Areas = null);
+    CastleCellBounds? Area = null, IReadOnlyList<CastleCellBounds>? Areas = null, IReadOnlyDictionary<int, IReadOnlySet<int>>? Cells = null);
 
 public sealed record CastleMergePreview(int Steps, IReadOnlyList<int> Offsets, int? Destination, string? Problem);
 public sealed record CastleMergeBatchPreview(IReadOnlyList<CastleMergePreview> Groups, string? Problem);
@@ -45,7 +45,12 @@ public sealed partial class CastleDocument
             if (CollectRemovals(frames, plans, out var removals) is { } conflict)
                 throw new InvalidDataException(conflict);
 
-            var additions = plans.ToLookup(plan => plan.Parts[0].Index, plan => BuildMerged(frames, plan));
+            var additions = plans.ToLookup(plan => plan.Parts[0].Index, plan =>
+            {
+                var merged = BuildMerged(frames, plan); int source = plan.Parts[0].Index;
+                if (FullySelected((JsonArray)frames[source]!["tilePositionOfsets"]!, plan.Parts[0].Offsets)) PreserveIdentity(merged, source);
+                InheritStage(merged, source); return merged;
+            });
             var updated = new List<JsonNode?>();
             for (int index = 0; index < frames.Count; index++)
             {
@@ -122,6 +127,7 @@ public sealed partial class CastleDocument
             {
                 if (offset is < 0 or >= CastleCell.GridSize * CastleCell.GridSize)
                     continue;
+                if (range.Cells?.TryGetValue(index, out var chosenCells) == true && !chosenCells.Contains(offset)) continue;
                 var cell = CastleCell.FromOffset(offset);
                 if (!cell.IsInterior || (range.Area is { } area && !area.Contains(cell)) ||
                     (range.Areas is { Count: > 0 } areas && !areas.Any(bounds => bounds.Contains(cell))))
@@ -136,6 +142,8 @@ public sealed partial class CastleDocument
 
         int? destination = parts.Count == 0 ? null : parts[0].Index;
         string? problem = parts.Count < 2 ? "范围内至少需要两个同类施工步骤。" : null;
+        if (range.Cells is not null && parts.Any(part => HasExtraFields(frames[part.Index]) && !FullySelected((JsonArray)frames[part.Index]!["tilePositionOfsets"]!, part.Offsets)))
+            problem = "局部选区中有带扩展字段的步骤，请使用整步操作。";
         if (problem is null)
         {
             for (int index = parts[0].Index; index <= parts[^1].Index; index++)

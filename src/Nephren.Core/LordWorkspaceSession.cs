@@ -183,6 +183,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
     public GameDocument OpenDocument(string path)
     {
         string relative = RelativePath(path);
+        if (CastleDocument.IsCompanion(relative)) throw new InvalidDataException("蓝图资料随对应蓝图打开。");
         var file = Current.Files.FirstOrDefault(file => file.Path.Equals(relative, StringComparison.OrdinalIgnoreCase))
             ?? throw new FileNotFoundException("工作副本中没有此文件。", path);
         if (documents.TryGetValue(file.Id, out var existing)) return existing;
@@ -248,12 +249,17 @@ public sealed partial class LordWorkspaceSession : IDisposable
         var result = new List<WorkspaceChange>();
         if (IsNew) result.Add(new(Id, Name, "新领主，尚未保存"));
         else if (OriginalName is not null && Name != OriginalName) result.Add(new(Id, Name, $"领主改名：{OriginalName} → {Name}"));
-        var before = baseline.ToDictionary(file => file.Id);
-        foreach (var file in Current.Files)
+        static bool EditorFile(string path) => CastleDocument.IsCompanion(path) || path.Contains(".nephren-blueprint.unbound-", StringComparison.OrdinalIgnoreCase);
+        var before = baseline.Where(file => !EditorFile(file.Path)).ToDictionary(file => file.Id);
+        foreach (var file in Current.Files.Where(file => !EditorFile(file.Path)))
         {
             if (!before.Remove(file.Id, out var original)) result.Add(new(file.Id, file.Path, "新增"));
             else if (original.Path != file.Path) result.Add(new(file.Id, file.Path, $"改名：{original.Path} → {file.Path}"));
             else if (original.Hash != file.Hash) result.Add(new(file.Id, file.Path, "修改"));
+            else if (file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase) &&
+                baseline.FirstOrDefault(other => other.Path.Equals(CastleDocument.CompanionPath(original.Path), StringComparison.OrdinalIgnoreCase))?.Hash !=
+                Current.Files.FirstOrDefault(other => other.Path.Equals(CastleDocument.CompanionPath(file.Path), StringComparison.OrdinalIgnoreCase))?.Hash)
+                result.Add(new(file.Id, file.Path, "施工阶段或书签修改"));
         }
         result.AddRange(before.Values.Select(file => new WorkspaceChange(file.Id, file.Path, "移除")));
         result.AddRange(StagingIssues.Select(issue => new WorkspaceChange(issue.FileId ?? Id, issue.Path, "尚未暂存：" + issue.Message)));
@@ -265,8 +271,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
         RetryStaging();
         string extension = document is LordDocument ? ".lordjson" : ".aivjson";
         string leaf = UniqueName("lord/" + EnsureExtension(fileName, extension));
-        WriteWorking(leaf, document.EncodeForStorage());
-        CaptureFiles([leaf]);
+        WritePairedSet(document.StorageFiles(leaf).ToDictionary(pair => pair.Key, pair => (byte[]?)pair.Value));
         return Resolve(leaf);
     }
 
@@ -276,8 +281,9 @@ public sealed partial class LordWorkspaceSession : IDisposable
         string relative = RelativePath(path);
         string name = System.IO.Path.GetFileNameWithoutExtension(relative) + " 副本" + System.IO.Path.GetExtension(relative);
         string target = UniqueName("lord/" + name);
-        WriteWorking(target, File.ReadAllBytes(Resolve(relative)));
-        CaptureFiles([target]);
+        var copies = new Dictionary<string, byte[]?> { [target] = File.ReadAllBytes(Resolve(relative)) };
+        if (File.Exists(Resolve(CastleDocument.CompanionPath(relative)))) copies[CastleDocument.CompanionPath(target)] = File.ReadAllBytes(Resolve(CastleDocument.CompanionPath(relative)));
+        WritePairedSet(copies);
         return Resolve(target);
     }
 
@@ -292,18 +298,25 @@ public sealed partial class LordWorkspaceSession : IDisposable
         if (!relative.Equals(target, StringComparison.OrdinalIgnoreCase) && File.Exists(Resolve(target)))
             throw new IOException("同名文件已存在。");
         Guid id = fileIds[relative];
+        var renamed = new Dictionary<string, byte[]?> { [relative] = null, [target] = File.ReadAllBytes(Resolve(relative)) };
+        string oldCompanion = CastleDocument.CompanionPath(relative), newCompanion = CastleDocument.CompanionPath(target);
+        if (File.Exists(Resolve(oldCompanion)))
+        {
+            if (File.Exists(Resolve(newCompanion)) && !oldCompanion.Equals(newCompanion, StringComparison.OrdinalIgnoreCase)) throw new IOException("目标蓝图资料已存在。");
+            renamed[oldCompanion] = null; renamed[newCompanion] = File.ReadAllBytes(Resolve(oldCompanion));
+        }
+        var previousIds = fileIds.ToArray();
+        try
+        {
+            fileIds.Remove(relative); fileIds[target] = id;
+            if (fileIds.Remove(oldCompanion, out var companionId)) fileIds[newCompanion] = companionId;
+            WritePairedSet(renamed);
+        }
+        catch { fileIds.Clear(); foreach (var pair in previousIds) fileIds[pair.Key] = pair.Value; throw; }
         if (documents.Remove(id, out var document))
         {
-            document.Changed -= DocumentChanged;
-            documentIds.Remove(document);
+            document.Changed -= DocumentChanged; documentIds.Remove(document);
         }
-        string temporary = Resolve("lord/.rename-" + Guid.NewGuid().ToString("N"));
-        File.Move(Resolve(relative), temporary);
-        try { File.Move(temporary, Resolve(target)); }
-        catch { File.Move(temporary, Resolve(relative)); throw; }
-        fileIds.Remove(relative);
-        fileIds[target] = id;
-        CaptureFiles([relative, target]);
         Reloaded?.Invoke(this, new(true));
         return Resolve(target);
     }
@@ -312,8 +325,9 @@ public sealed partial class LordWorkspaceSession : IDisposable
     {
         RetryStaging();
         string relative = RelativePath(path);
-        File.Delete(Resolve(relative));
-        CaptureFiles([relative]);
+        var removed = new Dictionary<string, byte[]?> { [relative] = null };
+        if (relative.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)) removed[CastleDocument.CompanionPath(relative)] = null;
+        WritePairedSet(removed);
         Reloaded?.Invoke(this, new(true));
     }
 
@@ -337,11 +351,16 @@ public sealed partial class LordWorkspaceSession : IDisposable
         if (Current.Files.Any(file => file.Id != id && file.Path.Equals(original.Path, StringComparison.OrdinalIgnoreCase)))
             throw new IOException("原文件名已被另一项使用，请先为该项改名。");
         byte[] bytes = Current.Read(original);
-        if (current is not null && current.Path != original.Path) File.Delete(Resolve(current.Path));
-        WriteWorking(original.Path, bytes);
+        var restored = new Dictionary<string, byte[]?> { [original.Path] = bytes };
+        if (current is not null && current.Path != original.Path) { restored[current.Path] = null; restored[CastleDocument.CompanionPath(current.Path)] = null; }
+        if (original.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase))
+        {
+            var companion = baseline.FirstOrDefault(file => file.Path.Equals(CastleDocument.CompanionPath(original.Path), StringComparison.OrdinalIgnoreCase));
+            restored[CastleDocument.CompanionPath(original.Path)] = companion is null ? null : Current.Read(companion);
+        }
         fileIds[original.Path] = id;
         ClearDocuments();
-        CaptureFiles(current is null ? [original.Path] : [current.Path, original.Path]);
+        WritePairedSet(restored);
         Reloaded?.Invoke(this, new(true));
     }
 
@@ -355,19 +374,48 @@ public sealed partial class LordWorkspaceSession : IDisposable
         Reloaded?.Invoke(this, new(true));
     }
 
+    private void WritePairedSet(IReadOnlyDictionary<string, byte[]?> files)
+    {
+        var before = files.Keys.ToDictionary(path => path, path => File.Exists(Resolve(path)) ? File.ReadAllBytes(Resolve(path)) : null, StringComparer.Ordinal);
+        foreach (var (path, bytes) in before)
+        {
+            var expected = Current.Files.FirstOrDefault(file => file.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
+            if (expected is null ? bytes is not null : bytes is null || Convert.ToHexString(SHA256.HashData(bytes)) != expected.Hash)
+                throw new IOException("文件已在外部更改，请刷新后重试。\n" + path);
+        }
+        try
+        {
+            foreach (var (path, bytes) in files)
+            {
+                WorkspaceStorageService.CheckNoLinks(Resolve(path));
+                if (bytes is null) File.Delete(Resolve(path)); else WriteWorking(path, bytes);
+            }
+            CaptureFiles(files.Keys.Reverse());
+        }
+        catch
+        {
+            foreach (var (path, bytes) in before)
+                if (bytes is null) File.Delete(Resolve(path)); else WriteWorking(path, bytes);
+            throw;
+        }
+    }
+
     /// <summary>Stages a group as one undo step, with disk rollback before accepting its UI state.</summary>
-    public async Task PutFilesAsync(IReadOnlyDictionary<string, byte[]> files, IProgress<WorkspaceOperationProgress>? progress = null)
+    public Task PutFilesAsync(IReadOnlyDictionary<string, byte[]> files, IProgress<WorkspaceOperationProgress>? progress = null) =>
+        PutFileSetAsync(files.ToDictionary(pair => pair.Key, pair => (byte[]?)pair.Value, StringComparer.OrdinalIgnoreCase), progress);
+
+    public async Task PutFileSetAsync(IReadOnlyDictionary<string, byte[]?> files, IProgress<WorkspaceOperationProgress>? progress = null)
     {
         RetryStaging();
         foreach (var (path, bytes) in files)
-            if (path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)) GameDocument.CheckJsonSize(bytes.Length, path);
+            if (bytes is not null && (path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase) || CastleDocument.IsCompanion(path))) GameDocument.CheckJsonSize(bytes.Length, path);
         if (files.Count == 0) return;
         Interlocked.Increment(ref backgroundWrites);
         try { await PutFilesCoreAsync(files, progress); }
         finally { Interlocked.Decrement(ref backgroundWrites); }
     }
 
-    private async Task PutFilesCoreAsync(IReadOnlyDictionary<string, byte[]> files, IProgress<WorkspaceOperationProgress>? progress)
+    private async Task PutFilesCoreAsync(IReadOnlyDictionary<string, byte[]?> files, IProgress<WorkspaceOperationProgress>? progress)
     {
         var originalSnapshot = Current;
         var ids = files.Keys.ToDictionary(path => path, path => fileIds.TryGetValue(path, out var id) ? id : Guid.NewGuid());
@@ -383,13 +431,14 @@ public sealed partial class LordWorkspaceSession : IDisposable
                 var changed = new List<WorkspaceFile>();
                 foreach (var (path, bytes) in files)
                 {
+                    if (bytes is null) { File.Delete(Resolve(path)); written.Add(path); continue; }
                     string hash = Convert.ToHexString(SHA256.HashData(bytes));
                     string blob = System.IO.Path.Combine(BlobDirectory, hash);
                     if (!File.Exists(blob)) AtomicFile.WriteBytes(blob, bytes);
                     WriteWorking(path, bytes);
                     written.Add(path);
                     changed.Add(new(ids[path], path, hash));
-                    progress?.Report(new("暂存媒体", written.Count, files.Count));
+                    progress?.Report(new("暂存文件", written.Count, files.Count));
                 }
                 return changed;
             }

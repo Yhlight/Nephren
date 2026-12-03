@@ -559,10 +559,10 @@ public partial class MainWindow
     private void RecoverWorkspaceFile(string? filter = null)
     {
         if (workspace is null || !PrepareWorkspaceSnapshot()) return;
-        var choices = workspace.Baseline.Where(file => !workspace.Snapshot.Files.Any(current => current.Id == file.Id) && (filter is null || file.Path == filter))
+        var choices = workspace.Baseline.Where(file => !CastleDocument.IsCompanion(file.Path) && !file.Path.Contains(".nephren-blueprint.unbound-", StringComparison.OrdinalIgnoreCase) && !workspace.Snapshot.Files.Any(current => current.Id == file.Id) && (filter is null || file.Path == filter))
             .Select(file => new WorkspaceChoice("尚未保存的移除 · " + file.Path, file))
             .Concat(WorkspaceCommitService.ArchivedFiles(workspace.DataDirectory, workspace.OriginalName ?? workspace.Name)
-                .Where(file => filter is null || file.Path.Equals(filter, StringComparison.OrdinalIgnoreCase))
+                .Where(file => !CastleDocument.IsCompanion(file.Path) && !file.Path.Contains(".nephren-blueprint.unbound-", StringComparison.OrdinalIgnoreCase) && (filter is null || file.Path.Equals(filter, StringComparison.OrdinalIgnoreCase)))
                 .Select(file => new WorkspaceChoice($"{file.SavedUtc.ToLocalTime():g} · {file.Path}", file))).ToArray();
         if (choices.Length == 0) { Status.Text = "此作品没有可恢复的文件或素材。"; return; }
         var dialog = new WorkspaceChoiceWindow("恢复文件或素材", choices) { Owner = DialogOwner };
@@ -582,7 +582,11 @@ public partial class MainWindow
                 relative = "lord/" + name.Value + Path.GetExtension(relative);
                 if (File.Exists(workspace.Resolve(relative))) throw new IOException("恢复名称仍然存在，请使用其他名称。");
             }
-            workspace.PutFile(relative, WorkspaceCommitService.ReadArchivedFile(archived));
+            OperationWindow.Run(DialogOwner, "恢复文件", async progress =>
+            {
+                var files = await Task.Run(() => WorkspaceCommitService.ReadArchivedFileSet(workspace.DataDirectory, archived, relative));
+                await workspace.PutFileSetAsync(files, progress);
+            });
         }
         RefreshLibrary();
     }

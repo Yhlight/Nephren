@@ -25,16 +25,16 @@ public partial class CastleEditor
     private PasteDraft? pasteDraft;
     private CastleFragment? pasteFragment;
     private CastlePastePreview? pastePreview;
-    internal bool HasPlacementDraft => brushDraft is not null || pasteDraft is not null || transformDraft is not null;
+    internal bool HasPlacementDraft => brushDraft is not null || pasteDraft is not null || transformDraft is not null || spatialDraft is not null;
 
     private void CopySelectionClick(object sender, RoutedEventArgs e) => Run(CopySelection);
     private void PasteSelectionClick(object sender, RoutedEventArgs e) => Run(BeginPaste);
     private void CopySelection()
     {
         if (document is null || !ResolveBrushDraft()) return;
-        var fragment = document.CopySelection(selection, selectedMarkers);
+        var fragment = document.CopySelection(CurrentSelection());
         CastleClipboard.Write(fragment.ToJson());
-        Message?.Invoke(this, $"已复制 {fragment.StepCount} 个完整施工步骤、{fragment.MarkerCount} 个标记。可切换蓝图后粘贴。");
+        Message?.Invoke(this, $"已复制 {fragment.StepCount} 个施工步骤、{fragment.MarkerCount} 个标记。可切换蓝图后粘贴。");
     }
     private void BeginPaste()
     {
@@ -119,6 +119,11 @@ public partial class CastleEditor
             Run(key == Key.C ? CopySelection : BeginPaste);
             return true;
         }
+        if (spatialDraft is not null && key is Key.Escape or Key.Enter)
+        {
+            if (key == Key.Escape) { Map.CancelGesture(); CancelPlacement(); } else Run(CommitSpatialDraft);
+            return true;
+        }
         if (pasteDraft is not null && key is Key.Escape or Key.Enter)
         {
             if (key == Key.Escape) { Map.CancelGesture(); CancelPlacement(); }
@@ -149,13 +154,13 @@ public partial class CastleEditor
     private void AddCopyActions(ContextMenu menu)
     {
         ContextActions.Add(menu, "复制选区", CopySelectionClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft,
-            "复制完整施工步骤及所选标记，可跨蓝图粘贴；多格墙组会整步复制。");
+            "复制当前选区及标记，可跨蓝图粘贴；局部格子模式只复制选中的墙格。");
         ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+C";
         ContextActions.Add(menu, "粘贴选区…", PasteSelectionClick, document is not null && !HasPlacementDraft,
             "按施工插入位置加入复制内容。移动鼠标预览，点击或 Enter 放置，Esc 取消。");
         ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+V";
         AddTransformMenu(menu);
         ContextActions.Add(menu, "保存为片段…", SaveFragmentClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft,
-            "将选中的完整步骤和标记保存到本地片段库，之后可在其他蓝图插入或导出分享。");
+            "将选中的步骤、局部格子和标记保存到本地片段库，之后可在其他蓝图插入或导出分享。");
     }
 }

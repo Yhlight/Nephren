@@ -6,7 +6,7 @@ using Nephren.Core;
 
 namespace Nephren.Desktop;
 
-public enum CastleGestureKind { Click, Marquee, Move, Draw }
+public enum CastleGestureKind { Click, Marquee, Move, Draw, Measure }
 
 public sealed class CastleGesture(CastleCell start, IReadOnlyList<CastleCell> cells, ModifierKeys modifiers, CastleGestureKind? kind = null) : EventArgs
 {
@@ -405,6 +405,7 @@ public sealed partial class CastleCanvas : FrameworkElement
 
     private void DrawPreview(DrawingContext drawing)
     {
+        if (pointerKind == CastleGestureKind.Measure && dragStart is { } measureStart) { DrawMeasurement(drawing, measureStart, dragCells[^1]); return; }
         if (pasteMode)
         {
             if (stagedPlacement is { } pasted) DrawPlacement(drawing, pasted);

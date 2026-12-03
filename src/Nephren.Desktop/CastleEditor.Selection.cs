@@ -23,9 +23,10 @@ public partial class CastleEditor
     {
         var stepLocks=document?.LockedSteps ?? new HashSet<int>(); var markerLocks=document?.LockedMarkers ?? new HashSet<int>();
         Map.SetSelectionPolicy(editorPreferences.SelectionScope,stepLocks,markerLocks);
-        SelectionStatus.Text=$"选择：{ScopeNames[(int)editorPreferences.SelectionScope]}";
+        SelectionStatus.Text=$"{ScopeNames[(int)editorPreferences.SelectionScope]} · {(localCells ? "局部格子" : "整步")} · 已选 {selection.Count} 步 / {partialCells.Values.Sum(cells => cells.Count)} 格 / {selectedMarkers.Count} 标记";
         int locked=stepLocks.Count+markerLocks.Count;
         if(locked>0) SelectionStatus.Text+=$" · 锁定 {locked}";
+        SelectionStatus.ToolTip = SelectionStatus.Text;
     }
     private void EditingStateChanged(object? sender,EventArgs e) => UpdateView();
     private string? LockedSelectionProblem(IReadOnlySet<int> chosen,IReadOnlySet<int>? markerIndexes=null)

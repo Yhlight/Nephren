@@ -7,13 +7,13 @@ namespace Nephren.Desktop;
 
 public partial class CastleEditor
 {
-    private sealed record CanvasDraft(BrushDraft? Brush, int Index, string? Delay, PasteDraft? Paste = null, TransformDraft? Transform = null,int? PreviewIndex=null,int? InsertionAnchor=null);
+    private sealed record CanvasDraft(BrushDraft? Brush, int Index, string? Delay, PasteDraft? Paste = null, TransformDraft? Transform = null,int? PreviewIndex=null,int? InsertionAnchor=null, SpatialDraft? Spatial=null);
     public event EventHandler? PendingChanged;
     internal void CancelWorkspaceDraft() => CancelPlacement();
     internal bool HasPendingEdits => document is not null && (HasPlacementDraft || PauseDelay.Text.Trim() != displayedDelay);
 
     internal string CaptureDraft() => !HasPendingEdits ? "" : JsonSerializer.Serialize(new CanvasDraft(brushDraft, stepIndex,
-        PauseDelay.Text.Trim() == displayedDelay ? null : PauseDelay.Text, pasteDraft, transformDraft,previewIndex,insertionAnchor));
+        PauseDelay.Text.Trim() == displayedDelay ? null : PauseDelay.Text, pasteDraft, transformDraft,previewIndex,insertionAnchor,spatialDraft));
 
     internal static bool CanReadRecoveryDraft(string source)
     {
@@ -22,6 +22,13 @@ public partial class CastleEditor
         if (draft.Brush is { } brush && (brush.Steps is null || brush.Steps.Any(step=>step is null || step.Offsets is null))) return false;
         if (draft.Paste is { } paste) _ = CastleFragment.Parse(paste.Fragment);
         if (draft.Transform is { } transform) { _ = CastleFragment.Parse(transform.Fragment); _ = CastleFragment.Parse(transform.Source); if (transform.Steps is null || transform.Markers is null) return false; }
+        if (draft.Spatial is { } spatial)
+        {
+            if (spatial.Full is null || spatial.Cells is null || spatial.Markers is null || spatial.Source is null || !Enum.IsDefined(spatial.Operation) ||
+                spatial.Layout is { } layout && !Enum.IsDefined(layout) || spatial.Cells.Values.Any(cells => cells is null)) return false;
+            var sourceDocument = CastleDocument.Parse(spatial.Source);
+            if (spatial.Full.Concat(spatial.Cells.Keys).Any(index => index < 0 || index >= sourceDocument.Steps.Count) || spatial.Markers.Any(index => index < 0 || index >= sourceDocument.Markers.Count)) return false;
+        }
         return true;
     }
 
@@ -48,6 +55,7 @@ public partial class CastleEditor
             brushDraft = null; pasteDraft = null; pasteFragment = null;
             transformDraft = transform; Map.SetPasteMode(true); ShowTransformDraft();
         }
+        if (draft.Spatial is { } spatial) { brushDraft = null; pasteDraft = null; transformDraft = null; spatialDraft = spatial; Map.SetPasteMode(true); ShowSpatialDraft(); }
         bool previous=updating; updating=true; try { UpdateDetails(); } finally { updating=previous; }
     }
 
@@ -64,6 +72,7 @@ public partial class CastleEditor
 
     private void CommitBrushDraft()
     {
+        if (spatialDraft is not null) { CommitSpatialDraft(); return; }
         if (pasteDraft is not null) { CommitPasteDraft(); return; }
         if (transformDraft is not null) { CommitTransformDraft(); return; }
         if (brushDraft is not { } draft) return;

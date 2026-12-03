@@ -21,7 +21,7 @@ internal static partial class DesktopRegression
         string original=document.ToJson(); var search=(TextBox)Field(editor,"TimelineSearch")!; var timeline=(ListBox)Field(editor,"Timeline")!;
         Call(editor,"SelectSteps",new[] {1,3},3,null);
         search.Text="高墙";
-        Assert(timeline.Items.Count==1 && ((HashSet<int>)Field(editor,"selection")!).Count==0,"Filtering retained hidden selection or lost matches.");
+        Assert(timeline.Items.Count==1 && ((HashSet<int>)Field(editor,"selection")!).SetEquals([1,3]),"Filtering changed the selection or lost matches.");
         var row=timeline.Items[0]; Assert((int)row.GetType().GetProperty("Index")!.GetValue(row)! == 2,"Filtering renumbered construction steps.");
         ((TextBox)Field(editor,"StepJump")!).Text="4"; Call(editor,"JumpStepClick",editor,new RoutedEventArgs());
         Assert(search.Text=="" && ((HashSet<int>)Field(editor,"selection")!).SetEquals([3]),"Jump did not clear a hiding filter or select the true step.");

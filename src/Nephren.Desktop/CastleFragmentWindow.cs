@@ -11,9 +11,9 @@ namespace Nephren.Desktop;
 
 internal sealed class FragmentNameWindow : EditorDialog
 {
-    internal FragmentNameWindow(string title, string name, Action<string> save) : base(title, 390)
+    internal FragmentNameWindow(string title, string name, Action<string> save, string label = "片段名称") : base(title, 390)
     {
-        AddTitle(title); var input = TextField("片段名称", name); var error = AddNote();
+        AddTitle(title); var input = TextField(label, name); var error = AddNote();
         AddActions("保存", () =>
         {
             try { save(input.Text); DialogResult = true; }

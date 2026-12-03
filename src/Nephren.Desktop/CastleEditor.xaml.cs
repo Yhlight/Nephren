@@ -13,6 +13,7 @@ namespace Nephren.Desktop;
 public partial class CastleEditor : UserControl
 {
     private CastleDocument? document;
+    private long displayedContentVersion = -1;
     private IReadOnlyList<CastleStep> steps = [];
     private IReadOnlyList<CastleMarker> markers = [];
     private readonly Dictionary<CastleCell, int> occupancy = new();
@@ -73,6 +74,7 @@ public partial class CastleEditor : UserControl
         Map.ContextMenu = new ContextMenu();
         Timeline.ContextMenu = new ContextMenu();
         MarkerList.ContextMenu = new ContextMenu();
+        StageList.ContextMenu = new ContextMenu(); BookmarkList.ContextMenu = new ContextMenu();
         toolsPane = new WorkspacePane(ToolsToggle, ToolsPane, ToolsSplitter, "绘图工具", ToolsColumn, ToolsDivider);
         inspectorPane = new WorkspacePane(InspectorToggle, InspectorPane, InspectorSplitter, "属性", InspectorColumn, InspectorDivider);
         timelinePane = new WorkspacePane(TimelineToggle, TimelinePane, TimelineSplitter, "时间轴", TimelineHeight, TimelineDivider);
@@ -95,6 +97,7 @@ public partial class CastleEditor : UserControl
         timelinePane.UseCompactLayout(compact);
         ToolsHeading.Visibility = ActiveTool.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         SelectionScopeBox.Margin = new Thickness(0, compact ? 0 : 6, 0, 0);
+        LocalCells.Margin = new Thickness(5, compact ? 0 : 6, 0, 0);
         ToolSearchPanel.Margin = new Thickness(0, compact ? 3 : 7, 0, 0);
     }
 
@@ -169,14 +172,16 @@ public partial class CastleEditor : UserControl
         CancelPlacement();
         Map.CancelGesture();
         CancelTimelinePointer();
+        filteredStage = null; stageSections.Clear();
         ClearTimelineFilters();
         ClearMergeAreas();
         if (document is not null) { document.Changed -= DocumentChanged; document.EditingStateChanged-=EditingStateChanged; }
         StopPlayback();
         document = value;
+        displayedContentVersion = -1;
         EmptyPane.Visibility = value is null ? Visibility.Visible : Visibility.Collapsed;
         EditorPane.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
-        selection.Clear();
+        selection.Clear(); partialCells.Clear(); selectionIdentities = null;
         selectedMarkers.Clear();
         markerIndex = null;
         if (value is null)
@@ -203,7 +208,9 @@ public partial class CastleEditor : UserControl
         Map.CancelGesture();
         CancelTimelinePointer();
         ClearMergeAreas();
+        RemapSelection();
         RefreshDocument();
+        if (spatialDraft is not null) ShowSpatialDraft();
         if (brushDraft is not null) ShowBrushDraft([], null);
         if (pasteDraft is not null) ShowPasteDraft();
         if (transformDraft is not null) ShowTransformDraft();
@@ -248,10 +255,23 @@ public partial class CastleEditor : UserControl
     {
         if (document is null)
             return;
+        if (displayedContentVersion == document.ContentVersion)
+        {
+            updating = true;
+            try { RefreshStages(); RefreshTimeline(); DocumentName.Text = document.Title; }
+            finally { updating = false; }
+            bool following = suppressFollowSelection; suppressFollowSelection = true;
+            try { SelectSteps(selection.ToArray(), stepIndex, selectedMarkers.ToArray()); }
+            finally { suppressFollowSelection = following; }
+            return;
+        }
+        displayedContentVersion = document.ContentVersion;
         updating = true;
         try
         {
             steps = document.Steps;
+            statistics = new CastleStatistics(document);
+            RefreshStages();
             pauseCount = steps.Count(step => step.Pause);
             bool invalidPauses = pauseCount > CastleDocument.MaxPauses ||
                 steps.Skip(CastleDocument.LastPausableStep).Any(step => step.Pause);
@@ -287,12 +307,19 @@ public partial class CastleEditor : UserControl
         SelectSteps(selection.ToArray(), stepIndex, selectedMarkers.ToArray());
     }
 
-    private void RefreshTimeline() => Timeline.ItemsSource = steps.Select((step, index) =>
+    private void RefreshTimeline()
     {
-        string cells = step.Offsets.Count > 1 ? $"{step.Offsets.Count} 格" : "";
-        string note = step.Pause ? cells.Length > 0 ? $"暂停 · {cells}" : "暂停" : cells;
-        return new StepRow(index, (index + 1).ToString("000", CultureInfo.InvariantCulture), CastleCatalog.Name(step.Type, mosques), note);
-    }).Where(row => MatchesTimeline(row)).ToArray();
+        var rows = steps.Select((step, index) =>
+        {
+            string cells = step.Offsets.Count > 1 ? $"{step.Offsets.Count} 格" : "";
+            string note = step.Pause ? cells.Length > 0 ? $"暂停 · {cells}" : "暂停" : cells;
+            return new StepRow(index, (index + 1).ToString("000", CultureInfo.InvariantCulture), CastleCatalog.Name(step.Type, mosques), note,
+                document is not null && document.Stages.Count > 0 ? TimelineStage(index) : null);
+        }).Where(MatchesTimeline).ToArray();
+        var view = new ListCollectionView(rows);
+        if (document is not null && document.Stages.Count > 0) view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(StepRow.Stage)));
+        Timeline.ItemsSource = view;
+    }
 
     private void SelectSteps(IEnumerable<int> indexes, int current, IEnumerable<int>? markerIndexes = null)
     {
@@ -302,7 +329,7 @@ public partial class CastleEditor : UserControl
         try
         {
             var visibleIndexes = Timeline.Items.OfType<StepRow>().Select(row => row.Index).ToHashSet();
-            if (chosenSteps.Any(index => !visibleIndexes.Contains(index))) ClearTimelineFilters();
+            if (filteredStage is null && chosenSteps.Any(index => !visibleIndexes.Contains(index))) ClearTimelineFilters();
             selection.Clear();
             Timeline.SelectedItems.Clear();
             var rows = Timeline.Items.OfType<StepRow>().ToDictionary(row => row.Index);
@@ -339,7 +366,13 @@ public partial class CastleEditor : UserControl
             ? $"{CastleCatalog.Name(markers[marker].Type)} · 标记 {markers[marker].Number + 1}"
             : selection.Count > 1 ? $"已选 {selection.Count} 个步骤" : selection.Count == 1 && stepIndex >= 0
                 ? $"{stepIndex + 1}. {CastleCatalog.Name(steps[stepIndex].Type, mosques)}" : "选择施工步骤或标记";
-        SelectionLabel.Text = summary;
+        RememberSelection();
+        if (partialCells.Count > 0) summary = $"已选 {selection.Count - partialCells.Count} 个整步、{partialCells.Values.Sum(cells => cells.Count)} 个局部格子、{selectedMarkers.Count} 个标记";
+        var listed = Timeline.Items.OfType<StepRow>().Select(row => row.Index).ToHashSet();
+        int hidden = selection.Count(index => !listed.Contains(index));
+        if (hidden > 0) summary += $" · 列表外 {hidden} 步";
+        SelectionLabel.Text = summary + SelectionDimensions();
+        UpdateStatistics();
         InsertionSummary.Text=InsertionDescription;
         bool allPaused = selection.Count > 0 && selection.All(index => steps[index].Pause);
         bool somePaused = selection.Any(index => steps[index].Pause);
@@ -358,7 +391,8 @@ public partial class CastleEditor : UserControl
         UpdateSelectionPolicy();
         Map.SetLayers(ShowArtwork.IsChecked == true, ShowGrid.IsChecked == true, ShowFootprints.IsChecked == true, ShowLabels.IsChecked == true,
             mosques);
-        Map.Show(steps, markers, previewIndex, ShowFuture.IsChecked == true, ShowMarkers.IsChecked == true, selection, markerIndex, selectedMarkers);
+        Map.Show(steps, markers, previewIndex, ShowFuture.IsChecked == true, ShowMarkers.IsChecked == true, selection.Where(index => !partialCells.ContainsKey(index)).ToHashSet(), markerIndex, selectedMarkers);
+        Map.SetPartialCells(partialCells.Values.SelectMany(cells => cells).ToArray());
         ZoomLabel.Text = $"{Map.Zoom:0.#} px";
         MapStatus.Text = hover is CastleCell cell ? $"X {cell.X:00}  ·  Y {cell.Y:00}" : "滚轮缩放 · 中键 / WASD 平移";
     }
@@ -461,6 +495,7 @@ public partial class CastleEditor : UserControl
             markerIndex = null;
             selectedMarkers.Clear();
             MarkerList.SelectedIndex = -1;
+            partialCells.Clear();
             selection.Clear();
             selection.UnionWith(Timeline.SelectedItems.OfType<StepRow>().Select(row => row.Index));
             if (e.AddedItems.OfType<StepRow>().LastOrDefault() is { } latest)
@@ -500,6 +535,8 @@ public partial class CastleEditor : UserControl
 
     private void CanvasGesture(object? sender, CastleGesture gesture)
     {
+        if (gesture.Kind == CastleGestureKind.Measure) return;
+        if (spatialDraft is not null) { ShowSpatialDraft(); return; }
         if(orderSelection is not null)
         {
             if(gesture.Kind==CastleGestureKind.Click || gesture.Kind is null && gesture.Start==gesture.End)
@@ -535,6 +572,7 @@ public partial class CastleEditor : UserControl
     private void SelectOnMap(CastleGesture gesture)
     {
         if (!ResolveBrushDraft()) return;
+        if (SelectLocal(gesture)) return;
         CastleCell start = gesture.Start;
         CastleCell end = gesture.End;
         bool control = gesture.Modifiers.HasFlag(ModifierKeys.Control);
@@ -582,6 +620,7 @@ public partial class CastleEditor : UserControl
         int index = hit.Step;
         if (index < 0)
         {
+            if (click && Map.SelectionBlockReason(start) is { } reason) Message?.Invoke(this, reason);
             markerIndex = null;
             SelectSteps([], stepIndex);
             return;
@@ -788,6 +827,7 @@ public partial class CastleEditor : UserControl
     {
         if (document is null)
             return;
+        if (partialCells.Count > 0) { BeginSpatial(CastleSelectionEdit.Delete); return; }
         if (selection.Count + selectedMarkers.Count > 0)
         {
             var selected = selection.ToHashSet();
@@ -807,6 +847,7 @@ public partial class CastleEditor : UserControl
 
     private void Translate(int dx, int dy, IReadOnlySet<int>? selected = null, IReadOnlySet<int>? markerSet = null)
     {
+        if (partialCells.Count > 0 && selected is not null) { BeginSpatial(CastleSelectionEdit.Move, dx, dy); return; }
         if (selected is not null)
         {
             var stationary = OccupiedOutside(selected);

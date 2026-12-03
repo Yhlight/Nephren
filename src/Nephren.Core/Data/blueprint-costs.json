@@ -1,0 +1,1951 @@
+{
+  "Id": "crusader-de-2.8.2-build24816905",
+  "GameVersion": "V2.8.2 / Steam Build 24816905",
+  "Source": "Assembly-CSharp.dll: GameData.game_data_txt, getStructureCosts, getStructFromMapper",
+  "AssemblySha256": "BC8B6A395F01D48557DB413600C8DD8D1FDFD3ABDF97BFBBB68A3C56B04FD789",
+  "Resources": [
+    "木材",
+    "石料",
+    "铁",
+    "沥青",
+    "金币"
+  ],
+  "Entries": [
+    {
+      "Type": 50,
+      "Structure": 12,
+      "Materials": [
+        20,
+        0,
+        0,
+        0,
+        100
+      ]
+    },
+    {
+      "Type": 82,
+      "Structure": 14,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        100
+      ]
+    },
+    {
+      "Type": 83,
+      "Structure": 13,
+      "Materials": [
+        20,
+        0,
+        0,
+        0,
+        200
+      ]
+    },
+    {
+      "Type": 84,
+      "Structure": 15,
+      "Materials": [
+        20,
+        0,
+        0,
+        0,
+        100
+      ]
+    },
+    {
+      "Type": 85,
+      "Structure": 16,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        100
+      ]
+    },
+    {
+      "Type": 51,
+      "Structure": 3,
+      "Materials": [
+        3,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 55,
+      "Structure": 4,
+      "Materials": [
+        5,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 56,
+      "Structure": 20,
+      "Materials": [
+        20,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 52,
+      "Structure": 10,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 80,
+      "Structure": 19,
+      "Materials": [
+        5,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 81,
+      "Structure": 11,
+      "Materials": [
+        5,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 65,
+      "Structure": 35,
+      "Materials": [
+        20,
+        0,
+        0,
+        0,
+        400
+      ]
+    },
+    {
+      "Type": 180,
+      "Structure": 28,
+      "Materials": [
+        0,
+        0,
+        10,
+        0,
+        100
+      ]
+    },
+    {
+      "Type": 86,
+      "Structure": 8,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 79,
+      "Structure": 108,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 87,
+      "Structure": 9,
+      "Materials": [
+        0,
+        15,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 53,
+      "Structure": 2,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 54,
+      "Structure": 1,
+      "Materials": [
+        6,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 70,
+      "Structure": 30,
+      "Materials": [
+        15,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 71,
+      "Structure": 31,
+      "Materials": [
+        15,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 72,
+      "Structure": 32,
+      "Materials": [
+        5,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 73,
+      "Structure": 33,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 74,
+      "Structure": 34,
+      "Materials": [
+        20,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 77,
+      "Structure": 26,
+      "Materials": [
+        5,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 78,
+      "Structure": 7,
+      "Materials": [
+        5,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 75,
+      "Structure": 17,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 76,
+      "Structure": 18,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 92,
+      "Structure": 22,
+      "Materials": [
+        20,
+        0,
+        0,
+        0,
+        100
+      ]
+    },
+    {
+      "Type": 93,
+      "Structure": 23,
+      "Materials": [
+        20,
+        0,
+        0,
+        0,
+        150
+      ]
+    },
+    {
+      "Type": 90,
+      "Structure": 5,
+      "Materials": [
+        20,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 91,
+      "Structure": 6,
+      "Materials": [
+        20,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 28,
+      "Structure": 61,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 101,
+      "Structure": 45,
+      "Materials": [
+        0,
+        20,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 146,
+      "Structure": 45,
+      "Materials": [
+        0,
+        20,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 147,
+      "Structure": 45,
+      "Materials": [
+        0,
+        20,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 102,
+      "Structure": 46,
+      "Materials": [
+        0,
+        10,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 144,
+      "Structure": 46,
+      "Materials": [
+        0,
+        10,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 145,
+      "Structure": 46,
+      "Materials": [
+        0,
+        10,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 140,
+      "Structure": 47,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 141,
+      "Structure": 47,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 142,
+      "Structure": 47,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 143,
+      "Structure": 47,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 104,
+      "Structure": 48,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 105,
+      "Structure": 49,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 95,
+      "Structure": 36,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        250
+      ]
+    },
+    {
+      "Type": 96,
+      "Structure": 37,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        500
+      ]
+    },
+    {
+      "Type": 97,
+      "Structure": 38,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        1000
+      ]
+    },
+    {
+      "Type": 88,
+      "Structure": 24,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        100
+      ]
+    },
+    {
+      "Type": 89,
+      "Structure": 25,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        100
+      ]
+    },
+    {
+      "Type": 66,
+      "Structure": 85,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 57,
+      "Structure": 50,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 59,
+      "Structure": 52,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 60,
+      "Structure": 40,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 61,
+      "Structure": 41,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 62,
+      "Structure": 42,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 63,
+      "Structure": 43,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 64,
+      "Structure": 44,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 110,
+      "Structure": 74,
+      "Materials": [
+        0,
+        10,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 111,
+      "Structure": 75,
+      "Materials": [
+        0,
+        10,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 112,
+      "Structure": 76,
+      "Materials": [
+        0,
+        15,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 113,
+      "Structure": 77,
+      "Materials": [
+        0,
+        35,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 114,
+      "Structure": 78,
+      "Materials": [
+        0,
+        40,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 115,
+      "Structure": 86,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        50
+      ]
+    },
+    {
+      "Type": 116,
+      "Structure": 87,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        50
+      ]
+    },
+    {
+      "Type": 117,
+      "Structure": 88,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 118,
+      "Structure": 89,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 119,
+      "Structure": 79,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 160,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 161,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 162,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 163,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 164,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 165,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 166,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 167,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 168,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 169,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 170,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 171,
+      "Structure": 66,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 410,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 411,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 412,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 413,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 414,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 415,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 416,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 417,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 418,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 419,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 420,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 421,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 422,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 423,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 424,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 425,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 426,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 427,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 428,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 429,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 430,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 431,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 432,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 433,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 434,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 435,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 436,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 437,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 438,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 439,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 440,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 441,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 442,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 443,
+      "Structure": 39,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 175,
+      "Structure": 65,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        25
+      ]
+    },
+    {
+      "Type": 176,
+      "Structure": 62,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        50
+      ]
+    },
+    {
+      "Type": 177,
+      "Structure": 63,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        45
+      ]
+    },
+    {
+      "Type": 178,
+      "Structure": 106,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 179,
+      "Structure": 107,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 109,
+      "Structure": 21,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 190,
+      "Structure": 80,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        150
+      ]
+    },
+    {
+      "Type": 191,
+      "Structure": 81,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        150
+      ]
+    },
+    {
+      "Type": 192,
+      "Structure": 82,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        150
+      ]
+    },
+    {
+      "Type": 193,
+      "Structure": 83,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        150
+      ]
+    },
+    {
+      "Type": 194,
+      "Structure": 84,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        5
+      ]
+    },
+    {
+      "Type": 358,
+      "Structure": 54,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        150
+      ]
+    },
+    {
+      "Type": 98,
+      "Structure": 67,
+      "Materials": [
+        6,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 99,
+      "Structure": 68,
+      "Materials": [
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "Type": 94,
+      "Structure": 69,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 301,
+      "Structure": 91,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        40
+      ]
+    },
+    {
+      "Type": 302,
+      "Structure": 91,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        40
+      ]
+    },
+    {
+      "Type": 303,
+      "Structure": 91,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        40
+      ]
+    },
+    {
+      "Type": 304,
+      "Structure": 91,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        40
+      ]
+    },
+    {
+      "Type": 305,
+      "Structure": 92,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        45
+      ]
+    },
+    {
+      "Type": 306,
+      "Structure": 93,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        50
+      ]
+    },
+    {
+      "Type": 307,
+      "Structure": 94,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        40
+      ]
+    },
+    {
+      "Type": 308,
+      "Structure": 95,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        45
+      ]
+    },
+    {
+      "Type": 309,
+      "Structure": 96,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        50
+      ]
+    },
+    {
+      "Type": 310,
+      "Structure": 97,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        45
+      ]
+    },
+    {
+      "Type": 311,
+      "Structure": 98,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        40
+      ]
+    },
+    {
+      "Type": 312,
+      "Structure": 99,
+      "Materials": [
+        10,
+        0,
+        0,
+        0,
+        100
+      ]
+    },
+    {
+      "Type": 313,
+      "Structure": 100,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 314,
+      "Structure": 100,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 315,
+      "Structure": 100,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 316,
+      "Structure": 100,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 317,
+      "Structure": 100,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 318,
+      "Structure": 101,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 319,
+      "Structure": 101,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 320,
+      "Structure": 101,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 321,
+      "Structure": 101,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 322,
+      "Structure": 101,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 323,
+      "Structure": 102,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 324,
+      "Structure": 103,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        20
+      ]
+    },
+    {
+      "Type": 265,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 266,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 267,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 268,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 325,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 326,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 327,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 328,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 444,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 445,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 446,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 447,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 448,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 449,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 450,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 451,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 452,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 453,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 454,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 455,
+      "Structure": 104,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Type": 329,
+      "Structure": 105,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 330,
+      "Structure": 27,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    },
+    {
+      "Type": 210,
+      "Structure": 86,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        50
+      ]
+    },
+    {
+      "Type": 211,
+      "Structure": 87,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        50
+      ]
+    }
+  ]
+}

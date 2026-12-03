@@ -112,7 +112,7 @@ public sealed partial class LordDeployment
         string directory = Destination(name, custom: true);
         var files = NewFileMap();
         files.Add("行为配置.lordjson", lord.EncodeForStorage());
-        files.Add("城堡蓝图.aivjson", castle.EncodeForStorage());
+        foreach (var (path, bytes) in castle.StorageFiles("城堡蓝图.aivjson")) files.Add(path, bytes);
         if (avatar is not null)
             files.Add("Avatar.png", ReadAvatar(avatar));
         var mediaFiles = NewFileMap();
@@ -311,7 +311,7 @@ public sealed partial class LordDeployment
     }
 
     private static bool IsLordFile(string name) => Path.GetExtension(name).Equals(".lordjson", StringComparison.OrdinalIgnoreCase) ||
-        Path.GetExtension(name).Equals(".aivjson", StringComparison.OrdinalIgnoreCase) || name.Equals("Avatar.png", StringComparison.OrdinalIgnoreCase);
+        Path.GetExtension(name).Equals(".aivjson", StringComparison.OrdinalIgnoreCase) || CastleDocument.IsCompanion(name) || name.Equals("Avatar.png", StringComparison.OrdinalIgnoreCase);
 
     private static Dictionary<string, byte[]> NewFileMap() => new(StringComparer.OrdinalIgnoreCase);
 
@@ -323,6 +323,12 @@ public sealed partial class LordDeployment
         int lordCount = 0, castleCount = 0;
         foreach (var (name, bytes) in lordFiles)
         {
+            if (CastleDocument.IsCompanion(name))
+            {
+                if (!lordFiles.ContainsKey(name[..^CastleDocument.CompanionExtension.Length])) throw new InvalidDataException("蓝图资料缺少对应蓝图。\n" + name);
+                GameDocument.CheckJsonSize(bytes.Length, name);
+                continue;
+            }
             if (name.Equals("Avatar.png", StringComparison.OrdinalIgnoreCase))
             {
                 ValidateAvatar(bytes);

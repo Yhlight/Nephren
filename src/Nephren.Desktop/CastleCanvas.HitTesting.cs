@@ -68,6 +68,17 @@ public sealed partial class CastleCanvas
     {
         var bounds=CellRect(cell); return HitTestSelection(new(bounds.X+bounds.Width/2,bounds.Y+bounds.Height/2));
     }
+    internal string? SelectionBlockReason(CastleCell cell)
+    {
+        var rect = CellRect(cell); var point = new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2);
+        var targets = new List<CastleTarget>();
+        if (showMarkers) for (int index = 0; index < markers.Count; index++) if (MarkerContains(markers[index], point)) targets.Add(new(index, true));
+        if (hitSteps.TryGetValue(cell, out var entries)) targets.AddRange(entries.Where(entry => entry.Step <= stepIndex || showFuture).Select(entry => new CastleTarget(entry.Step, false)));
+        if (targets.Count == 0) return null;
+        bool Allows(CastleTarget target, bool locked) => target.Marker ? AllowsMarker(target.Index, locked) : AllowsStep(target.Index, locked);
+        if (targets.Any(target => Allows(target, false))) return null;
+        return targets.Any(target => Allows(target, true)) ? "此处对象已锁定。右键可在“布局锁定”中解锁。" : "此处对象不在当前选择范围内。右键“选择范围 → 全部”可恢复选择。";
+    }
     private int HoverStepAt(CastleCell cell)
     {
         if(!hitSteps.TryGetValue(cell,out var entries)) return -1;
