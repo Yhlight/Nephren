@@ -28,7 +28,7 @@ internal static partial class RenderProbe
             ((ComboBox)editor.GetType().GetField("StatisticsScope",Flags)!.GetValue(editor)!).SelectedIndex=1;
         }
         var preferences=assembly.GetType("Nephren.Desktop.BlueprintEditorPreferences")!; var constructor=preferences.GetConstructors()[0];
-        var values=constructor.GetParameters().Select(parameter=>parameter.Name switch { "PreviewSpeed" => (object)8, "StopAtPause" => false, _=>parameter.DefaultValue }).ToArray();
+        var values=constructor.GetParameters().Select(parameter=>parameter.Name switch { "PreviewSpeed" => (object)8, "StopAtPause" => false, "InspectorTab" when options.Contains("--statistics") => 3, _=>parameter.DefaultValue }).ToArray();
         Invoke(editor,"SetEditorPreferences",constructor.Invoke(values));
         double dpi=double.Parse(options.FirstOrDefault(value=>value.StartsWith("--dpi="))?[6..] ?? "1",System.Globalization.CultureInfo.InvariantCulture);
         var host=new Window {Title="Nephren 施工审阅性能测试",Width=1340,Height=840,Content=editor,WindowStartupLocation=WindowStartupLocation.CenterScreen}; app.MainWindow=host;

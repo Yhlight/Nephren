@@ -56,5 +56,6 @@ foreach ($count in 203,1000) {
     Write-Host "PASS active statistics/stages $count steps: P95 $([math]::Round($result.p95UpdateMs,3)) ms"
 }
 if ($BaselineDirectory) { $null = Invoke-Probe 'baseline-203-dpi1-on' (Resolve-Path -LiteralPath $BaselineDirectory).Path $real @('--hit-hover') }
-[ordered]@{ sourceCommit=(& git -C $repo rev-parse HEAD).Trim(); methodology='CPU/UI time, diagnostic DPI; no GPU FPS or real cross-display claim. Private real fixture excluded.'; matrix=$records.ToArray(); allPassed=$true } |
+$applicationInfo = Get-Content -LiteralPath (Join-Path $application 'build-info.json') -Raw | ConvertFrom-Json
+[ordered]@{ sourceCommit=(& git -C $repo rev-parse HEAD).Trim(); applicationCommit=$applicationInfo.source.commit; version=$applicationInfo.version; probeSha256=(Get-FileHash -LiteralPath $probe -Algorithm SHA256).Hash; methodology='CPU/UI time, diagnostic DPI; no GPU FPS or real cross-display claim. Private real fixture excluded.'; matrix=$records.ToArray(); allPassed=$true } |
     ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $evidence 'performance-summary.json') -Encoding utf8NoBOM
