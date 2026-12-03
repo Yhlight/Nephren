@@ -95,25 +95,26 @@ public partial class CastleEditor
     private void PlayClick(object sender, RoutedEventArgs e) => TogglePlayback();
     private void PlaybackContextOpening(object sender, ContextMenuEventArgs e)
     {
-        var menu = PlayButton.ContextMenu; menu.Items.Clear(); AddReviewMenu(menu);
+        var menu = PlayButton.ContextMenu; menu.Items.Clear(); AddReviewMenu(menu, true);
     }
-    private void AddReviewMenu(ContextMenu menu)
+    private void AddReviewMenu(ContextMenu menu, bool inline = false)
     {
         var review = new MenuItem { Header = "施工审阅", ToolTip = "播放和暂停点跳转只改变预览位置，保留选区与新内容插入位置。" };
-        menu.Items.Add(review);
-        void Add(string title, Action action) { var item = new MenuItem { Header = title }; item.Click += (_, _) => action(); review.Items.Add(item); }
+        var items = inline ? menu.Items : review.Items;
+        if (!inline) menu.Items.Add(review);
+        void Add(string title, Action action) { var item = new MenuItem { Header = title }; item.Click += (_, _) => action(); items.Add(item); }
         Add(playing ? "暂停播放" : "播放", TogglePlayback);
         Add("上一个暂停点", () => JumpPause(false)); Add("下一个暂停点", () => JumpPause(true));
-        review.Items.Add(new Separator());
+        items.Add(new Separator());
         foreach (int value in new[] { 1, 2, 4, 8 })
         {
             var item = new MenuItem { Header = $"{value} 步/秒", IsCheckable = true, IsChecked = editorPreferences.PreviewSpeed == value };
             item.Click += (_, _) => { editorPreferences = editorPreferences with { PreviewSpeed = value }; playbackTimer!.Interval = TimeSpan.FromSeconds(1d / value); UpdatePlaybackUi(); };
-            review.Items.Add(item);
+            items.Add(item);
         }
         var stop = new MenuItem { Header = "遇暂停点停下", IsCheckable = true, IsChecked = editorPreferences.StopAtPause,
             ToolTip = "停在标有暂停的施工步骤；再次播放从下一步继续。关闭后连续播放到末步。" };
-        stop.Click += (_, _) => editorPreferences = editorPreferences with { StopAtPause = stop.IsChecked }; review.Items.Add(stop);
+        stop.Click += (_, _) => editorPreferences = editorPreferences with { StopAtPause = stop.IsChecked }; items.Add(stop);
     }
     private sealed class StepRow(int index, string number, string label, string note) : INotifyPropertyChanged
     {
