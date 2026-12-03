@@ -113,6 +113,15 @@ internal static partial class DesktopRegression
         var snapshot=RenderMap(map); var first=MapPixels(actual); var second=MapPixels(snapshot);
         int changed=0; for(int index=0;index<first.Length;index++) if(Math.Abs(first[index]-second[index])>12) changed++;
         Assert(changed<first.Length/50,"Screen layers and the shared snapshot omit or disagree on visible content.");
-        foreach(double dpi in new[]{1d,1.5,2d}) { VisualTreeHelper.SetRootDpi(map,new(dpi,dpi)); var visual=new DrawingVisual(); using(var drawing=visual.RenderOpen()) Call(map,"DrawSnapshot",drawing); Assert(Count()>before,"DPI changes kept a stale number layout: "+VisualTreeHelper.GetDpi(map).PixelsPerDip); before=Count(); }
+        foreach(double dpi in new[]{1d,1d,1.5,1.5,2d,2d,1d})
+        {
+            double previousDpi=VisualTreeHelper.GetDpi(map).PixelsPerDip;
+            VisualTreeHelper.SetRootDpi(map,new(dpi,dpi));
+            var visual=new DrawingVisual(); using(var drawing=visual.RenderOpen()) Call(map,"DrawSnapshot",drawing);
+            Assert(VisualTreeHelper.GetDpi(map).PixelsPerDip==dpi,"The diagnostic DPI was not applied.");
+            Assert(dpi==previousDpi ? Count()==before : Count()>before,
+                dpi==previousDpi ? "Unchanged DPI rebuilt the number layout." : "DPI changes kept a stale number layout: "+dpi);
+            before=Count();
+        }
     }
 }
