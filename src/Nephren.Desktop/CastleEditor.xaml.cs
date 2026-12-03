@@ -186,6 +186,7 @@ public partial class CastleEditor : UserControl
         markerIndex = null;
         if (value is null)
         {
+            statistics = null; statisticsKey = null;
             steps = [];
             markers = [];
             occupancy.Clear();
@@ -391,8 +392,9 @@ public partial class CastleEditor : UserControl
         UpdateSelectionPolicy();
         Map.SetLayers(ShowArtwork.IsChecked == true, ShowGrid.IsChecked == true, ShowFootprints.IsChecked == true, ShowLabels.IsChecked == true,
             mosques);
-        Map.Show(steps, markers, previewIndex, ShowFuture.IsChecked == true, ShowMarkers.IsChecked == true, selection.Where(index => !partialCells.ContainsKey(index)).ToHashSet(), markerIndex, selectedMarkers);
-        Map.SetPartialCells(partialCells.Values.SelectMany(cells => cells).ToArray());
+        Map.Show(steps, markers, previewIndex, ShowFuture.IsChecked == true, ShowMarkers.IsChecked == true,
+            partialCells.Count == 0 ? selection : selection.Where(index => !partialCells.ContainsKey(index)).ToHashSet(), markerIndex, selectedMarkers);
+        Map.SetPartialCells(partialCells.Count == 0 ? [] : partialCells.Values.SelectMany(cells => cells).ToArray());
         ZoomLabel.Text = $"{Map.Zoom:0.#} px";
         MapStatus.Text = hover is CastleCell cell ? $"X {cell.X:00}  ·  Y {cell.Y:00}" : "滚轮缩放 · 中键 / WASD 平移";
     }

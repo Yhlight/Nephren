@@ -42,6 +42,10 @@ internal static partial class DesktopRegression
         var editor = CopyEditor(window); var doc = CopyDocument(window);
         doc.InsertSteps(1, [new(25, [6010, 6011, 6012], false), new(54, [3030], false), new(110, [4040], false)]);
         Guid stage = doc.AddStage("外围", 1, 2); doc.AddBookmark("塔台", 3);
+        ((ComboBox)Field(editor, "StatisticsScope")!).SelectedIndex = 0;
+        int statisticBuilds = (int)Field(editor, "statisticsBuildCount")!;
+        Call(editor, "ReviewTo", 0); Call(editor, "ReviewTo", 1);
+        Assert((int)Field(editor, "statisticsBuildCount")! == statisticBuilds, "Playback recalculated unchanged whole-blueprint statistics.");
         Call(editor, "SelectSteps", new[] { 3 }, 3, Array.Empty<int>());
         Call(editor, "ReviewTo", 1); object? retainedSteps = Field(editor, "steps"), retainedStats = Field(editor, "statistics");
         doc.RenameStage(stage, "外围阶段");

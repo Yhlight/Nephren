@@ -19,7 +19,8 @@ public sealed record CastleStatisticsResult(int Steps, int Buildings, int TileCe
 /// <summary>Immutable per-content revision. Range queries use bounded type/resource prefix sums.</summary>
 public sealed class CastleStatistics
 {
-    private readonly CastleDocument document;
+    private readonly Dictionary<Guid, int> stepIndexes;
+    private readonly Dictionary<Guid, int> markerIndexes;
     private readonly IReadOnlyList<CastleStep> steps;
     private readonly IReadOnlyList<CastleMarker> markers;
     private readonly Dictionary<int, long[]> costs;
@@ -30,7 +31,9 @@ public sealed class CastleStatistics
     public CastleCostProfile Profile { get; }
     public CastleStatistics(CastleDocument document, CastleCostProfile? profile = null)
     {
-        this.document = document; steps = document.Steps; markers = document.Markers;
+        steps = document.Steps; markers = document.Markers;
+        stepIndexes = Enumerable.Range(0, steps.Count).ToDictionary(document.StepIdentity, index => index);
+        markerIndexes = Enumerable.Range(0, markers.Count).ToDictionary(document.MarkerIdentity, index => index);
         Profile = profile ?? CastleCostProfile.Bundled;
         costs = Profile.Entries.ToDictionary(entry => entry.Type, entry => entry.Materials);
         foreach (int type in steps.Select(step => step.Type).Distinct()) quantities[type] = new int[steps.Count + 1];
@@ -58,7 +61,7 @@ public sealed class CastleStatistics
         var values = new Dictionary<int, int>(); int count = 0, repeated = 0;
         foreach (Guid id in selection.Steps.Concat(selection.Cells.Keys).Distinct())
         {
-            int index = document.FindStep(id); if (index < 0 || index >= steps.Count) continue;
+            if (!stepIndexes.TryGetValue(id, out int index)) continue;
             var step = steps[index];
             int amount = selection.Steps.Contains(id) ? step.Offsets.Count : step.Offsets.Count(selection.Cells[id].Contains);
             if (amount == 0) continue;
@@ -70,7 +73,7 @@ public sealed class CastleStatistics
                 repeated += step.Offsets.Where(selection.Cells[id].Contains).Count(offset => !previous.Add(offset));
             }
         }
-        var selectedMarkers = selection.Markers.Select(document.FindMarker).Where(index => index >= 0 && index < markers.Count).Select(index => markers[index]);
+        var selectedMarkers = selection.Markers.Where(markerIndexes.ContainsKey).Select(id => markers[markerIndexes[id]]);
         var material = new long[Profile.Resources.Length];
         foreach (var (type, amount) in values) if (costs.TryGetValue(type, out var cost)) for (int index = 0; index < material.Length; index++) material[index] += cost[index] * amount;
         return Result(count, values, selectedMarkers.GroupBy(marker => marker.Type).ToDictionary(group => group.Key, group => group.Count()), material, repeated, 0);

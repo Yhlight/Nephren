@@ -7,17 +7,23 @@ namespace Nephren.Desktop;
 public partial class CastleEditor
 {
     private CastleStatistics? statistics;
+    private (CastleStatistics Source, int Scope, int Preview, Guid? Stage, int First, int Last, CastleSelection? Selection)? statisticsKey;
+    private int statisticsBuildCount;
     private void StatisticsScopeChanged(object sender, RoutedEventArgs e) { if (!updating) UpdateStatistics(); }
     private void UpdateStatistics()
     {
         if (document is null || statistics is null || StatisticsScope is null || StatisticsText is null) return;
         int scope = Math.Max(0, StatisticsScope.SelectedIndex);
         StatisticsStage.Visibility = scope == 3 ? Visibility.Visible : Visibility.Collapsed;
+        var chosenStage = scope == 3 ? document.Stages.FirstOrDefault(stage => stage.Id == (StatisticsStage.SelectedItem as StageRow)?.Id) : null;
+        var key = (statistics, scope, scope == 1 ? previewIndex : -1, chosenStage?.Id, chosenStage?.First ?? -1, chosenStage?.Last ?? -1, scope == 2 ? selectionIdentities : null);
+        if (statisticsKey == key) return;
+        statisticsKey = key; statisticsBuildCount++;
         CastleStatisticsResult result;
         if (scope == 2) result = statistics.Selection(CurrentSelection());
         else if (scope == 3)
         {
-            var stage = document.Stages.FirstOrDefault(stage => stage.Id == (StatisticsStage.SelectedItem as StageRow)?.Id);
+            var stage = chosenStage;
             if (stage is null) { StatisticsText.Text = "先在时间轴选择连续步骤，右键创建阶段。"; return; }
             result = statistics.Range(stage.First, stage.Last);
         }

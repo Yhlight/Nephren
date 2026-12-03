@@ -48,7 +48,8 @@ public sealed partial class CastleDocument
     }
     public IReadOnlySet<int> LockedSteps => LockedIndexes(EnsureObjectIds().Steps);
     public IReadOnlySet<int> LockedMarkers => LockedIndexes(EnsureObjectIds().Markers);
-    private HashSet<int> LockedIndexes(Guid[] ids) => ids.Select((id, index) => (id, index))
+    private static readonly IReadOnlySet<int> NoLocks = System.Collections.Frozen.FrozenSet<int>.Empty;
+    private IReadOnlySet<int> LockedIndexes(Guid[] ids) => editingSession.Locked.Count == 0 ? NoLocks : ids.Select((id, index) => (id, index))
         .Where(item => editingSession.Locked.Contains(item.id)).Select(item => item.index).ToHashSet();
     public void SetLayoutLocks(IReadOnlySet<int> steps, IReadOnlySet<int> markers, bool locked)
     {
