@@ -15,7 +15,8 @@ internal static partial class DesktopRegression
         document.InsertSteps(1,[new(110,[8020],false),new(25,[8040,8041],false),new(144,[8050],false)]);
         Call(editor,"SelectSteps",new[] {1,2},2,null);
         var toolbar=(WrapPanel)((Button)Field(editor,"FragmentLibraryButton")!).Parent;
-        Assert(toolbar.Children.OfType<Button>().Count()==5,"Selection commands still occupy the blueprint toolbar.");
+        Assert(!toolbar.Children.OfType<Button>().Any(button=>button.Content is string label &&
+            new[] {"复制选区","粘贴选区","旋转","镜像","保存为片段"}.Any(label.Contains)),"Selection commands still occupy the blueprint toolbar.");
         var map=(CastleCanvas)Field(editor,"Map")!;
         void Open()
         {
