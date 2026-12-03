@@ -90,7 +90,13 @@ public partial class CastleEditor : UserControl
         TimelineType.SelectedIndex = 0;
     }
 
-    internal void UseCompactLayout(bool compact) => timelinePane.UseCompactLayout(compact);
+    internal void UseCompactLayout(bool compact)
+    {
+        timelinePane.UseCompactLayout(compact);
+        ToolsHeading.Visibility = ActiveTool.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        SelectionScopeBox.Margin = new Thickness(0, compact ? 0 : 6, 0, 0);
+        ToolSearchPanel.Margin = new Thickness(0, compact ? 3 : 7, 0, 0);
+    }
 
     internal void SetArtwork(CastleArtwork? value)
     {

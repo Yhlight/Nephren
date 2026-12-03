@@ -148,7 +148,8 @@ internal static partial class DesktopRegression
                    ("Blueprint session playback and pause jumps preserve editing state",BlueprintPlaybackIsolation),
                    ("Blueprint session playback lifecycle and preferences remain independent",BlueprintPlaybackLifecycle),
                    ("Blueprint session batch pauses handle mixed markers and preserve raw input",BlueprintBatchPauses),
-                   ("Blueprint session incremental review matches fresh pixels and frozen thumbnails",BlueprintIncrementalReview) })
+                   ("Blueprint session incremental review matches fresh pixels and frozen thumbnails",BlueprintIncrementalReview),
+                   ("Blueprint session compact selection controls retain a usable drawing palette",BlueprintCompactSelectionPalette) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

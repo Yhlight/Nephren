@@ -182,4 +182,12 @@ internal static partial class DesktopRegression
         int maxDifference=tiled.Select((value,index)=>Math.Abs(value-whole[index])).Max();
         Assert(tileDifferences<=64,"Cached tile geometry changed the original tile appearance: "+tileDifferences+", max="+maxDifference);
     }
+    private static void BlueprintCompactSelectionPalette(MainWindow window,LordWorkspaceSession session,string root)
+    {
+        var editor=CopyEditor(window); window.Width=760; window.Height=460; ShowReview(window,editor);
+        var list=(ListBox)Field(editor,"ToolList")!; var scope=(ComboBox)Field(editor,"SelectionScopeBox")!;
+        Assert(list.ActualHeight>=32 && scope.IsVisible && scope.ActualHeight>=25,"Selection presets squeezed the drawing palette out of the compact viewport: "+list.ActualHeight);
+        window.Width=1100; window.Height=780; window.UpdateLayout();
+        Assert(list.ActualHeight>100 && ((TextBlock)Field(editor,"ToolsHeading")!).IsVisible,"Normal layout did not restore the tool heading and palette.");
+    }
 }

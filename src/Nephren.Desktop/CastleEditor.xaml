@@ -66,12 +66,12 @@
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <StackPanel Margin="3,0,0,6">
-                        <TextBlock Text="绘图工具" FontWeight="SemiBold" />
+                        <TextBlock x:Name="ToolsHeading" Text="绘图工具" FontWeight="SemiBold" />
                         <TextBlock x:Name="ActiveTool" Style="{StaticResource MutedLabel}" FontSize="11" Margin="0,3,0,0" />
                         <ComboBox x:Name="SelectionScopeBox" SelectedIndex="0" SelectionChanged="SelectionScopeChanged" Margin="0,6,0,0" MinHeight="27" AutomationProperties.Name="画布选择范围" ToolTip="限制选择工具的单击与框选；时间轴仍可直接选择对象。">
                             <ComboBoxItem Content="全部对象"/><ComboBoxItem Content="建筑"/><ComboBoxItem Content="墙与地面"/><ComboBoxItem Content="驻军与器械"/>
                         </ComboBox>
-                        <Grid Margin="0,7,0,0">
+                        <Grid x:Name="ToolSearchPanel" Margin="0,7,0,0">
                             <TextBox x:Name="ToolSearch" MinHeight="28" TextChanged="ToolFiltersChanged" ToolTip="搜索建筑名称、类型编号或常见别名（Ctrl+F）" AutomationProperties.Name="搜索绘图工具"/>
                             <TextBlock Text="搜索工具" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" IsHitTestVisible="False">
                                 <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text,ElementName=ToolSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
