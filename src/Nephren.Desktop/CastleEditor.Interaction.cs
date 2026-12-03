@@ -48,6 +48,7 @@ public partial class CastleEditor
     internal bool HandleInteractionKey(Key key,ModifierKeys modifiers,DependencyObject? source)
     {
         if(document is null) return false;
+        if(modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && key==Key.E) { ExportPreviewClick(this,new RoutedEventArgs()); return true; }
         if(key==Key.Escape && playing) { StopPlayback(); return true; }
         if(key==Key.Escape && orderSelection is not null) { CancelOrderTarget(); return true; }
         if(modifiers==ModifierKeys.Control && key==Key.F) { FocusToolSearch(); return true; }

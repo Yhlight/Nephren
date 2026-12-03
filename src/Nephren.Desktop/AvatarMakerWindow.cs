@@ -42,6 +42,7 @@ internal sealed class AvatarMakerWindow : EditorDialog
 
     private AvatarMakerWindow() : base("快捷制作头像 · 144 × 144", 820)
     {
+        ShortcutReference.BindHelp(this, "avatar");
         SizeToContent = SizeToContent.Manual;
         ResizeMode = ResizeMode.CanResizeWithGrip;
         MinWidth = 460;

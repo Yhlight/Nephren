@@ -59,8 +59,7 @@ internal sealed class SupportWindow : EditorDialog
 
         var help = Tab("帮助与快捷键","help");
         Note(help,"作品与文件","双击或按 Enter 打开领主；拖拽调整领主顺序。");
-        Note(help,"文件与编辑","Ctrl+O 打开文件\nCtrl+S 保存全部\nCtrl+Shift+S 另存副本\nCtrl+Z / Ctrl+Y 撤销 / 重做\nCtrl+0～3 切换工作页\nF2 重命名 · Delete 移除 · Enter 打开或定位");
-        Note(help,"蓝图画布","选择工具：空白或未选对象上拖动框选，拖动已选对象移动。\nShift+拖动 强制框选 · Ctrl+Shift+拖动 追加选区\nCtrl+C / Ctrl+V 复制 / 粘贴\nEnter 放置 · Esc 取消\n滚轮缩放 · 空格+左键 / 中键 / WASD / 方向键 平移\nF 聚焦选区 · Tab 专注画布 · Ctrl+F 搜索工具\nAlt+方向键 微调选区或粘贴位置\n独立窗口：F11 全屏 · Ctrl+Shift+D 停靠");
+        Button(help,"按页面查看快捷键 · Shift+F1",()=>ShortcutReference.Show(this,"all"));
         Note(help,"选择与锁定","在绘图工具上方切换全部、建筑、墙与地面或驻军与器械。右键“选择此处对象”查看重叠项，Ctrl 增减选择。“布局锁定”保护位置和删除，仍可调整施工顺序与暂停；关闭作品后清除锁定。");
         Note(help,"施工步骤","时间轴可搜索、筛选和跳转。Ctrl+M 固定源选区，再点击目标插到之后；Shift 点击插到之前，Esc 取消。可关闭“预览跟随选择”保持预览阶段；新内容插入位置单独显示。");
         Note(help,"施工审阅","P 播放 / 暂停，右键播放按钮选择速度或跳转暂停点。默认遇暂停点停下，再次播放从下一步继续。播放只改变预览，保留选区和插入位置。多选施工步骤后可批量设置或取消暂停。");

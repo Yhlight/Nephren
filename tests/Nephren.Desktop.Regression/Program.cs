@@ -149,7 +149,11 @@ internal static partial class DesktopRegression
                    ("Blueprint session playback lifecycle and preferences remain independent",BlueprintPlaybackLifecycle),
                    ("Blueprint session batch pauses handle mixed markers and preserve raw input",BlueprintBatchPauses),
                    ("Blueprint session incremental review matches fresh pixels and frozen thumbnails",BlueprintIncrementalReview),
-                   ("Blueprint session compact selection controls retain a usable drawing palette",BlueprintCompactSelectionPalette) })
+                   ("Blueprint session compact selection controls retain a usable drawing palette",BlueprintCompactSelectionPalette),
+                   ("Preview8 PNG export isolates the editor and respects scope and construction progress",BlueprintPreviewExportIsolation),
+                   ("Preview8 PNG files preserve pixels and survive locked destination retries",BlueprintPreviewExportFiles),
+                   ("Preview8 shortcut pages search and follow main and detached window context",PreviewShortcutPages),
+                   ("Preview8 image export and shortcut lookup fit compact windows",PreviewExportShortcutLayout) })
         {
             if(filter is not null && !test.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)) continue;
             selectedChecks++;

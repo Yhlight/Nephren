@@ -4,7 +4,7 @@ using System.Windows.Input;
 
 namespace Nephren.Desktop;
 
-internal enum BlueprintCommand { Undo, Redo, New, Open, Save, SaveCopy, Check, ShowMain, Dock, Help }
+internal enum BlueprintCommand { Undo, Redo, New, Open, Save, SaveCopy, Check, ShowMain, Dock, Help, Shortcuts }
 
 public partial class BlueprintWindow : Window
 {
@@ -60,6 +60,7 @@ public partial class BlueprintWindow : Window
     private void WindowKeyDown(object sender, KeyEventArgs e)
     {
         ModifierKeys modifiers = Keyboard.Modifiers;
+        if (e.Key == Key.F1 && modifiers == ModifierKeys.Shift) { e.Handled = true; Command?.Invoke(this, BlueprintCommand.Shortcuts); return; }
         if(EditorHost.Content is CastleEditor activeEditor && activeEditor.HandleInteractionKey(e.Key==Key.System?e.SystemKey:e.Key,modifiers,e.OriginalSource as DependencyObject)) { e.Handled=true; return; }
         if (EditorHost.Content is CastleEditor editor && editor.TryHandleNavigationKey(e.Key, modifiers, e.OriginalSource as DependencyObject))
         { e.Handled = true; return; }
@@ -85,4 +86,5 @@ public partial class BlueprintWindow : Window
     private void CheckClick(object sender, RoutedEventArgs e) => Command?.Invoke(this, BlueprintCommand.Check);
     private void ShowMainClick(object sender, RoutedEventArgs e) => Command?.Invoke(this, BlueprintCommand.ShowMain);
     private void FullscreenClick(object sender, RoutedEventArgs e) => SetFullscreen(!IsFullscreen);
+    private void ShortcutsClick(object sender, RoutedEventArgs e) => Command?.Invoke(this, BlueprintCommand.Shortcuts);
 }

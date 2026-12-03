@@ -356,6 +356,8 @@
                         Click="EnvironmentClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" />
                 <Button x:Name="SupportButton" Content="帮助 F1" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
                         Click="SupportClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="开始使用、环境检查、快捷键、关于和诊断导出。" />
+                <Button x:Name="ShortcutsButton" Content="快捷键" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
+                        Click="ShortcutsClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="Shift+F1 · 查看当前页面快捷键，可切换页面和搜索。" />
                 <Button x:Name="RecoveryCenterButton" Content="恢复中心" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
                         Click="RecoveryClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="工作区备份、草稿恢复、历史、已删除领主和版本迁移。" />
                 <Button x:Name="ConfigurationButton" Content="配置备份" DockPanel.Dock="Right" Click="ConfigurationClick" VerticalAlignment="Center" Style="{StaticResource QuietButton}" Padding="6,2" MinHeight="24" Margin="8,0,0,0" />

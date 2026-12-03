@@ -38,6 +38,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
 
     internal RecoveryWindow(string dataRoot,string cacheRoot,LordWorkspaceSession? active) : base("Nephren 恢复中心",820)
     {
+        ShortcutReference.BindHelp(this, "recovery");
         this.dataRoot = dataRoot; this.cacheRoot = cacheRoot; this.active = active;
         ((Border)Content).Background = (System.Windows.Media.Brush)FindResource("Background");
         AddTitle("恢复中心");

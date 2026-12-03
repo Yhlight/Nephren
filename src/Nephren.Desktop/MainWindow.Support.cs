@@ -18,6 +18,8 @@ public partial class MainWindow
             request,settingsPath,DiagnosticLog.Sink?.DirectoryPath ?? Path.Combine(Path.GetDirectoryName(settingsPath)!,"logs"),AppContext.BaseDirectory,draft is not null);
     }
     private async void SupportClick(object sender, RoutedEventArgs e) => await ShowSupportAsync("start");
+    private string CurrentShortcutPage => CastleTab.IsChecked == true ? "blueprint" : LordTab.IsChecked == true ? "behavior" : AssetsTab.IsChecked == true ? "assets" : "overview";
+    private void ShortcutsClick(object sender, RoutedEventArgs e) => Run(() => ShortcutReference.Show(this, CurrentShortcutPage));
     private async void EnvironmentClick(object sender, RoutedEventArgs e) => await ShowSupportAsync("environment");
     private async Task ShowSupportAsync(string section)
     {

@@ -17,7 +17,11 @@
             </DockPanel>
         </Border>
         <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" Padding="12,5">
-            <TextBlock x:Name="StatusLabel" Text="F11 全屏 · Esc 退出全屏 · 关闭窗口可停靠回主工作区" Style="{StaticResource MutedLabel}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            <DockPanel>
+                <Button x:Name="ShortcutsButton" Content="快捷键" DockPanel.Dock="Right" Click="ShortcutsClick" Style="{StaticResource QuietButton}"
+                        Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="Shift+F1 · 查看城堡蓝图快捷键。"/>
+                <TextBlock x:Name="StatusLabel" Text="F11 全屏 · Esc 退出全屏 · 关闭窗口可停靠回主工作区" VerticalAlignment="Center" Style="{StaticResource MutedLabel}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            </DockPanel>
         </Border>
         <ContentControl x:Name="EditorHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
     </DockPanel>

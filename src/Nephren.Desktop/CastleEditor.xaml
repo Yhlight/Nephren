@@ -60,6 +60,8 @@
                     <Button x:Name="WindowModeButton" Content="独立窗口" Click="RequestWindowMode" Style="{StaticResource MapButton}" ToolTip="将蓝图编辑器移到独立窗口，可最大化或按 F11 全屏使用。"/>
                     <Button x:Name="FragmentLibraryButton" Content="片段库…" Click="FragmentLibraryClick" Style="{StaticResource MapButton}"
                             ToolTip="管理已保存的蓝图片段并插入当前蓝图。保存新片段：选中内容后右键“保存为片段”。" />
+                    <Button x:Name="ExportPreviewButton" Content="导出预览图…" Click="ExportPreviewClick" Style="{StaticResource MapButton}"
+                            ToolTip="Ctrl+Shift+E · 导出完整蓝图或当前画面为 PNG，保留当前编辑视角和选区。" />
                 </WrapPanel>
             </StackPanel>
             <Border x:Name="ToolsPane" Grid.Row="1" Grid.RowSpan="3" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" Padding="7">

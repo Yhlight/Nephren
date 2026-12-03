@@ -57,6 +57,8 @@ public partial class CastleEditor
             ContextActions.Add(menu, MergeLabel, (_, _) => Run(() => QuickMerge(preferredMergeType)), tooltip: "将同类墙、垛口、护城河或沥青的多个施工步骤合为一步。");
         AddLibraryMenu(menu);
         menu.Items.Add(new Separator());
+        ContextActions.Add(menu, "导出蓝图预览图…", ExportPreviewClick, !exportingPreview,
+            "导出完整蓝图或当前画面为 PNG，沿用画布显示设置。").InputGestureText = "Ctrl+Shift+E";
         ContextActions.Add(menu, "适应画布", FitClick);
         ContextActions.Add(menu, "定位主堡", KeepClick);
         ContextActions.Add(menu, "平移整座城堡…", TranslateClick, tooltip: "按格子移动所有建筑、驻军和器械标记，可整次撤销。");
