@@ -57,6 +57,7 @@ public sealed partial class CastleDocument
     public CastleFragment CopySelection(CastleSelection selection)
     {
         var chosen = ResolveSelection(selection, Root);
+        if (chosen.Steps.Values.All(cells => cells is null)) return CopySelection(chosen.Steps.Keys.ToHashSet(), chosen.Markers);
         var frames = RequireArray(Root, "frames"); var markers = RequireArray(Root, "miscItems");
         var copied = new JsonArray();
         foreach (var (index, cells) in chosen.Steps.OrderBy(pair => pair.Key))
@@ -66,7 +67,7 @@ public sealed partial class CastleDocument
             copied.Add(frame);
         }
         if (PauseDelay is not (>= 0 and <= short.MaxValue)) throw new InvalidDataException("请先修复全局暂停时长。");
-        return new(Title, PauseDelay.Value, copied, new JsonArray(chosen.Markers.Order().Select(index => markers[index]!.DeepClone()).ToArray()));
+        return new(Title, PauseDelay.Value, copied, new JsonArray(chosen.Markers.Order().Select(index => markers[index]!.DeepClone()).ToArray()), CopyFragmentGroups(chosen.Steps.Keys.ToHashSet(), chosen.Markers, chosen.Steps.Where(pair => pair.Value is null).Select(pair => pair.Key).ToHashSet()));
     }
     private static JsonArray Offsets(IEnumerable<int> offsets) => new(offsets.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
 

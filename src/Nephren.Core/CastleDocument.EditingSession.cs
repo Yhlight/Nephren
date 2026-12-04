@@ -31,6 +31,7 @@ public sealed partial class CastleDocument
     private sealed record EditIdentity(Dictionary<JsonNode, Guid> Nodes, Dictionary<Guid, string> Protected, CastleEditingSession.Ids Before)
     {
         internal readonly Dictionary<JsonNode, Guid?> StageSources = new(ReferenceEqualityComparer.Instance);
+        internal readonly Dictionary<JsonNode, HashSet<Guid>> GroupSources = new(ReferenceEqualityComparer.Instance);
     }
     private EditIdentity? pendingIdentity;
     public event EventHandler? EditingStateChanged;
@@ -116,6 +117,7 @@ public sealed partial class CastleDocument
         Guid[] Map(JsonArray? values) => values is null ? [] : values.Select(node => node is not null && state.Nodes.TryGetValue(node, out Guid id) ? id : Guid.NewGuid()).ToArray();
         objectIds = new(Map(Root["frames"] as JsonArray), Map(Root["miscItems"] as JsonArray));
         UpdateStageRanges(state.Before.Steps, objectIds.Steps, state.StageSources);
+        ReconcileObjectGroups(state.GroupSources);
         editingSession.Remember(IdentityHash(Root), objectIds);
         pendingIdentity = null;
     }

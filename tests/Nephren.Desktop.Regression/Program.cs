@@ -50,7 +50,18 @@ internal static partial class DesktopRegression
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
-                 { ("Blueprint review palette fits narrow panes and four DPI scales in both hosts", BlueprintReviewLayout),
+                 { ("Tool palettes drag dock float filter and cancel without changing blueprint history", ToolPaletteInteractions),
+                   ("Tool palettes retain reachable layouts across resize DPI focus and detached hosts", ToolPaletteLayout),
+                   ("Tool palettes resize by total pointer movement with fixed origins in both hosts", ToolPaletteResizeTracking),
+                   ("Tool palettes keep return and collapse buttons reachable at small sizes in both hosts", ToolPaletteReturnAtSmallSizes),
+                   ("Retired horizontal arrangement migrates preferences and preserves stage metadata", RetiredArrangement),
+                   ("Construction right click cancels tools and drafts in both hosts", ConstructionRightCancel),
+                   ("Behavior preset UI reviews applies undoes and batches other lords", BehaviorPresetUi),
+                   ("Cold loading formats only visible badges and retains exact metrics", ColdNumberMetrics),
+                   ("Creation arrays and object groups preview save and undo as one operation", CreationArraysAndGroups),
+                   ("Creation guides snap mirror and reuse geometry", CreationGuidesAndSymmetry),
+                   ("Creation command bindings preserve scope text input and detached routing", CreationCommands),
+                   ("Blueprint review palette fits narrow panes and four DPI scales in both hosts", BlueprintReviewLayout),
                    ("Blueprint review comparison preserves editing state and follows save undo and metadata", BlueprintReviewComparison),
                    ("Blueprint review cost details retain fractional unknown and zero prices in compact layouts", BlueprintReviewCostDetails),
                    ("Blueprint review grouped playback keeps the cursor visible with bounded realized rows", BlueprintReviewTimelineFollow),

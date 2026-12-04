@@ -123,6 +123,15 @@ internal static partial class DesktopRegression
             Assert(topics.Items.Count == 0 && ((TextBlock)Field(view, "count")!).Text.Contains("没有匹配"), "Guide empty search retained a stale article.");
             search.Clear(); category.SelectedIndex = 0; int total = topics.Items.Count;
             Assert(total >= 21, "Guide omitted workspace or behavior features.");
+            category.SelectedItem = category.Items.Cast<object>().Single(item => item.GetType().GetProperty("Id")!.GetValue(item)?.ToString() == "behavior");
+            search.Text = "批量记录";
+            Assert(topics.Items.Count == 1 && topics.SelectedItem.GetType().GetProperty("Id")!.GetValue(topics.SelectedItem)?.ToString() == "behavior-batch", "Batch recovery cannot be discovered from the behavior category.");
+            Assert(StorageChildren(view).OfType<TextBlock>().Any(text => text.Text.Contains("完整原版本")), "Batch instructions omit the full-file restoration scope.");
+            search.Text = "导入预设";
+            Assert(topics.Items.Count == 1 && topics.SelectedItem.GetType().GetProperty("Id")!.GetValue(topics.SelectedItem)?.ToString() == "behavior-presets", "Preset import cannot be found through guide search.");
+            search.Text = "no-such-feature-fixture"; Call(view, "SelectArticle", "behavior-batch");
+            Assert(search.Text.Length == 0 && topics.SelectedItem.GetType().GetProperty("Id")!.GetValue(topics.SelectedItem)?.ToString() == "behavior-batch", "Direct guide navigation retained a stale search or selected the wrong article.");
+            category.SelectedIndex = 0;
             string evidence = DisplayEvidence();
             foreach (double width in new[] { 930d, 540d })
             {

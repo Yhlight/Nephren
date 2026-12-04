@@ -14,8 +14,8 @@ public sealed partial class CastleDocument
     public static string CompanionPath(string blueprint) => blueprint + CompanionExtension;
     public static bool IsCompanion(string path) => path.EndsWith(".aivjson" + CompanionExtension, StringComparison.OrdinalIgnoreCase);
     private sealed record EditorSnapshot(Guid[] Steps, Guid[] Markers, CastleStage[] Stages, CastleBookmark[] Bookmarks,
-        bool HasCompanion, string? Unbound, string? Problem, byte[]? Preserved, Dictionary<string, byte[]> Backups);
-    private sealed record Companion(int Version, string Fingerprint, Guid[] Steps, Guid[] Markers, CastleStage[] Stages, CastleBookmark[] Bookmarks);
+        bool HasCompanion, string? Unbound, string? Problem, byte[]? Preserved, Dictionary<string, byte[]> Backups, CastleObjectGroup[]? Groups = null, CastleGuide[]? Guides = null);
+    private sealed record Companion(int Version, string Fingerprint, Guid[] Steps, Guid[] Markers, CastleStage[] Stages, CastleBookmark[] Bookmarks, CastleObjectGroup[]? Groups = null, CastleGuide[]? Guides = null);
     private CastleStage[] stages = [];
     private CastleBookmark[] bookmarks = [];
     private bool hasCompanion;
@@ -49,7 +49,7 @@ public sealed partial class CastleDocument
         if (AnnotationProblem is not null) return null;
         if (!hasCompanion) return null;
         var ids = EnsureObjectIds();
-        return JsonSerializer.Serialize(new Companion(1, FramesFingerprint(), ids.Steps, ids.Markers, stages, bookmarks),
+        return JsonSerializer.Serialize(new Companion(objectGroups.Length + guides.Length == 0 ? 1 : 2, FramesFingerprint(), ids.Steps, ids.Markers, stages, bookmarks, objectGroups, guides),
             new JsonSerializerOptions { WriteIndented = true });
     }
 
@@ -59,7 +59,7 @@ public sealed partial class CastleDocument
         try
         {
             var data = JsonSerializer.Deserialize<Companion>(source) ?? throw new InvalidDataException("蓝图资料为空。");
-            if (data.Version != 1) throw new InvalidDataException("蓝图资料版本不受支持。");
+            if (data.Version is not (1 or 2)) throw new InvalidDataException("蓝图资料版本不受支持。");
             if (data.Fingerprint != FramesFingerprint()) throw new InvalidDataException("蓝图资料与当前施工内容不匹配。");
             var ids = EnsureObjectIds();
             if (data.Steps is null || data.Markers is null || data.Stages is null || data.Bookmarks is null ||
@@ -71,7 +71,9 @@ public sealed partial class CastleDocument
             if (data.Bookmarks.Any(item => item is null || item.Id == Guid.Empty || string.IsNullOrWhiteSpace(item.Name) || item.Name.Length > 120 || !data.Steps.Contains(item.StepId)) ||
                 data.Bookmarks.Select(item => item.Id).Distinct().Count() != data.Bookmarks.Length)
                 throw new InvalidDataException("蓝图书签无效。");
+            ValidateCreationData(data.Groups ?? [], data.Guides ?? [], data.Steps, data.Markers);
             objectIds = new(data.Steps, data.Markers);
+            objectGroups = data.Groups ?? []; guides = data.Guides ?? [];
             stages = data.Stages.OrderBy(stage => stage.First).ToArray(); bookmarks = data.Bookmarks;
             editingSession.Remember(IdentityHash(Root), objectIds);
             unboundCompanion = null; AnnotationProblem = null;
@@ -81,7 +83,7 @@ public sealed partial class CastleDocument
         {
             unboundCompanion = source; AnnotationProblem = error.Message + " 原资料已保留，可备份后重建。";
             preservedCompanion = Encoding.UTF8.GetBytes(source);
-            stages = []; bookmarks = [];
+            stages = []; bookmarks = []; objectGroups = []; guides = [];
         }
         hasCompanion = true;
         if (FilePath is { } path) CompanionSaved(path);
@@ -106,7 +108,7 @@ public sealed partial class CastleDocument
             annotationBackups = new(annotationBackups) { [Convert.ToHexString(SHA256.HashData(original))] = original };
         }
         preservedCompanion = null;
-        stages = []; bookmarks = []; unboundCompanion = null; AnnotationProblem = null; hasCompanion = true;
+        stages = []; bookmarks = []; objectGroups = []; guides = []; unboundCompanion = null; AnnotationProblem = null; hasCompanion = true;
     });
 
     public Guid AddStage(string name, int first, int last)
@@ -157,13 +159,14 @@ public sealed partial class CastleDocument
     protected override string CaptureEditorState()
     {
         var ids = EnsureObjectIds();
-        return JsonSerializer.Serialize(new EditorSnapshot(ids.Steps, ids.Markers, stages, bookmarks, hasCompanion, unboundCompanion, AnnotationProblem, preservedCompanion, annotationBackups));
+        return JsonSerializer.Serialize(new EditorSnapshot(ids.Steps, ids.Markers, stages, bookmarks, hasCompanion, unboundCompanion, AnnotationProblem, preservedCompanion, annotationBackups, objectGroups, guides));
     }
     protected override void RestoreEditorState(string? state)
     {
-        if (state is null) { RestoreEditingState(); return; }
+        if (state is null) { objectGroups = []; guides = []; RestoreEditingState(); return; }
         var data = JsonSerializer.Deserialize<EditorSnapshot>(state)!;
         objectIds = new(data.Steps, data.Markers); stages = data.Stages; bookmarks = data.Bookmarks;
+        objectGroups = data.Groups ?? []; guides = data.Guides ?? [];
         hasCompanion = data.HasCompanion; unboundCompanion = data.Unbound; AnnotationProblem = data.Problem;
         preservedCompanion = data.Preserved; annotationBackups = data.Backups ?? [];
         editingSession.Remember(IdentityHash(Root), objectIds); pendingIdentity = null;
@@ -183,6 +186,7 @@ public sealed partial class CastleDocument
     private void InheritStage(JsonNode node, int source)
     {
         if (pendingIdentity is not null) pendingIdentity.StageSources[node] = stages.FirstOrDefault(stage => source >= stage.First && source <= stage.Last)?.Id;
+        InheritGroups(node, source);
     }
     private void PreserveIdentity(JsonNode node, int source)
     {

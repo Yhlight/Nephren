@@ -12,7 +12,7 @@ public sealed partial class LordDeployment
         string lockPath = Path.Combine(DataDirectory, ".nephren-publish.lock");
         WorkspaceStorageService.CheckNoLinks(lockPath);
         var handle = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        if (Directory.Exists(PublicationStage) || Directory.Exists(Path.Combine(DataDirectory, ".nephren-workspace-pending")))
+        if (Directory.Exists(PublicationStage) || Directory.Exists(Path.Combine(DataDirectory, ".nephren-workspace-pending")) || Directory.Exists(Path.Combine(DataDirectory, ".nephren-behavior-pending")))
         {
             handle.Dispose();
             throw new IOException("仍有写入事务需要恢复。请先重新保存作品，再整理历史。");
@@ -93,6 +93,7 @@ public sealed partial class LordDeployment
         {
             RecoverPublication();
             WorkspaceCommitService.RecoverUnderLock(DataDirectory);
+            LordBehaviorBatch.RecoverUnderLock(DataDirectory);
             return publicationLock;
         }
         catch

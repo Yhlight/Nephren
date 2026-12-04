@@ -10,7 +10,7 @@ public sealed partial class CastleCanvas
     private DrawingGroup? displayedScene, displayedNumbers;
     private (Point Center,double Zoom,Size Size) backgroundView, numbersView;
     private bool numbersEnabled;
-    private void InitializeDrawingLayers() => drawingLayers=new VisualCollection(this) { backgroundVisual,comparisonVisual,numbersVisual,interactionVisual };
+    private void InitializeDrawingLayers() => drawingLayers=new VisualCollection(this) { backgroundVisual,comparisonVisual,guidesVisual,numbersVisual,interactionVisual };
     protected override int VisualChildrenCount => drawingLayers?.Count ?? 0;
     protected override Visual GetVisualChild(int index) => drawingLayers[index];
 
@@ -19,6 +19,7 @@ public sealed partial class CastleCanvas
         var view=(center,cellSize,RenderSize); var scene=GetSceneDrawing();
         var map=new Rect(Project(Nephren.Core.CastleCell.First,Nephren.Core.CastleCell.Last+1),Project(Nephren.Core.CastleCell.Last+1,Nephren.Core.CastleCell.First));
         UpdateComparisonLayer(map);
+        UpdateGuideLayer(map);
         if(!ReferenceEquals(displayedScene,scene.Drawing) || backgroundView!=view)
         {
             using var context=backgroundVisual.RenderOpen();
@@ -36,7 +37,7 @@ public sealed partial class CastleCanvas
         }
         using(var context=interactionVisual.RenderOpen())
         {
-            context.PushClip(new RectangleGeometry(map)); DrawImportantNumbers(context); DrawPreview(context);
+            context.PushClip(new RectangleGeometry(map)); DrawImportantNumbers(context); DrawPreview(context); DrawSnapHint(context);
             foreach(var area in mergeAreas)
             {
                 var bounds=CellRect(new(area.Left,area.Bottom)); bounds.Union(CellRect(new(area.Right,area.Top)));

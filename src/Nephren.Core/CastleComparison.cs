@@ -33,7 +33,8 @@ public sealed partial class CastleDocument
             step with { Offsets = Array.AsReadOnly(step.Offsets.ToArray()) }, Extra(Root["frames"]?[index], "itemType", "tilePositionOfsets"))).ToArray();
         var items = Markers.Select((marker, index) => new CastleComparisonMarker(MarkerIdentity(index), marker,
             Extra(Root["miscItems"]?[index], "itemType", "positionOfset", "number"))).ToArray();
-        string annotations = System.Text.Json.JsonSerializer.Serialize(new { Stages = stages.Select(stage => new { stage.Name, stage.First, stage.Last }), Bookmarks = bookmarks.Select(bookmark => new { bookmark.Name, Step = FindStep(bookmark.StepId) }) });
+        string annotations = System.Text.Json.JsonSerializer.Serialize(new { Stages = stages.Select(stage => new { stage.Name, stage.First, stage.Last }), Bookmarks = bookmarks.Select(bookmark => new { bookmark.Name, Step = FindStep(bookmark.StepId) }),
+            Groups = objectGroups.Select(group => new { group.Name, Steps = group.Steps.Select(FindStep), Markers = group.Markers.Select(FindMarker) }), Guides = guides.Select(guide => new { guide.Axis, guide.Coordinate, guide.Symmetry }) });
         string settings = Extra(Root, "frames", "miscItems") + annotations;
         string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Canonical(Root) + annotations)));
         return new(Array.AsReadOnly(rows), Array.AsReadOnly(items), settings, hash);

@@ -53,7 +53,7 @@ internal static class BlueprintPlanningChecks
         Reject(() => malformed.AddBookmark("wrong", 1));
         var mismatch = CastleDocument.Parse(game); mismatch.AttachCompanion(doc.ExportCompanion()!);
         Assert(mismatch.AnnotationProblem is not null && mismatch.Stages.Count == 0, "Stale numerical ranges attached to other frames.");
-        var future = JsonNode.Parse(doc.ExportCompanion()!)!; future["Version"] = 2;
+        var future = JsonNode.Parse(doc.ExportCompanion()!)!; future["Version"] = 99;
         var futureDoc = CastleDocument.Parse(doc.ToJson()); futureDoc.AttachCompanion(future.ToJsonString());
         Assert(futureDoc.AnnotationProblem is not null, "Future metadata writer not isolated.");
         string path = Path.Combine(root, "paired.aivjson"); doc.SaveAsync(path).GetAwaiter().GetResult();
@@ -116,6 +116,7 @@ internal static class BlueprintPlanningChecks
     {
         var lord = LordDocument.Load(Path.Combine(AppContext.BaseDirectory, "Samples", "IndustryDemo.lordjson"));
         var castle = Sample(); castle.AddStage("防御", 1, 2); castle.AddBookmark("完成", 2);
+        castle.AddObjectGroup("塔墙", new HashSet<int> { 1, 2 }, new HashSet<int>()); castle.AddGuide(CastleGuideAxis.Vertical, 50, true);
         string data = Path.Combine(root, "data"), cache = Path.Combine(root, "cache");
         using var session = LordWorkspaceSession.Create(data, "Planning", lord, castle, cacheRoot: cache);
         string path = session.Owner.Directory + Path.DirectorySeparatorChar + "城堡蓝图.aivjson";
@@ -138,6 +139,7 @@ internal static class BlueprintPlanningChecks
         using var imported = LordWorkspaceSession.Import(Path.Combine(root, "other"), zip, Path.Combine(root, "import-cache"));
         var importedCastle = CastleDocument.Load(Path.Combine(imported.Owner.Directory, "城堡蓝图.aivjson"));
         Assert(importedCastle.Stages[0].Name == "城墙", "ZIP import lost or misbound metadata.");
+        Assert(importedCastle.ObjectGroups.Single().Name == "塔墙" && importedCastle.Guides.Single().Symmetry, "ZIP import lost creation metadata.");
         string deployed = commit.Deploy(session.Snapshot, Path.Combine(root, "game-output"), "Output");
         Assert(!Directory.EnumerateFiles(deployed).Any(CastleDocument.IsCompanion), "Game deployment included editor-only data.");
     }

@@ -9,7 +9,7 @@ on:
       notes_file:
         description: Release notes file in docs
         required: true
-        default: docs/release-notes-preview0310.md
+        default: docs/release-notes-preview0311.md
         type: string
 permissions:
   contents: write

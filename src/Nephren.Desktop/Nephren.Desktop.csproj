@@ -8,7 +8,7 @@
     <AssemblyName>Nephren</AssemblyName>
     <RootNamespace>Nephren.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.3.0-preview.10</Version>
+    <Version>0.3.0-preview.11</Version>
     <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
     <Product>Nephren</Product>
     <Description>Stronghold Crusader: Definitive Edition AI editor</Description>

@@ -44,9 +44,11 @@ public partial class MainWindow
             ContextActions.Add(menu, "新建领主…", NewLordClick);
             ContextActions.Add(menu, "导入领主 ZIP…", ImportBundleClick);
             ContextActions.Add(menu, "刷新领主库", RefreshClick);
+            ContextActions.Add(menu, "行为预设与批量应用…", (_, _) => Run(ShowBehaviorPresets));
             return;
         }
         ContextActions.Add(menu, "打开领主", async (_, _) => await OpenLibraryLord(entry));
+        ContextActions.Add(menu, "行为预设与批量应用…", (_, _) => Run(ShowBehaviorPresets));
         if (entry.Local?.IsCustom == true)
         {
             ContextActions.Add(menu, "克隆领主…", CloneCustomClick);

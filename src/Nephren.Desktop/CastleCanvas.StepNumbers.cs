@@ -7,6 +7,19 @@ namespace Nephren.Desktop;
 
 public sealed partial class CastleCanvas
 {
+    private readonly Dictionary<int, double> numberWidths = [];
+    private double numberWidthDpi;
+    private double NumberWidth(int index, double dpi)
+    {
+        if (numberWidthDpi != dpi) { numberWidths.Clear(); numberWidthDpi = dpi; }
+        int digits = (index + 1).ToString(CultureInfo.InvariantCulture).Length;
+        if (!numberWidths.TryGetValue(digits, out double width))
+        {
+            width = new FormattedText(new string('8', digits), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Labels, 11, Brushes.White, dpi).Width + 8;
+            numberWidths[digits] = width;
+        }
+        return width;
+    }
     private sealed record NumberAnchor(CastleCell Cell, int Size, CastleCell[] Tiles, CastleCellBounds Bounds);
     private NumberAnchor?[] numberAnchors = [];
     private sealed record NumberGlyph(DrawingGroup Drawing, double Width);
@@ -116,8 +129,8 @@ public sealed partial class CastleCanvas
                 if (closest is not { } found) return;
                 position = found;
             }
-            var text = NumberText(index,dpi);
-            var badge = new Rect(position.X - text.Width / 2, position.Y - 9, text.Width, 18);
+            double width = NumberWidth(index,dpi);
+            var badge = new Rect(position.X - width / 2, position.Y - 9, width, 18);
             var choices = new[] { new Vector(0, 0), new Vector(0, -20), new Vector(0, 20), new Vector(badge.Width + 3, 0), new Vector(-badge.Width - 3, 0) };
             foreach (var shift in choices)
             {
@@ -134,6 +147,7 @@ public sealed partial class CastleCanvas
             if (important) Paint(badge);
             void Paint(Rect rect)
             {
+                var text = NumberText(index,dpi);
                 var placed=new DrawingGroup {Transform=new TranslateTransform(rect.X,rect.Y)};
                 placed.Children.Add(text.Drawing); numberPlacements[index]=placed; drawing.DrawDrawing(placed);
                 if (important) drawing.DrawRoundedRectangle(null, CursorOutline, rect, 3, 3);

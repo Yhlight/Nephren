@@ -10,7 +10,7 @@ public partial class CastleEditor
 {
     internal bool TryHandleNavigationKey(Key key, ModifierKeys modifiers, DependencyObject? source)
     {
-        if (document is null || !IsVisible || !Map.IsVisible || modifiers is not (ModifierKeys.None or ModifierKeys.Shift) ||
+        if (HasToolPaletteGesture || document is null || !IsVisible || !Map.IsVisible || modifiers is not (ModifierKeys.None or ModifierKeys.Shift) ||
             key is not (Key.W or Key.A or Key.S or Key.D or Key.Left or Key.Right or Key.Up or Key.Down) ||
             NavigationInputBlocked(source ?? Keyboard.FocusedElement as DependencyObject, true)) return false;
         if (!Map.IsKeyboardFocusWithin && !Map.Focus()) return false;
@@ -18,7 +18,7 @@ public partial class CastleEditor
     }
     private void MapMouseEntered(object sender, MouseEventArgs e)
     {
-        if (Window.GetWindow(this)?.IsActive != true) return;
+        if (HasToolPaletteGesture || Window.GetWindow(this)?.IsActive != true) return;
         for (var current = Keyboard.FocusedElement as DependencyObject; current is not null; current = InputParent(current))
             if (current is TextBoxBase or PasswordBox or MenuBase or MenuItem || current is ComboBox { IsDropDownOpen: true } or ComboBox { IsEditable: true } ||
                 current is RangeBase { IsMouseCaptureWithin: true }) return;

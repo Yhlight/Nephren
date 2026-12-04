@@ -4,6 +4,8 @@ using System.Text.Json.Nodes;
 
 namespace Nephren.Core;
 
+public sealed record CastleFragmentGroup(string Name, int[] Steps, int[] Markers);
+
 /// <summary>An immutable, versioned selection. Raw objects retain fields not understood by the editor.</summary>
 public sealed partial class CastleFragment
 {
@@ -15,10 +17,19 @@ public sealed partial class CastleFragment
     public CastleCell Origin { get; }
     public int StepCount { get; }
     public int MarkerCount { get; }
+    public IReadOnlyList<CastleFragmentGroup> Groups { get; }
     public string ToJson() => json;
+    public (IReadOnlyList<CastleStep> Steps, IReadOnlyList<CastleMarker> Markers) ReadForPreview()
+    {
+        var data = Read();
+        return (data["frames"]!.AsArray().Select(frame => new CastleStep(Int(frame!["itemType"])!.Value,
+            frame["tilePositionOfsets"]!.AsArray().Select(offset => Int(offset)!.Value).ToArray(), frame["shouldPause"]?.GetValue<bool>() ?? false)).ToArray(),
+            data["miscItems"]!.AsArray().Select(marker => new CastleMarker(Int(marker!["itemType"])!.Value, Int(marker["positionOfset"])!.Value, Int(marker["number"])!.Value)).ToArray());
+    }
 
-    internal CastleFragment(string source, int delay, JsonArray frames, JsonArray markers)
-        : this(new JsonObject { ["version"] = 1, ["source"] = source, ["pauseDelay"] = delay, ["frames"] = frames, ["miscItems"] = markers }.ToJsonString()) { }
+    internal CastleFragment(string source, int delay, JsonArray frames, JsonArray markers, CastleFragmentGroup[]? groups = null)
+        : this(new JsonObject { ["version"] = groups is { Length: > 0 } ? 2 : 1, ["source"] = source, ["pauseDelay"] = delay, ["frames"] = frames, ["miscItems"] = markers,
+            ["groups"] = JsonSerializer.SerializeToNode(groups ?? []) }.ToJsonString()) { }
 
     private CastleFragment(string source)
     {
@@ -26,7 +37,7 @@ public sealed partial class CastleFragment
         JsonObject data;
         try { data = JsonNode.Parse(source) as JsonObject ?? throw new InvalidDataException("剪贴板中的蓝图选区无效。"); }
         catch (JsonException error) { throw new InvalidDataException("剪贴板中的蓝图选区无法读取。", error); }
-        if (Int(data["version"]) != 1) throw new InvalidDataException("不支持此版本的蓝图选区。");
+        if (Int(data["version"]) is not (1 or 2)) throw new InvalidDataException("不支持此版本的蓝图选区。");
         if (data["source"] is not JsonValue name || !name.TryGetValue<string>(out var title) || title.Length > 1024 ||
             Int(data["pauseDelay"]) is not (>= 0 and <= short.MaxValue) || data["frames"] is not JsonArray frames || data["miscItems"] is not JsonArray markers ||
             frames.Count > short.MaxValue || markers.Count > short.MaxValue || frames.Count + markers.Count == 0)
@@ -56,6 +67,13 @@ public sealed partial class CastleFragment
         Origin = new(anchors.Min(cell => cell.X), anchors.Max(cell => cell.Y));
         StepCount = frames.Count;
         MarkerCount = markers.Count;
+        CastleFragmentGroup[] groups;
+        try { groups = data["groups"]?.Deserialize<CastleFragmentGroup[]>() ?? []; }
+        catch (JsonException error) { throw new InvalidDataException("片段对象组资料无效。", error); }
+        if (groups.Length > 1024 || groups.Any(group => group is null || string.IsNullOrWhiteSpace(group.Name) || group.Name.Length > 120 || group.Steps is null || group.Markers is null ||
+            group.Steps.Length + group.Markers.Length == 0 || group.Steps.Any(index => index < 0 || index >= StepCount) || group.Markers.Any(index => index < 0 || index >= MarkerCount) ||
+            group.Steps.Distinct().Count() != group.Steps.Length || group.Markers.Distinct().Count() != group.Markers.Length)) throw new InvalidDataException("片段对象组资料无效。");
+        Groups = Array.AsReadOnly(groups);
         json = data.ToJsonString();
     }
     public static CastleFragment Parse(string source) => new(source);
@@ -84,10 +102,24 @@ public sealed partial class CastleDocument
         if (PauseDelay is not (>= 0 and <= short.MaxValue)) throw new InvalidDataException("请先修复全局暂停时长，再复制选区。");
         return new(Title.Length > 1024 ? Title[..1024] : Title, PauseDelay.Value,
             new JsonArray(stepIndexes.Order().Select(index => frames[index]?.DeepClone()).ToArray()),
-            new JsonArray((markerIndexes ?? new HashSet<int>()).Order().Select(index => markers[index]?.DeepClone()).ToArray()));
+            new JsonArray((markerIndexes ?? new HashSet<int>()).Order().Select(index => markers[index]?.DeepClone()).ToArray()), CopyFragmentGroups(stepIndexes, markerIndexes ?? new HashSet<int>(), stepIndexes));
+    }
+    private CastleFragmentGroup[] CopyFragmentGroups(IReadOnlySet<int> stepIndexes, IReadOnlySet<int> markerIndexes, IReadOnlySet<int> completeSteps)
+    {
+        var ids = EnsureObjectIds();
+        var stepMap = stepIndexes.Order().Select((index, slot) => (id: ids.Steps[index], slot)).ToDictionary(item => item.id, item => item.slot);
+        var markerMap = markerIndexes.Order().Select((index, slot) => (id: ids.Markers[index], slot)).ToDictionary(item => item.id, item => item.slot);
+        var complete = completeSteps.Select(index => ids.Steps[index]).ToHashSet();
+        return objectGroups.Where(group => group.Steps.All(complete.Contains) && group.Markers.All(markerMap.ContainsKey))
+            .Select(group => new CastleFragmentGroup(group.Name, group.Steps.Select(id => stepMap[id]).ToArray(), group.Markers.Select(id => markerMap[id]).ToArray())).ToArray();
     }
 
-    public CastlePastePreview PreviewPaste(CastleFragment fragment, int insertIndex, CastleCell target) => PlanPaste(Root, fragment, insertIndex, target).Preview;
+    public CastlePastePreview PreviewPaste(CastleFragment fragment, int insertIndex, CastleCell target)
+    {
+        var preview = PlanPaste(Root, fragment, insertIndex, target).Preview;
+        if (fragment.Groups.Count > 0 && AnnotationProblem is not null) return preview with { Problems = preview.Problems.Append(new CastlePasteProblem(AnnotationProblem, [])).ToArray() };
+        return objectGroups.Length + fragment.Groups.Count > 1024 ? preview with { Problems = preview.Problems.Append(new CastlePasteProblem("粘贴后对象组超过 1024 组。", [])).ToArray() } : preview;
+    }
 
     public CastlePasteResult Paste(CastleFragment fragment, int insertIndex, CastleCell target)
     {
@@ -102,7 +134,7 @@ public sealed partial class CastleDocument
             result = new(insertIndex, plan.Frames.Count, markers.Count, plan.Markers.Count);
             foreach (var frame in plan.Frames) frames.Insert(insertIndex++, frame!.DeepClone());
             foreach (var marker in plan.Markers) markers.Add(marker!.DeepClone());
-        });
+        }, () => AdoptFragmentGroups(fragment.Groups, result!));
         return result!;
     }
 

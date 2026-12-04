@@ -26,6 +26,7 @@ public partial class CastleEditor
 
     private CastlePlacement? PlanPlacement(CastleTool tool, CastleGesture gesture)
     {
+        gesture = SnapCreationGesture(gesture, tool);
         if (!gesture.Start.IsInterior)
             return null;
         string name = CastleCatalog.Name(tool.Id, mosques);
@@ -217,6 +218,7 @@ public partial class CastleEditor
 
     private CastlePlacement? PlanMove(CastleGesture gesture)
     {
+        gesture = SnapCreationGesture(gesture, Map.Tool, true);
         if (partialCells.Count > 0 && document is not null)
         {
             var plan = document.PreviewSelectionEdit(CurrentSelection(), CastleSelectionEdit.Move, gesture.End.X - gesture.Start.X, gesture.End.Y - gesture.Start.Y);
@@ -277,23 +279,24 @@ public partial class CastleEditor
 
     private void ToolDragMouseDown(object sender, MouseButtonEventArgs e)
     {
-        CancelOrderTarget();
-        toolDragStart = e.GetPosition(ToolList);
-        draggedTool = e.OriginalSource is DependencyObject node && ItemsControl.ContainerFromElement(ToolList, node) is
+        if (sender is not ListBox list || HasToolPaletteGesture) return;
+        toolDragStart = e.GetPosition(list);
+        draggedTool = e.OriginalSource is DependencyObject node && ItemsControl.ContainerFromElement(list, node) is
             ListBoxItem { Content: ToolItem { Tool.Kind: CastleToolKind.Building or CastleToolKind.Marker } item } ? item : null;
+        if (draggedTool is not null) CancelOrderTarget();
     }
 
     private void ToolDragMouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || draggedTool is not { } item)
+        if (sender is not ListBox list || HasToolPaletteGesture || e.LeftButton != MouseButtonState.Pressed || draggedTool is not { } item)
             return;
-        Vector delta = e.GetPosition(ToolList) - toolDragStart;
+        Vector delta = e.GetPosition(list) - toolDragStart;
         if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance)
             return;
         draggedTool = null;
         if (!ResolveBrushDraft()) return;
-        ToolList.SelectedItem = item;
-        try { DragDrop.DoDragDrop(ToolList, new DataObject(ToolDragFormat, item.Tool.Id), DragDropEffects.Copy); }
+        list.SelectedItem = item;
+        try { DragDrop.DoDragDrop(list, new DataObject(ToolDragFormat, item.Tool.Id), DragDropEffects.Copy); }
         finally { Map.SetDropPlacement(null); }
     }
 

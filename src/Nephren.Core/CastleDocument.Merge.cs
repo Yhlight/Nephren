@@ -49,7 +49,9 @@ public sealed partial class CastleDocument
             {
                 var merged = BuildMerged(frames, plan); int source = plan.Parts[0].Index;
                 if (FullySelected((JsonArray)frames[source]!["tilePositionOfsets"]!, plan.Parts[0].Offsets)) PreserveIdentity(merged, source);
-                InheritStage(merged, source); return merged;
+                InheritStage(merged, source);
+                foreach (var part in plan.Parts) InheritGroups(merged, part.Index);
+                return merged;
             });
             var updated = new List<JsonNode?>();
             for (int index = 0; index < frames.Count; index++)

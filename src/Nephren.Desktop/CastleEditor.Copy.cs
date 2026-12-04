@@ -61,7 +61,7 @@ public partial class CastleEditor
     private void UpdatePasteTarget(CastleCell? cell)
     {
         if (pasteDraft is null) return;
-        if (cell is not null) pasteDraft = pasteDraft with { Target = cell };
+        if (cell is { } target) pasteDraft = pasteDraft with { Target = pasteFragment is { } fragment ? SnapFragmentTarget(target, fragment) : target };
         ShowPasteDraft();
     }
     private void ShowPasteDraft()
@@ -100,6 +100,7 @@ public partial class CastleEditor
                 result.StepCount == 0 ? stepIndex : result.FirstStep + result.StepCount - 1,
                 Enumerable.Range(result.FirstMarker, result.MarkerCount));
             Message?.Invoke(this, $"已粘贴 {result.StepCount} 个施工步骤、{result.MarkerCount} 个标记，可整次撤销。");
+            if (editorPreferences.RepeatPaste) { pasteFragment = fragment; pasteDraft = new(fragment.ToJson(), InsertIndex, null); Map.SetPasteMode(true); ShowPasteDraft(); }
         }
         catch (InvalidDataException) { ShowPasteDraft(); throw; }
     }

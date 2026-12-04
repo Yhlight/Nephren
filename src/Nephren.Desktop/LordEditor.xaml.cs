@@ -52,6 +52,8 @@ public partial class LordEditor : UserControl
 
     public event EventHandler? DefaultRequested;
     public event EventHandler? NewRequested;
+    public event EventHandler? PresetsRequested;
+    private void RequestPresets(object sender, RoutedEventArgs e) => PresetsRequested?.Invoke(this, EventArgs.Empty);
     public event EventHandler? AvatarRequested;
     public event RoutedEventHandler? SaveRequested;
     public event RoutedEventHandler? OpenRequested;

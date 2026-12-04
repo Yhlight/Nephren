@@ -10,6 +10,7 @@ public partial class CastleEditor
     private void MapContextOpening(object sender, ContextMenuEventArgs e)
     {
         StopPlayback();
+        if (suppressCanvasRightMenu && (e.CursorLeft >= 0 || e.CursorTop >= 0)) { e.Handled = true; return; }
         if (document is null || Map.IsDragging || OperationWindow.IsBusy || !WorkspaceMessageBox.CanInteractWith(Window.GetWindow(this)))
         {
             e.Handled = true;
@@ -53,6 +54,7 @@ public partial class CastleEditor
             if (selection.Count > 0 && partialCells.Count == 0) AddOrderMenu(menu);
             AddSelectionMenu(menu);
             AddLayoutMenu(menu);
+            AddCreationActions(menu, true);
             AddSelectedMergeAction(menu);
             AddDeleteSelectionAction(menu);
             return;
@@ -60,6 +62,7 @@ public partial class CastleEditor
         // Empty canvas commands never act on a selection retained somewhere else.
         ContextActions.Add(menu, "粘贴选区…", PasteSelectionClick, tooltip: "将剪贴板蓝图片段放入画布，Enter 确认、Esc 取消。").InputGestureText = "Ctrl+V";
         AddLibraryMenu(menu);
+        AddCreationActions(menu, false);
         AddSelectionMenu(menu, global: true);
         menu.Items.Add(new Separator());
         ContextActions.Add(menu, "导出蓝图预览图…", ExportPreviewClick, !exportingPreview,
@@ -97,6 +100,7 @@ public partial class CastleEditor
         var chosen = MarkerList.SelectedItems.OfType<MarkerRow>().Select(row => row.Index).ToArray();
         partialCells.Clear(); markerIndex = null; SelectSteps([], stepIndex, chosen);
         AddCopyActions(menu, includePaste: false, includeTransform: false);
+        AddCreationActions(menu, true);
         AddSelectionMenu(menu);
         menu.Items.Add(new Separator());
         AddDeleteSelectionAction(menu);
@@ -125,6 +129,7 @@ public partial class CastleEditor
             menu.Items.Add(new Separator());
         }
         AddCopyActions(menu, includeTransform: false);
+        AddCreationActions(menu, true);
         AddOrderMenu(menu);
         AddSelectionMenu(menu);
         AddSelectedMergeAction(menu);
@@ -181,6 +186,11 @@ public partial class CastleEditor
         ContextActions.Add(menu,transformDraft is not null ? "应用变换" : "确认放置",ConfirmPlacementClick,PlacementCommit.IsEnabled, "Enter 确认当前预览。标红的冲突解决后才能放置。");
         ContextActions.Add(menu,"取消预览",CancelPlacementClick,tooltip:"Esc 取消；蓝图保持变换或粘贴前的状态。");
         if (pasteDraft is not null || transformDraft is not null) AddTransformMenu(menu);
+        if (pasteDraft is not null)
+        {
+            var repeat = new MenuItem { Header = "连续放置副本", IsCheckable = true, IsChecked = editorPreferences.RepeatPaste, ToolTip = "每次确认后继续放置同一片段；Esc 结束，每次放置可分别撤销。" };
+            repeat.Click += (_, _) => editorPreferences = editorPreferences with { RepeatPaste = repeat.IsChecked }; menu.Items.Add(repeat);
+        }
         return true;
     }
     private void AddLibraryMenu(ContextMenu menu)

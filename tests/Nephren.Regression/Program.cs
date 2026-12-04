@@ -24,6 +24,13 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Behavior presets copy explicit parameters preserve extensions and undo once", BehaviorPresetChecks.Selective),
+    ("Behavior batch preview applies rolls back and restores exact bytes", BehaviorPresetChecks.Batch),
+    ("Behavior batch interruption recovers before the next writer", BehaviorPresetChecks.Recovery),
+    ("Named groups and guides persist, follow splits and copy atomically", BlueprintCreationChecks.Groups),
+    ("Array previews validate all copies and commit as one undo step", BlueprintCreationChecks.Arrays),
+    ("Reference snapping selects the closest integer-grid edge", BlueprintCreationChecks.Snapping),
+    ("Creation metadata rejects stale memberships and preserves extensions and atomic failures", BlueprintCreationChecks.Validation),
     ("Blueprint comparisons classify geometry grouping ordering and metadata without mutation", BlueprintReviewChecks.Comparison),
     ("Blueprint comparison baselines follow successful standalone and workspace saves", BlueprintReviewChecks.Baselines),
     ("Blueprint cost details separate units unknown zero and split-invariant quantities", BlueprintReviewChecks.Costs),

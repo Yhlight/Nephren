@@ -17,6 +17,7 @@ public sealed class CastleGesture(CastleCell start, IReadOnlyList<CastleCell> ce
     public ModifierKeys Modifiers { get; } = modifiers;
     internal CastleHit? StartHit { get; init; }
     internal ModifierKeys? ReleaseModifiers { get; set; }
+    internal bool SnapNormalized { get; init; }
 }
 
 public sealed partial class CastleCanvas : FrameworkElement
@@ -241,9 +242,11 @@ public sealed partial class CastleCanvas : FrameworkElement
         drawing.PushClip(new RectangleGeometry(map));
         DrawCachedScene(drawing);
         DrawComparison(drawing);
+        DrawGuides(drawing);
         DrawStepNumbers(drawing);
         DrawImportantNumbers(drawing);
         DrawOrderTarget(drawing);
+        DrawSnapHint(drawing);
         DrawEditingIndicators(drawing);
         DrawPreview(drawing);
         foreach (var area in mergeAreas)
@@ -293,13 +296,13 @@ public sealed partial class CastleCanvas : FrameworkElement
             using(var context=layers.FutureTiles.Open()) DrawTileLayer(context, futureTiles, opacity: 0.32, adjoining: builtTiles);
             drawing.DrawDrawing(layers.FutureTiles);
             for (int index = steps.Count - 1; index > stepIndex; index--)
-                layers.FutureSteps.Children.Add(SceneStep(index,true));
+                if (HasStepDrawing(index)) layers.FutureSteps.Children.Add(SceneStep(index,true));
             drawing.DrawDrawing(layers.FutureSteps);
         }
         using(var context=layers.BuiltTiles.Open()) DrawTileLayer(context,builtTiles);
         drawing.DrawDrawing(layers.BuiltTiles);
         for (int index = 0; index <= stepIndex && index < steps.Count; index++)
-            layers.BuiltSteps.Children.Add(SceneStep(index,false));
+            if (HasStepDrawing(index)) layers.BuiltSteps.Children.Add(SceneStep(index,false));
         drawing.DrawDrawing(layers.BuiltSteps);
         if (showMarkers)
         {
@@ -515,6 +518,7 @@ public sealed partial class CastleCanvas : FrameworkElement
 
     internal bool CancelGesture()
     {
+        SetSnapHint(null, null);
         if (dragStart is null && panStart is null && !pasteMode)
             return false;
         ReleaseMouseCapture(); dragStart=null; dragCells.Clear(); panStart=null; passedDragThreshold=false; InvalidateVisual();

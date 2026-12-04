@@ -33,7 +33,7 @@ public partial class CastleEditor
     }
     private string? PlaybackBlock => document is null || steps.Count == 0 ? "打开有施工步骤的蓝图后播放。"
         : OperationWindow.IsBusy || !IsEnabled ? "当前操作完成后可播放。"
-        : orderSelection is not null || HasPlacementDraft || Map.HasPointerGesture ? "先完成或取消当前放置、拖动或顺序调整。" : null;
+        : HasToolPaletteGesture || orderSelection is not null || HasPlacementDraft || Map.HasPointerGesture ? "先完成或取消当前放置、拖动或顺序调整。" : null;
     private void TogglePlayback()
     {
         if (playing) { StopPlayback(); return; }

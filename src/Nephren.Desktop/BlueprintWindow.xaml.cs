@@ -8,6 +8,7 @@ internal enum BlueprintCommand { Undo, Redo, New, Open, Save, SaveCopy, Check, S
 
 public partial class BlueprintWindow : Window
 {
+    internal IReadOnlyDictionary<string, string>? BlueprintShortcuts => (EditorHost.Content as CastleEditor)?.EditorPreferences.Shortcuts;
     private WindowState stateBeforeFullscreen;
     private WindowStyle styleBeforeFullscreen;
     private ResizeMode resizeBeforeFullscreen;

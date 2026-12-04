@@ -23,6 +23,7 @@ internal static partial class RenderProbe
         };
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(directory, "Nephren.dll"));
         var core = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(directory, "Nephren.Core.dll"));
+        if (options.Contains("--cold")) { MeasureCold(assembly, core, directory, blueprint, game, output, options); return; }
         if (options.Contains("--playback")) { MeasurePlayback(assembly, core, directory, blueprint, game, output, options); return; }
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var document = core.GetType("Nephren.Core.CastleDocument")!.GetMethod("Parse")!.Invoke(null, [File.ReadAllText(blueprint)])!;

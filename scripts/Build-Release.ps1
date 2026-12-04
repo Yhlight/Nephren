@@ -118,7 +118,7 @@ try {
         version = $version
         source = [ordered]@{ commit = $commit; branch = $branch; dirty = $false }
         distribution = [ordered]@{ repository = 'https://github.com/Yhlight/Nephren'; license = 'MIT'; channel = 'GitHub prerelease'; automaticUpdates = $true; updateProtocol = 1
-            configurationFormat = 1; workspaceFormat = 3; blueprintCompanionFormat = 1
+            configurationFormat = 1; workspaceFormat = 3; blueprintCompanionFormat = 2
             executableSignature = [string](Get-AuthenticodeSignature -LiteralPath (Join-Path $stagedDirectory 'Nephren.exe')).Status
             assemblySignature = [string](Get-AuthenticodeSignature -LiteralPath (Join-Path $stagedDirectory 'Nephren.dll')).Status }
         build = [ordered]@{ createdUtc = [datetime]::UtcNow.ToString('o'); sdk = $sdk; configuration = 'Release'; runtimeIdentifier = 'win-x64'; selfContained = $true; frameworks = $frameworks }

@@ -85,6 +85,7 @@ public partial class CastleEditor : UserControl
         InitializeInteraction();
         InitializePlayback();
         InitializeToolMenu();
+        InitializeToolPalettes();
         WorshipAppearance.SelectedIndex = 0;
         PauseDelay.TextChanged += (_, _) => { if (!updating) PendingChanged?.Invoke(this, EventArgs.Empty); };
         RefreshToolList();
@@ -179,7 +180,8 @@ public partial class CastleEditor : UserControl
     {
         int active = Map.Tool?.Id ?? 0;
         var items = CastleCatalog.Tools.Select(tool => new ToolItem(tool, toolSections[tool.Group], artwork, mosques)).Where(MatchesTool).OrderBy(item=>ToolPage?.SelectedIndex==2 ? Array.IndexOf(editorPreferences.Recent ?? [],item.Tool.Id) : ToolPage?.SelectedIndex==1 ? Array.IndexOf(editorPreferences.Favorites ?? [],item.Tool.Id) : 0).ToArray();
-        var view = new ListCollectionView(items);
+        var homeItems = items.Where(item => ToolPalettePlacement(item.Category.Title).Dock == BlueprintToolDock.Toolbox).ToArray();
+        var view = new ListCollectionView(homeItems);
         if((ToolSearch?.Text.Trim().Length ?? 0)==0 && (ToolPage?.SelectedIndex ?? 0)==0) view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ToolItem.Category)));
         var tool = items.FirstOrDefault(item => item.Tool.Id == active);
         // A transient empty selection during an asset refresh is not a tool change.
@@ -187,11 +189,12 @@ public partial class CastleEditor : UserControl
         try
         {
             ToolList.ItemsSource = view;
-            ToolList.SelectedItem = tool;
+            ToolList.SelectedItem = homeItems.FirstOrDefault(item => item.Tool.Id == active);
+            RefreshToolPalettes(items, active);
         }
         finally { updatingTools = false; }
         if(tool is not null) UpdateSelectedTool(tool);
-        if(ToolEmptyNote is not null) { ToolEmptyNote.Visibility=items.Length==0 ? Visibility.Visible : Visibility.Collapsed; ToolEmptyNote.Text=(ToolSearch?.Text.Length ?? 0)>0 ? "未找到工具。" : (ToolPage?.SelectedIndex ?? 0)==1 ? "在工具上右键，可加入常用。" : "使用绘图工具后会显示在这里。"; }
+        if(ToolEmptyNote is not null) { ToolEmptyNote.Visibility=homeItems.Length==0 ? Visibility.Visible : Visibility.Collapsed; ToolEmptyNote.Text=items.Length > 0 ? "工具已移到画布侧栏或浮动面板。右键绘图工具按钮可恢复默认布局。" : (ToolSearch?.Text.Length ?? 0)>0 ? "未找到工具。" : (ToolPage?.SelectedIndex ?? 0)==1 ? "在工具上右键，可加入常用。" : "使用绘图工具后会显示在这里。"; }
     }
 
     private void SelectDefaultTool()
@@ -205,6 +208,7 @@ public partial class CastleEditor : UserControl
     {
         // A workspace save can rebind the same live document. Keep its view, tool and selection.
         if (ReferenceEquals(document, value)) return;
+        CancelToolPaletteGesture();
         CancelOrderTarget();
         CancelPlacement();
         Map.CancelGesture();
@@ -269,12 +273,8 @@ public partial class CastleEditor : UserControl
         int left = path.IndexOf('['), right = path.IndexOf(']');
         if (left < 0 || right <= left || !int.TryParse(path.AsSpan(left + 1, right - left - 1), out int index) || index < 0)
             return;
-        if (path.StartsWith("tools[", StringComparison.Ordinal) && ToolList.Items.OfType<ToolItem>().FirstOrDefault(item => item.Tool.Id == index) is { } tool)
-        {
-            toolsPane.SetExpanded(true);
-            tool.Category.IsExpanded = true;
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => ToolList.ScrollIntoView(tool)));
-        }
+        if (path.StartsWith("tools[", StringComparison.Ordinal))
+            RevealTool(index);
         else if (path.StartsWith("frames[", StringComparison.Ordinal) && index < steps.Count)
         {
             timelinePane.SetExpanded(true);
@@ -430,6 +430,7 @@ public partial class CastleEditor : UserControl
     {
         UpdatePreviewCursor();
         UpdateSelectionPolicy();
+        Map.SetGuides(document?.Guides ?? [], editorPreferences.ShowGuides);
         Map.SetLayers(ShowArtwork.IsChecked == true, ShowGrid.IsChecked == true, ShowFootprints.IsChecked == true, ShowLabels.IsChecked == true,
             mosques);
         Map.Show(steps, markers, previewIndex, ShowFuture.IsChecked == true, ShowMarkers.IsChecked == true,
@@ -494,7 +495,7 @@ public partial class CastleEditor : UserControl
     private void ToolChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!updatingTools)
-        { UpdateSelectedTool(ToolList.SelectedItem as ToolItem); RememberTool(ToolList.SelectedItem as ToolItem); }
+        { var item = (sender as ListBox)?.SelectedItem as ToolItem; if(item is null) return; UpdateSelectedTool(item); RememberTool(item); SyncToolSelections(); }
     }
 
     private void UpdateSelectedTool(ToolItem? item)
@@ -503,18 +504,14 @@ public partial class CastleEditor : UserControl
         if(orderSelection is not null && item?.Tool.Id!=Map.Tool?.Id) CancelOrderTarget();
         if (pasteDraft is not null && item?.Tool.Id != Map.Tool?.Id && !ResolveBrushDraft())
         {
-            updatingTools = true;
-            try { ToolList.SelectedItem = ToolList.Items.OfType<ToolItem>().FirstOrDefault(tool => tool.Tool.Id == Map.Tool?.Id); }
-            finally { updatingTools = false; }
+            SyncToolSelections();
             return;
         }
         if (brushDraft is { } draft && (item is null || CastleCatalog.BrushType(item.Tool.Id) != draft.Type))
         {
             if (!ResolveBrushDraft())
             {
-                updatingTools = true;
-                try { ToolList.SelectedItem = ToolList.Items.OfType<ToolItem>().FirstOrDefault(tool => tool.Tool.Id == Map.Tool?.Id); }
-                finally { updatingTools = false; }
+                SyncToolSelections();
                 return;
             }
         }
@@ -587,6 +584,7 @@ public partial class CastleEditor : UserControl
         }
         if (document is null || !gesture.Start.IsInterior || Map.Tool is not { } tool)
             return;
+        gesture = SnapCreationGesture(gesture, tool, gesture.Kind == CastleGestureKind.Move);
         if (pasteDraft is not null)
         {
             Run(() => { UpdatePasteTarget(gesture.End); CommitPasteDraft(); });

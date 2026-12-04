@@ -13,14 +13,35 @@ public partial class CastleEditor
     private CastleStepMovePreview? orderPreview;
     private int previewIndex=-1, insertionAnchor=-1;
     private bool suppressFollowSelection;
-    internal bool HasActiveInteraction => orderSelection is not null || HasPlacementDraft || Map.IsDragging;
+    internal bool HasActiveInteraction => HasToolPaletteGesture || orderSelection is not null || HasPlacementDraft || Map.IsDragging;
     private Window? interactionWindow;
-    private void StopInteractionOnDeactivate(object? sender,EventArgs e) { StopPlayback(); CancelOrderTarget(); CancelTimelinePointer(); Map.CancelGesture(); Map.EndSpacePan(); }
+    private bool suppressCanvasRightMenu;
+    private bool CancelCanvasAction()
+    {
+        if (document is null || OperationWindow.IsBusy || !WorkspaceMessageBox.CanInteractWith(Window.GetWindow(this))) return false;
+        // Explicit previews own their context menus; only drawing gestures/tools use right-click cancellation.
+        if (pasteDraft is not null || transformDraft is not null || spatialDraft is not null || orderSelection is not null) return false;
+        if (Map.Tool?.Kind == CastleToolKind.Select && !HasActiveInteraction) return false;
+        StopPlayback(); CancelOrderTarget(); CancelPlacement(); Map.CancelGesture();
+        SelectDefaultTool(); Map.Focus(); return true;
+    }
+    private void StopInteractionOnDeactivate(object? sender,EventArgs e) { StopPlayback(); CancelOrderTarget(); CancelTimelinePointer(); CancelToolPaletteGesture(); Map.CancelGesture(); Map.EndSpacePan(); }
     private void InitializeInteraction()
     {
+        Map.PreviewMouseRightButtonDown += (_, e) =>
+        {
+            suppressCanvasRightMenu = CancelCanvasAction();
+            if (suppressCanvasRightMenu) e.Handled = true;
+        };
+        Map.PreviewMouseRightButtonUp += (_, e) =>
+        {
+            if (!suppressCanvasRightMenu) return;
+            e.Handled = true;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, new Action(() => suppressCanvasRightMenu = false));
+        };
         Loaded+=(_,_)=> { interactionWindow=Window.GetWindow(this); if(interactionWindow is not null) interactionWindow.Deactivated+=StopInteractionOnDeactivate; };
         PreviewKeyUp+=(_,e)=> { if(e.Key==Key.Space) Map.EndSpacePan(); if(orderSelection is not null && e.Key is Key.LeftShift or Key.RightShift) UpdateOrderTargetIndex(orderTargetIndex,false); };
-        Unloaded+=(_,_)=> { if(interactionWindow is not null) interactionWindow.Deactivated-=StopInteractionOnDeactivate; interactionWindow=null; CancelOrderTarget(); CancelTimelinePointer(); Map.CancelGesture(); Map.EndSpacePan(); };
+        Unloaded+=(_,_)=> { if(interactionWindow is not null) interactionWindow.Deactivated-=StopInteractionOnDeactivate; interactionWindow=null; CancelOrderTarget(); CancelTimelinePointer(); CancelToolPaletteGesture(); Map.CancelGesture(); Map.EndSpacePan(); };
         Timeline.MouseMove+=(_,e)=>
         {
             if(orderSelection is null) return;
@@ -47,6 +68,8 @@ public partial class CastleEditor
     private CastleHit GestureHit(CastleGesture gesture) => gesture.StartHit ?? (Map.Tool?.Kind==CastleToolKind.Select ? Map.SelectionHitCell(gesture.Start) : Map.HitTestCell(gesture.Start));
     internal bool HandleInteractionKey(Key key,ModifierKeys modifiers,DependencyObject? source)
     {
+        if (HasToolPaletteGesture) { if (key == Key.Escape) CancelToolPaletteGesture(); return true; }
+        if (HandleBlueprintCommandKey(key, modifiers, source)) return true;
         if(document is null) return false;
         if (ComparisonList.IsKeyboardFocusWithin)
         {

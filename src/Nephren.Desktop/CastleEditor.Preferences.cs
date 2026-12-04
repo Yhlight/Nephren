@@ -20,14 +20,15 @@ public partial class CastleEditor
     };
     internal void SetEditorPreferences(BlueprintEditorPreferences value)
     {
-        value.Validate(); applyingEditorPreferences=true;
+        value.Validate(); CancelToolPaletteGesture(); applyingEditorPreferences=true;
         try
         {
-            editorPreferences=value with { Favorites=value.Favorites?.Distinct().ToArray(),Recent=value.Recent?.Distinct().Take(8).ToArray() };
+            editorPreferences=value with { Favorites=value.Favorites?.Distinct().ToArray(),Recent=value.Recent?.Distinct().Take(8).ToArray(),Shortcuts=BlueprintActionCatalog.CurrentBindings(value.Shortcuts),ToolPalettes=value.ToolPalettes?.ToArray() };
             ToolsColumn.Width=new GridLength(Math.Max(150,value.ToolsWidth)); InspectorColumn.Width=new GridLength(Math.Max(154,value.InspectorWidth));
             TimelineHeight.Height=new GridLength(Math.Max(128,value.TimelineHeight));
             FollowSelection.IsChecked=value.FollowSelection; InspectorTabs.SelectedIndex=value.InspectorTab; ToolPage.SelectedIndex=value.ToolPage;
             SelectionScopeBox.SelectedIndex=(int)value.SelectionScope; RefreshToolList();
+            ShowReferenceGuides.IsChecked=value.ShowGuides; SnapEnabled.IsChecked=value.SnapEnabled; SnapBuildings.IsChecked=value.SnapToBuildings;
         }
         finally { applyingEditorPreferences=false; }
     }
@@ -47,7 +48,7 @@ public partial class CastleEditor
             toolsPane.SetExpanded(false); inspectorPane.SetExpanded(false); timelinePane.SetExpanded(false);
         }
         else { toolsPane.SetExpanded(focusPanes.Tools); inspectorPane.SetExpanded(focusPanes.Inspector); timelinePane.SetExpanded(focusPanes.Timeline); }
-        focusMode=!focusMode; FocusModeChanged?.Invoke(this,focusMode);
+        focusMode=!focusMode; LayoutToolPalettes(); FocusModeChanged?.Invoke(this,focusMode);
     }
     internal void FocusToolSearch() { if(focusMode) ToggleFocusMode(); toolsPane.SetExpanded(true); UpdateLayout(); if(compactToolFilters) ToolFiltersPopup.IsOpen=true; ToolSearch.Focus(); ToolSearch.SelectAll(); }
     private void ToolFiltersChanged(object sender,RoutedEventArgs e) { if(Map is not null && ToolList is not null && ToolSearch is not null && ToolPage is not null && !applyingEditorPreferences) RefreshToolList(); }
@@ -68,15 +69,21 @@ public partial class CastleEditor
     }
     private void InitializeToolMenu()
     {
-        ContextActions.AttachListMenu(ToolList,(menu,row)=>
+        AttachToolMenu(ToolList);
+    }
+    private void AttachToolMenu(ListBox list)
+    {
+        ContextActions.AttachListMenu(list,(menu,row)=>
         {
-            if(!row || ToolList.SelectedItem is not ToolItem item) return;
+            if(!row || list.SelectedItem is not ToolItem item) return;
             bool pinned=(editorPreferences.Favorites ?? []).Contains(item.Tool.Id);
             ContextActions.Add(menu,pinned?"取消收藏":"收藏此工具",(_,_)=>
             {
                 var ids=(editorPreferences.Favorites ?? []).ToList(); if(pinned) ids.Remove(item.Tool.Id); else ids.Add(item.Tool.Id);
                 editorPreferences=editorPreferences with { Favorites=ids.ToArray() }; RefreshToolList();
             });
+            var positions=new MenuItem { Header="工具栏位置 · "+item.Category.Title };
+            PopulateToolPalettePositions(positions,item.Category.Title); menu.Items.Add(positions);
         });
     }
     private void SampleTool(int index)
@@ -84,8 +91,21 @@ public partial class CastleEditor
         if(index<0 || index>=steps.Count || !ResolveBrushDraft()) return;
         int id=steps[index].Type is >=181 and <=186 ? 36 : steps[index].Type;
         if(CastleCatalog.Find(id) is null) return;
+        if(RevealTool(id) is {} tool) { UpdateSelectedTool(tool); RememberTool(tool); SyncToolSelections(); }
+    }
+    private ToolItem? RevealTool(int id)
+    {
         ToolSearch.Text=""; ToolPage.SelectedIndex=0; RefreshToolList();
-        if(ToolList.Items.OfType<ToolItem>().FirstOrDefault(item=>item.Tool.Id==id) is {} tool)
-        { tool.Category.IsExpanded=true; ToolList.SelectedItem=tool; ToolList.ScrollIntoView(tool); }
+        foreach (var list in ToolLists())
+            if(list.Items.OfType<ToolItem>().FirstOrDefault(item=>item.Tool.Id==id) is {} tool)
+            {
+                tool.Category.IsExpanded=true;
+                var placement=ToolPalettePlacement(tool.Category.Title);
+                if(placement.Dock==BlueprintToolDock.Toolbox) toolsPane.SetExpanded(true);
+                else if(placement.Collapsed) SetToolPalettePlacement(placement with { Collapsed=false });
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() => { list.BringIntoView(); list.ScrollIntoView(tool); }));
+                return tool;
+            }
+        return null;
     }
 }

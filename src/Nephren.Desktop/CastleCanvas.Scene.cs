@@ -47,6 +47,7 @@ public sealed partial class CastleCanvas
         }
         return group;
     }
+    private bool HasStepDrawing(int index) => !IsTileLayerType(steps[index].Type) || selected.Contains(index);
 
     private SceneDrawing GetSceneDrawing()
     {
@@ -81,12 +82,14 @@ public sealed partial class CastleCanvas
             while(layers.Phase<next)
             {
                 int index=++layers.Phase;
+                if (!HasStepDrawing(index)) continue;
                 if(showFuture) layers.FutureSteps.Children.RemoveAt(layers.FutureSteps.Children.Count-1);
                 layers.BuiltSteps.Children.Add(SceneStep(index,false));
             }
             while(layers.Phase>next)
             {
                 int index=layers.Phase--;
+                if (!HasStepDrawing(index)) continue;
                 layers.BuiltSteps.Children.RemoveAt(layers.BuiltSteps.Children.Count-1);
                 if(showFuture) layers.FutureSteps.Children.Add(SceneStep(index,true));
             }

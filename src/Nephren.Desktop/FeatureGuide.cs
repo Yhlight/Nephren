@@ -14,6 +14,16 @@ internal static class FeatureGuide
 {
     internal static readonly FeatureCategory[] Categories = [new("all", "全部功能"), new("blueprint", "城堡蓝图"), new("behavior", "属性与行为"), new("workspace", "作品、媒体与恢复")];
     internal static readonly FeatureArticle[] Articles = [
+        new("arrays", "blueprint", "阵列复制与连续放置", "一次生成整排或多排重复布局，或逐个放置同一副本。", "选区内右键 → 阵列复制；粘贴预览中右键 → 连续放置副本。",
+            ["选中建筑、墙格和标记，右键打开阵列复制。", "输入行列数和横纵间距。行列数包含原选区，间距按选区起点计算；正数向右、向下。", "检查画布中的全部副本，点击应用阵列。Ctrl+Z 撤销整批。", "逐个指定落点时，Ctrl+C、Ctrl+V，在粘贴预览中右键启用“连续放置副本”。单击或 Enter 放下一份，随后继续选择下一处落点。", "按 Esc 结束连续放置，保留已放好的副本；结束后每次 Ctrl+Z 撤销一份。", "绘制工具下右键退出建造；粘贴、变换和排序预览中右键打开对应操作菜单。"], "选中一座塔，设置 3 列、2 行、横纵间距各 12 格，保留原塔并新增 5 座塔。"),
+        new("groups", "blueprint", "命名对象组", "把多座建筑、墙组和标记命名为可整体选取的布局。", "选区内右键 → 对象组；画布右键 → 管理对象组与参考线。",
+            ["选择完整步骤与标记，右键对象组 → 将所选对象编组。", "组内对象上右键选择整组，之后可整体移动、复制、变换或锁定。", "在管理窗口中选择、改名、解散或解锁对象组；解散保留所有成员。", "复制、片段及阵列携带完整选中的对象组，新副本形成独立组。保存蓝图时同时保存分组资料。", "局部墙格先拆分为独立步骤，再编组。"], "把城门、两座塔及驻军点编为“东门”，随时选择整组并调整位置。"),
+        new("guides", "blueprint", "参考线、对称轴与吸附", "按参考坐标对齐布局，并把放置位置吸附到附近边缘或中心。", "画布右键 → 管理对象组与参考线；显示设置 → 参考线与吸附。",
+            ["在管理窗口选择水平或垂直方向，输入坐标后添加参考线；勾选对称轴可用金色轴线标记中心。", "开启吸附，可同时吸附参考线及现有建筑的边缘和中心。", "移动、绘制建筑或粘贴时查看吸附指示线；按住 Ctrl 临时自由放置。", "完整选区内右键 → 围绕对称轴镜像，选择轴后检查预览，Enter 应用。", "参考线随蓝图保存，显示及吸附开关随编辑偏好保存。"], "添加 X=50 的垂直对称轴，将左侧布局镜像到右侧，再用水平参考线对齐塔楼。"),
+        new("tool-palettes", "blueprint", "工具栏浮动与吸附", "把常用工具分类放到画布旁边，按自己的操作习惯布置工具栏。", "拖动绘图工具中的分类标题；右键分类标题可直接选择位置。",
+            ["按住分类标题上的拖动柄，将工具栏拖到画布中间后松开，成为浮动面板。", "拖到画布左边缘或右边缘，看到吸附预览后松开；多个工具栏可放在同一侧并滚动查看。", "浮动面板底边上下拖动调整高度，右下角调整宽度和高度；减号收起，回转箭头放回工具列表，也可直接拖回左侧工具列表。", "搜索、常用和最近筛选同时作用于所有工具栏；当前绘图工具在各面板间保持同步。", "拖动中按 Esc 取消。右键顶部“绘图工具”按钮可恢复默认布局。布局会随编辑偏好保存，在主窗口和独立窗口之间保留。"], "把“城堡”吸附到右侧，把“墙体与地面”浮动在左上角，绘图时直接切换工具。"),
+        new("commands", "blueprint", "命令搜索与自定义快捷键", "按名称查找当前可用操作，为常用工具设置顺手的按键。", "画布右键 → 搜索蓝图命令；默认 Ctrl+Shift+P。",
+            ["在画布空闲时打开命令搜索，输入操作或建筑名称。", "选择结果后按 Enter 执行。选区内打开会包含选区操作。", "点击快捷键设置，选择操作，在按键框按下新组合，点击绑定此键，再保存。", "重复键位会显示对应冲突操作；可取消绑定，或恢复单项和全部默认。", "底部快捷键入口与 Shift+F1 展示当前生效键位。"], "为高墙工具绑定 Ctrl+Alt+W，以后直接按键切换工具；文本输入框继续用于文字编辑。"),
         new("blueprint-comparison", "blueprint", "蓝图修改前后对照", "定位最近保存之后的建筑、墙组和施工顺序变化。", "对象属性 → 与已保存版本对照。",
             ["首次保存蓝图后，开启“与已保存版本对照”。", "选择新增、删除、移动、施工顺序、墙组或其他设置筛选。", "点击改动记录定位：红虚线显示原位置，实线显示新位置，移动用连线标记。", "保存后以新保存版本继续对照，撤销和重做同步更新列表。"], "插入一步只显示新增对象；墙组拆分显示墙组变化，方便检查整理结果。"),
         new("selection", "blueprint", "选择范围与重叠对象", "从建筑、墙体和驻军标记中选出真正需要编辑的对象。", "绘图工具上方的选择范围；画布重叠处右键 → 选择此处对象。",
@@ -61,6 +71,12 @@ internal static class FeatureGuide
         new("images", "blueprint", "蓝图与阶段图片导出", "生成用于分享、说明或施工对比的 PNG 图片。", "蓝图顶部“导出预览图”或 Ctrl+Shift+E；阶段页 → 阶段与书签 → 导出全部阶段预览图。",
             ["普通导出选择完整蓝图或当前画面，并设置输出大小。", "导出沿用画布图层设置，可先调整名称、步号和标记显示。", "阶段图片先创建阶段，再导出阶段序列到一个新目录。", "阶段末图片累计显示到阶段末；阶段统计计算该阶段区间。"],
             "分别导出“基础完成”“外墙完成”“塔楼完成”的阶段图。"),
+        new("behavior-presets", "behavior", "行为预设", "保存常用的一组行为参数，在其他行为中复用。", "属性与行为顶部 → 行为预设…；领主库右键 → 行为预设与批量应用…。",
+            ["打开需要复用的行为，完成当前参数输入，再点击“行为预设…”。", "点击“从当前行为创建…”，输入名称，切换分类并勾选要保存的参数。可用“选中此分类”批选，也可跨分类组合参数。", "点击“保存预设”。选择已有预设后，对照“当前值”和“预设值”，勾选本次要应用的参数。", "点击“应用所选参数”，修改进入当前作品。关闭预设窗口后，Ctrl+Z 可一次撤销本次应用；“保存全部”写回作品。", "预设列表右键可改名、导出或删除；“导入预设…”读取分享的 .nephren-behavior 文件。", "复用范围由参数勾选决定，数组参数保留槽位顺序。点击“批量应用…”可把本次勾选的参数应用到其他领主。"],
+            "把金币储备和农场上限保存为“经济开局”。应用到另一份行为时，仅勾选金币储备，即可单独复用这一项。"),
+        new("behavior-batch", "behavior", "跨领主批量应用与恢复", "把选好的预设参数一次应用到多份行为文件，并保留批量备份。", "行为预设窗口 → 批量应用…；恢复既有记录：行为预设窗口 → 批量记录…。",
+            ["选择预设，勾选本次要复用的参数，点击“批量应用…”。", "按领主名和行为文件名勾选目标。同一领主的多份行为可分别选择；当前正在编辑的领主在行为页直接应用预设。", "点击“预览所选文件”，逐项查看文件、参数、当前值和应用值。更改目标后重新预览。", "点击“应用所示更改”，写入所选行为文件，同时保存批量备份。", "撤销批量应用时，打开“批量记录…”，选择记录，点击“预览撤销所选批量记录”，核对后点击“应用所示更改”。", "批量恢复还原记录中各行为文件的完整原版本。同一文件连续应用多次时，按最近到较早的记录逐次恢复。", "恢复记录涉及当前作品时，先关闭或切换该作品，再进入批量记录恢复。"],
+            "选择三位领主各自的一份行为，把基础金币储备统一设为预设值。需要回退时，在批量记录中恢复这三份原文件。"),
         new("comparison", "behavior", "行为比较与差异筛选", "查找当前行为与另一份配置之间的差异。", "属性与行为 → 比较文件；搜索栏的“仅差异”。",
             ["选择用于比较的行为文件。", "切换“仅差异”，按分类检查变化字段。", "搜索中文、英文或字段名，定位需要调整的参数。"],
             "将自己的配置与原版领主比较，检查经济和招募策略改动。"),
@@ -96,6 +112,23 @@ internal static class FeatureGuide
         var dialog = new FeatureGuideWindow(CategoryFor(page));
         if (owner?.IsVisible == true) dialog.Owner = owner;
         dialog.ShowDialog();
+    }
+    internal static void ShowArticle(Window? owner, string id)
+    {
+        if (OperationWindow.IsBusy) return;
+        var article = Articles.Single(item => item.Id == id);
+        var dialog = new FeatureGuideWindow(article.Category);
+        dialog.SelectArticle(id);
+        if (owner?.IsVisible == true) dialog.Owner = owner;
+        dialog.ShowDialog();
+    }
+    internal static void AttachHelp(Window window, Button accept, string id, string page)
+    {
+        var help = new Button { Content = "功能说明", Margin = new Thickness(0, 0, 8, 0), ToolTip = "查看本功能的入口、操作步骤与示例（F1）", Style = (Style)Application.Current.FindResource("QuietButton") };
+        help.Click += (_, _) => ShowArticle(window, id);
+        ((Panel)accept.Parent).Children.Insert(0, help);
+        window.PreviewKeyDown += (_, e) => { if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; ShowArticle(window, id); } };
+        ShortcutReference.BindHelp(window, page);
     }
 }
 
@@ -164,6 +197,13 @@ internal sealed class FeatureGuideView : UserControl
         ReadArticle();
     }
 
+    internal void SelectArticle(string id)
+    {
+        var item = FeatureGuide.Articles.Single(article => article.Id == id);
+        search.Clear(); category.SelectedItem = FeatureGuide.Categories.Single(entry => entry.Id == item.Category);
+        topics.SelectedItem = topics.Items.OfType<FeatureArticle>().Single(article => article.Id == id);
+        topics.ScrollIntoView(topics.SelectedItem);
+    }
     private void ReadArticle()
     {
         article.Children.Clear();
@@ -187,6 +227,8 @@ internal sealed class FeatureGuideView : UserControl
 
 internal sealed class FeatureGuideWindow : EditorDialog
 {
+    private readonly FeatureGuideView guide;
+    internal void SelectArticle(string id) => guide.SelectArticle(id);
     internal FeatureGuideWindow(string category = "all") : base("功能说明", 930)
     {
         SizeToContent = SizeToContent.Manual; ResizeMode = ResizeMode.CanResize;
@@ -195,7 +237,7 @@ internal sealed class FeatureGuideWindow : EditorDialog
         var layout = new Grid(); ((Border)Content).Child = layout; ((Border)Content).Background = (Brush)FindResource("Background");
         layout.RowDefinitions.Add(new() { Height = GridLength.Auto }); layout.RowDefinitions.Add(new()); layout.RowDefinitions.Add(new() { Height = GridLength.Auto });
         layout.Children.Add(new TextBlock { Text = "功能说明", Style = (Style)FindResource("Heading"), Margin = new Thickness(0, 0, 0, 8) });
-        var guide = new FeatureGuideView(category); Grid.SetRow(guide, 1); layout.Children.Add(guide);
+        guide = new FeatureGuideView(category); Grid.SetRow(guide, 1); layout.Children.Add(guide);
         var close = new Button { Content = "关闭", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
         close.Click += (_, _) => Close(); Grid.SetRow(close, 2); layout.Children.Add(close);
     }

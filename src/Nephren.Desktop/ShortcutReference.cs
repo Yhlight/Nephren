@@ -28,12 +28,18 @@ internal static class ShortcutReference
         new("library", "文件列表", "Enter / 双击", "打开所选文件", "焦点在左侧文件与模板列表。"),
         new("library", "文件列表", "F2 / Delete", "重命名 / 移除所选文件", "焦点在左侧文件列表。"),
         new("library", "查找", "Ctrl+F", "搜索领主", "主窗口中，当前页面没有专用搜索时。"),
+        new("library", "行为预设", "领主库右键 → 行为预设与批量应用…", "打开行为预设与批量记录", "选择预设参数后批量应用，或通过批量记录预览恢复。"),
         new("overview", "行为与城堡", "Enter / 双击", "打开所选行为或蓝图", "焦点在总览的文件列表。"),
         new("overview", "行为与城堡", "F2", "重命名所选文件", "焦点在总览的文件列表。"),
         new("overview", "行为与城堡", "Delete", "移除所选文件", "焦点在总览的文件列表。"),
         new("overview", "查找", "Ctrl+F", "搜索领主", "展开左侧领主库并聚焦搜索框。"),
         new("behavior", "参数编辑", "Ctrl+F", "搜索行为字段", "按中文、英文或字段名查找。"),
         new("behavior", "参数编辑", "Enter", "应用当前参数输入", "焦点在参数或媒体的文本框、滑块、已收起的下拉框内。"),
+        new("behavior", "行为预设", "行为预设… → 从当前行为创建…", "保存选定参数为预设", "按分类勾选要保存的参数；预设列表右键可改名、导出和删除。"),
+        new("behavior", "行为预设", "行为预设… → 应用所选参数", "应用行为预设", "对照当前值和预设值后应用勾选项；关闭窗口后 Ctrl+Z 撤销，保存全部写回作品。"),
+        new("behavior", "批量应用", "行为预设… → 批量应用…", "跨领主应用预设参数", "勾选目标行为文件并预览差异，再应用所示更改；自动保留批量备份。"),
+        new("behavior", "批量应用", "批量记录… → 预览撤销所选批量记录", "恢复批量应用前的行为", "核对后应用所示更改，还原记录中的完整原文件。"),
+        new("behavior", "预设窗口帮助", "F1 / Shift+F1", "查看当前功能说明 / 操作参考", "行为预设、保存行为预设和批量应用窗口。"),
         new("blueprint", "选择", "单击", "选择对象所属的施工步骤", "默认选择完整步骤；开启“局部墙格”后只选墙组的点击格子。选择范围和锁定决定哪些对象可选。"),
         new("blueprint", "选择", "拖动空白或未选对象", "框选对象", "使用“选择”工具；拖动已选对象则移动整个选区。"),
         new("blueprint", "选择", "Shift+拖动", "强制框选", "使用“选择”工具，可从已选对象上开始框选。"),
@@ -47,7 +53,12 @@ internal static class ShortcutReference
         new("blueprint", "视角", "Shift+单击“适应画布”", "显示整个可编辑区域", "显示原版蓝图的完整可编辑网格。"),
         new("blueprint", "视角", "Tab", "进入 / 退出专注画布", "焦点在画布；临时收起工具、属性和时间轴。"),
         new("blueprint", "工具与编辑", "Ctrl+F", "搜索绘图工具", "搜索名称、类型编号或常见别名。"),
+        new("blueprint", "工具栏布局", "拖动工具分类标题", "浮动或吸附工具栏", "拖入画布浮动，靠近画布左右边缘吸附，拖回工具列表归位。右键标题可直接选择位置。"),
+        new("blueprint", "工具栏布局", "Esc / 右键绘图工具按钮", "取消布局拖动 / 恢复默认布局", "拖动中按 Esc 取消；右键顶部绘图工具按钮，选择恢复默认工具布局。"),
         new("blueprint", "工具与编辑", "Ctrl+C / Ctrl+V", "复制 / 粘贴选区", "复制当前模式选中的步骤、局部墙格和标记；文本框内仍为复制粘贴文本。"),
+        new("blueprint", "工具与编辑", "右键（绘制工具）", "取消建造并返回选择工具", "使用建筑、墙体、驻军等绘制工具时。"),
+        new("blueprint", "工具与编辑", "右键（粘贴或变换预览）", "打开当前预览的操作菜单", "保留预览，可确认、取消或变换；排序预览也使用自身菜单。"),
+        new("blueprint", "工具与编辑", "粘贴预览右键 → 连续放置副本", "连续放置同一选区", "单击或 Enter 放下一份，继续选择落点；Esc 结束后，Ctrl+Z 逐份撤销。"),
         new("blueprint", "工具与编辑", "勾选“局部墙格”后 Shift+拖动", "选择墙组中的部分格子", "先使用“选择”工具；在高亮选区内右键拆分，拖动选区移动，Delete 删除；Enter 应用、Esc 取消。时间轴仍整步选择。"),
         new("blueprint", "工具与编辑", "Alt+拖动", "临时测量格距", "选择工具空闲时，按住 Alt 和鼠标左键拖动；拖动期间显示横纵格数及直线距离，松开结束。"),
         new("blueprint", "工具与编辑", "画布右键 → 布局与局部编辑", "拆分、对齐和等距排列", "关闭“局部墙格”，用 Ctrl+单击选中至少两个完整步骤后对齐；等距需要至少三个对象并固定两端。在画布选区内右键操作，Enter 应用、Esc 取消。"),
@@ -98,9 +109,27 @@ internal static class ShortcutReference
     internal static void Show(Window? owner, string page)
     {
         if (OperationWindow.IsBusy) return;
-        var dialog = new ShortcutWindow(page);
+        IReadOnlyDictionary<string, string>? bindings = null;
+        for (var current = owner; current is not null; current = current.Owner)
+        {
+            if (current is MainWindow main) { bindings = main.CurrentBlueprintShortcuts; break; }
+            if (current is BlueprintWindow blueprint) { bindings = blueprint.BlueprintShortcuts; break; }
+        }
+        var dialog = new ShortcutWindow(page, bindings);
         if (owner?.IsVisible == true) dialog.Owner = owner;
         dialog.ShowDialog();
+    }
+    internal static IEnumerable<ShortcutEntry> EffectiveQuery(string page, string search, IReadOnlyDictionary<string, string>? bindings)
+    {
+        var actions = BlueprintActionCatalog.Actions.Where(action => !action.Id.StartsWith("tool.") || BlueprintActionCatalog.Binding(action, bindings).Length > 0).ToArray();
+        var replaced = actions.Where(action => action.Keys.Length > 0).Select(action => action.Keys).ToHashSet();
+        var entries = Entries.Where(entry => entry.Page != "blueprint" || !replaced.Contains(entry.Keys) && entry.Keys != "Ctrl+C / Ctrl+V")
+            .Concat(actions.Select(action => new ShortcutEntry("blueprint", "蓝图命令与键位", BlueprintActionCatalog.Binding(action, bindings) is { Length: > 0 } value ? value : "未绑定 · 命令搜索", action.Name,
+                "画布空闲时；在命令搜索的“快捷键设置”中修改。")));
+        bool common = page is "library" or "overview" or "behavior" or "blueprint" or "assets";
+        string[] words = search.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return entries.Where(entry => (page == "all" || entry.Page == page || common && entry.Page == "common") &&
+            words.All(word => $"{entry.Keys} {entry.Action} {entry.Context} {entry.Group}".Contains(word, StringComparison.OrdinalIgnoreCase))).OrderBy(entry => common && entry.Page != page ? 1 : 0);
     }
     internal static void BindHelp(Window window, string page) => window.PreviewKeyDown += (_, e) =>
     {
@@ -116,9 +145,12 @@ internal sealed class ShortcutWindow : EditorDialog
     private readonly ScrollViewer scroll;
     private readonly StackPanel rows = new();
     private readonly TextBlock count = new();
+    private readonly IReadOnlyDictionary<string, string>? bindings;
 
-    internal ShortcutWindow(string currentPage) : base("快捷键", 800)
+    internal ShortcutWindow(string currentPage) : this(currentPage, null) { }
+    internal ShortcutWindow(string currentPage, IReadOnlyDictionary<string, string>? bindings) : base("快捷键", 800)
     {
+        this.bindings = bindings;
         SizeToContent = SizeToContent.Manual; ResizeMode = ResizeMode.CanResize;
         Width = Math.Min(800, SystemParameters.WorkArea.Width); Height = Math.Min(700, SystemParameters.WorkArea.Height);
         MinWidth = Math.Min(540, Width); MinHeight = Math.Min(360, Height);
@@ -153,7 +185,7 @@ internal sealed class ShortcutWindow : EditorDialog
     private void Refresh()
     {
         rows.Children.Clear();
-        var entries = ShortcutReference.Query(((ShortcutPage)page.SelectedItem).Id, search.Text).ToArray();
+        var entries = ShortcutReference.EffectiveQuery(((ShortcutPage)page.SelectedItem).Id, search.Text, bindings).ToArray();
         foreach (var group in entries.GroupBy(entry => (entry.Page, entry.Group)))
         {
             rows.Children.Add(new TextBlock { Text = ShortcutReference.Pages.Single(item => item.Id == group.Key.Page).Title + " · " + group.Key.Group,

@@ -77,6 +77,7 @@ public partial class MainWindow : Window
         CastlePane.SetDisplayOptions(settings.BlueprintDisplay ?? new());
         CastlePane.SetEditorPreferences(settings.BlueprintEditor ?? new());
         CastlePane.SetFragmentLibrary(new CastleFragmentLibrary(Path.Combine(Path.GetDirectoryName(settingsPath)!, "blueprint-fragments")));
+        LordPane.PresetsRequested += (_, _) => Run(ShowBehaviorPresets);
         LibraryList.ContextMenu = new ContextMenu();
         LibraryFiles.ContextMenu = new ContextMenu();
         libraryPane = new WorkspacePane(LibraryToggle, LibraryPane, LibrarySplitter, "领主库", LibraryColumn, LibrarySplitterColumn);
