@@ -195,6 +195,18 @@ public sealed partial class LordWorkspaceSession : IDisposable
         return document;
     }
 
+    public CastleComparisonSnapshot? SavedCastleComparison(string path)
+    {
+        string relative = RelativePath(path);
+        var current = Current.Files.FirstOrDefault(file => file.Path.Equals(relative, StringComparison.OrdinalIgnoreCase));
+        var saved = baseline.FirstOrDefault(file => file.Id == current?.Id);
+        if (saved is null) return null;
+        var document = CastleDocument.Parse(Current.ReadText(saved));
+        var companion = baseline.FirstOrDefault(file => file.Path.Equals(CastleDocument.CompanionPath(saved.Path), StringComparison.OrdinalIgnoreCase));
+        if (companion is not null) document.AttachCompanion(Current.ReadText(companion));
+        return document.CaptureComparison();
+    }
+
     private void DocumentChanged(object? sender, EventArgs e)
     {
         if (restoring || sender is not GameDocument document || !documentIds.TryGetValue(document, out Guid id)) return;

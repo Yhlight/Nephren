@@ -31,30 +31,36 @@ public partial class MainWindow
         }
         var menu = LibraryList.ContextMenu;
         menu.Items.Clear();
+        bool hasRow = ContextActions.HasRowContext(LibraryList, e);
         if (recoveryMode)
         {
-            ContextActions.Add(menu, "恢复到工作区", (_, _) => Run(RestoreSelectedLord), SelectedEntry?.Archive is not null);
+            if (hasRow && SelectedEntry?.Archive is not null) ContextActions.Add(menu, "恢复到工作区", (_, _) => Run(RestoreSelectedLord));
             ContextActions.Add(menu, "返回领主库", (_, _) => Run(() => SetRecoveryMode(false)));
             return;
         }
-        var entry = SelectedEntry;
-        ContextActions.Add(menu, "打开领主", async (_, _) =>
+        var entry = hasRow ? SelectedEntry : null;
+        if (entry is null)
         {
-            if (entry is not null)
-                await OpenLibraryLord(entry);
-        }, entry is not null);
-        ContextActions.Add(menu, "新建领主…", NewLordClick);
-        ContextActions.Add(menu, "克隆领主…", CloneCustomClick, entry?.Local?.IsCustom == true);
-        ContextActions.Add(menu, "领主重命名…", RenameSelectedLordClick, entry?.Local?.IsCustom == true);
-        ContextActions.Add(menu, "制作或编辑头像…", SelectedAvatarClick, entry?.Local?.IsCustom == true);
-        ContextActions.Add(menu, "管理语音与媒体…", SelectedMediaClick, entry?.Local?.IsCustom == true);
-        ContextActions.Add(menu, "打开领主目录", OpenLordFolderClick, entry?.Local is not null);
-        menu.Items.Add(new Separator());
-        ContextActions.Add(menu, "导入领主 ZIP…", ImportBundleClick);
-        ContextActions.Add(menu, "导出所选领主 ZIP…", ExportBundleClick, entry?.Local?.IsCustom == true);
-        menu.Items.Add(new Separator());
-        ContextActions.Add(menu, "删除领主…", DeleteLordClick, entry?.Local?.IsCustom == true);
-        ContextActions.Add(menu, "恢复已删除领主…", RestoreLordClick);
+            ContextActions.Add(menu, "新建领主…", NewLordClick);
+            ContextActions.Add(menu, "导入领主 ZIP…", ImportBundleClick);
+            ContextActions.Add(menu, "刷新领主库", RefreshClick);
+            return;
+        }
+        ContextActions.Add(menu, "打开领主", async (_, _) => await OpenLibraryLord(entry));
+        if (entry.Local?.IsCustom == true)
+        {
+            ContextActions.Add(menu, "克隆领主…", CloneCustomClick);
+            ContextActions.Add(menu, "领主重命名…", RenameSelectedLordClick);
+            ContextActions.Add(menu, "制作或编辑头像…", SelectedAvatarClick);
+            ContextActions.Add(menu, "管理语音与媒体…", SelectedMediaClick);
+            ContextActions.Add(menu, "导出所选领主 ZIP…", ExportBundleClick);
+        }
+        if (entry.Local is not null) ContextActions.Add(menu, "打开领主目录", OpenLordFolderClick);
+        if (entry.Local?.IsCustom == true)
+        {
+            menu.Items.Add(new Separator());
+            ContextActions.Add(menu, "删除领主…", DeleteLordClick);
+        }
     }
 
     private void LibraryFileContextOpening(object sender, ContextMenuEventArgs e)
@@ -62,7 +68,7 @@ public partial class MainWindow
         var menu = LibraryFiles.ContextMenu;
         menu.Items.Clear();
         var file = LibraryFiles.SelectedItem as LibraryFile;
-        if (loading || file is null)
+        if (loading || file is null || !ContextActions.HasRowContext(LibraryFiles, e))
         {
             e.Handled = true;
             return;

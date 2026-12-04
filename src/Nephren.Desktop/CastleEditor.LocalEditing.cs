@@ -139,19 +139,26 @@ public partial class CastleEditor
     }
     private void AddLayoutMenu(ContextMenu menu)
     {
+        bool layout = selection.Count >= 2 && partialCells.Count == 0 && selectedMarkers.Count == 0;
+        if (partialCells.Count == 0 && !layout) return;
         var root = new MenuItem { Header = "布局与局部编辑" }; menu.Items.Add(root);
-        var split = new MenuItem { Header = "将局部格子拆分为独立步骤…", IsEnabled = partialCells.Count > 0, ToolTip = "将选中的格子从原墙组取出，保留剩余格子和施工暂停；Enter 确认预览。" };
-        split.Click += (_, _) => Run(() => BeginSpatial(CastleSelectionEdit.Split)); root.Items.Add(split);
-        root.Items.Add(new Separator());
+        if (partialCells.Count > 0)
+        {
+            string? problem = LockedSelectionProblem(selection, selectedMarkers);
+            var split = new MenuItem { Header = "将局部格子拆分为独立步骤…", IsEnabled = problem is null, ToolTip = problem ?? "将选中的格子从原墙组取出，保留剩余格子和施工暂停；Enter 确认预览。" };
+            ToolTipService.SetShowOnDisabled(split, true);
+            split.Click += (_, _) => Run(() => BeginSpatial(CastleSelectionEdit.Split)); root.Items.Add(split);
+        }
+        if (!layout) return;
         foreach (var (name, operation) in new[] { ("左对齐", CastleAlignment.Left), ("右对齐", CastleAlignment.Right), ("顶端对齐", CastleAlignment.Top), ("底端对齐", CastleAlignment.Bottom),
             ("水平居中", CastleAlignment.HorizontalCenter), ("垂直居中", CastleAlignment.VerticalCenter), ("水平等距", CastleAlignment.HorizontalSpacing), ("垂直等距", CastleAlignment.VerticalSpacing) })
         {
-            var item = new MenuItem { Header = name + "…", IsEnabled = selection.Count >= 2 && partialCells.Count == 0 && selectedMarkers.Count == 0,
-                ToolTip = "完整步骤按占地外框排列；等距需要至少三个步骤并固定两端。Enter 应用，Esc 取消。" };
+            if (selection.Count < 3 && operation is CastleAlignment.HorizontalSpacing or CastleAlignment.VerticalSpacing) continue;
+            string? problem = LockedSelectionProblem(selection, selectedMarkers);
+            var item = new MenuItem { Header = name + "…", IsEnabled = problem is null,
+                ToolTip = problem ?? "完整步骤按占地外框排列；等距需要至少三个步骤并固定两端。Enter 应用，Esc 取消。" };
             ToolTipService.SetShowOnDisabled(item, true);
             item.Click += (_, _) => Run(() => BeginSpatial(CastleSelectionEdit.Move, layout: operation)); root.Items.Add(item);
         }
-        root.Items.Add(new Separator());
-        root.Items.Add(new MenuItem { Header = "Alt＋拖动：测量格距", IsEnabled = false, ToolTip = "显示横纵格数及直线距离，不表示单位行走路径。" });
     }
 }

@@ -4,7 +4,7 @@ using System.Windows.Input;
 
 namespace Nephren.Desktop;
 
-internal enum BlueprintCommand { Undo, Redo, New, Open, Save, SaveCopy, Check, ShowMain, Dock, Help, Shortcuts }
+internal enum BlueprintCommand { Undo, Redo, New, Open, Save, SaveCopy, Check, ShowMain, Dock, Help, Shortcuts, FeatureGuide }
 
 public partial class BlueprintWindow : Window
 {
@@ -87,4 +87,5 @@ public partial class BlueprintWindow : Window
     private void ShowMainClick(object sender, RoutedEventArgs e) => Command?.Invoke(this, BlueprintCommand.ShowMain);
     private void FullscreenClick(object sender, RoutedEventArgs e) => SetFullscreen(!IsFullscreen);
     private void ShortcutsClick(object sender, RoutedEventArgs e) => Command?.Invoke(this, BlueprintCommand.Shortcuts);
+    private void FeatureGuideClick(object sender, RoutedEventArgs e) => Command?.Invoke(this, BlueprintCommand.FeatureGuide);
 }

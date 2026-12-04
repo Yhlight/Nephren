@@ -30,11 +30,13 @@ internal static partial class DesktopRegression
         var order=Item("施工顺序"); order.Items.OfType<MenuItem>().Single(item=>Equals(item.Header,"下移一位")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert(document.Steps[2].Type==110 && document.Steps[3].Type==25,"Right-click sorting did not move the selected block."); document.Undo();
         var insertion=(ComboBox)Field(editor,"InsertionMode")!;
-        Assert(insertion.ToolTip is string tip && tip.Contains("新建筑") && tip.Contains("已有步骤"),"Insertion mode does not explain which operations it affects.");
+        Assert(insertion.ToolTip is string tip && tip.Contains("新建筑") && tip.Contains("插入"),"Insertion mode does not explain which operations it affects.");
         foreach (var option in insertion.Items.OfType<ComboBoxItem>()) Assert(option.ToolTip is string { Length: >10 },"Insertion options lack distinct descriptions.");
         foreach(string name in new[] {"ShowGrid","ShowFootprints","ShowLabels","ShowStepNumbers","ShowFuture","ShowMarkers","MarkerScale","HoverScale","ConfirmBrush"})
             Assert(((FrameworkElement)Field(editor,name)!).ToolTip is not null,"Missing blueprint option explanation: "+name);
-        Open(); Item("新内容插入位置").Items.OfType<MenuItem>().Single(item=>Equals(item.Header,"序列末尾")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Open(); Assert(!map.ContextMenu.Items.OfType<MenuItem>().Any(item=>Equals(item.Header,"新内容插入位置")),"Object menu includes unrelated insertion settings.");
+        Call(editor,"BuildMapContextMenu",null,false);
+        Item("新内容插入位置").Items.OfType<MenuItem>().Single(item=>Equals(item.Header,"序列末尾")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert(insertion.SelectedIndex==1,"Context insertion preference is not synchronized with the inspector.");
         string original=document.ToJson(); Call(editor,"BeginPasteFragment",CastleFragment.Parse(CopyWall())); Open();
         Assert(map.ContextMenu.Items.OfType<MenuItem>().Any(item=>Equals(item.Header,"取消预览")) && !map.ContextMenu.Items.OfType<MenuItem>().Any(item=>Equals(item.Header,"删除所选步骤与标记")),"Placement menu exposes edits to the underlying source.");

@@ -1,0 +1,898 @@
+{
+  "gameVersion": "V2.8.2 / Steam Build 24816905",
+  "managedSha256": "BC8B6A395F01D48557DB413600C8DD8D1FDFD3ABDF97BFBBB68A3C56B04FD789",
+  "nativeSha256": "FBCB93195FC7EFCA9BDAC5204852EFDD76F9818F59A6711750D77C9CEF2831E2",
+  "verification": "pinned binary instruction checks and arithmetic boundary cases",
+  "checks": [
+    {
+      "rva": "0xc8d28",
+      "bytes": "8b02428d04404103c1"
+    },
+    {
+      "rva": "0xc8d35",
+      "bytes": "8bc883e103890a"
+    },
+    {
+      "rva": "0xc8d4a",
+      "bytes": "03c2"
+    },
+    {
+      "rva": "0xc8d4f",
+      "bytes": "c1f802"
+    },
+    {
+      "rva": "0x6f908",
+      "bytes": "6683fe2e"
+    },
+    {
+      "rva": "0x6cda8",
+      "bytes": "458d4101"
+    }
+  ],
+  "managedReferences": [
+    "Enums.eStructToMapperLookUp STRUCT_WATERPOT=70 -> MAPPER_WATERPOT=342",
+    "GameData.game_data_txt[350:355]",
+    "HUD_Main.UpdateRollover: structures 110..113 use bld_tiles_built; moat structure 168 has no material charge"
+  ],
+  "additions": [
+    {
+      "Type": 25,
+      "Structure": 111,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 26,
+      "Structure": 112,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 35,
+      "Structure": 112,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 46,
+      "Structure": 110,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 4,
+      "Unit": "格"
+    },
+    {
+      "Type": 181,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 182,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 183,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 184,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 185,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 186,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 106,
+      "Structure": 168,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 1,
+      "Unit": "格"
+    },
+    {
+      "Type": 342,
+      "Structure": 70,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        60
+      ],
+      "UnitQuantity": 1,
+      "Unit": "次"
+    }
+  ],
+  "cases": [
+    {
+      "carry": 0,
+      "high": 0,
+      "low": 0,
+      "charged": 0,
+      "remainder": 0
+    },
+    {
+      "carry": 0,
+      "high": 0,
+      "low": 1,
+      "charged": 0,
+      "remainder": 1
+    },
+    {
+      "carry": 0,
+      "high": 0,
+      "low": 3,
+      "charged": 0,
+      "remainder": 3
+    },
+    {
+      "carry": 0,
+      "high": 0,
+      "low": 4,
+      "charged": 1,
+      "remainder": 0
+    },
+    {
+      "carry": 0,
+      "high": 0,
+      "low": 9,
+      "charged": 2,
+      "remainder": 1
+    },
+    {
+      "carry": 0,
+      "high": 1,
+      "low": 0,
+      "charged": 0,
+      "remainder": 2
+    },
+    {
+      "carry": 0,
+      "high": 1,
+      "low": 1,
+      "charged": 0,
+      "remainder": 3
+    },
+    {
+      "carry": 0,
+      "high": 1,
+      "low": 3,
+      "charged": 1,
+      "remainder": 1
+    },
+    {
+      "carry": 0,
+      "high": 1,
+      "low": 4,
+      "charged": 1,
+      "remainder": 2
+    },
+    {
+      "carry": 0,
+      "high": 1,
+      "low": 9,
+      "charged": 2,
+      "remainder": 3
+    },
+    {
+      "carry": 0,
+      "high": 2,
+      "low": 0,
+      "charged": 1,
+      "remainder": 0
+    },
+    {
+      "carry": 0,
+      "high": 2,
+      "low": 1,
+      "charged": 1,
+      "remainder": 1
+    },
+    {
+      "carry": 0,
+      "high": 2,
+      "low": 3,
+      "charged": 1,
+      "remainder": 3
+    },
+    {
+      "carry": 0,
+      "high": 2,
+      "low": 4,
+      "charged": 2,
+      "remainder": 0
+    },
+    {
+      "carry": 0,
+      "high": 2,
+      "low": 9,
+      "charged": 3,
+      "remainder": 1
+    },
+    {
+      "carry": 0,
+      "high": 3,
+      "low": 0,
+      "charged": 1,
+      "remainder": 2
+    },
+    {
+      "carry": 0,
+      "high": 3,
+      "low": 1,
+      "charged": 1,
+      "remainder": 3
+    },
+    {
+      "carry": 0,
+      "high": 3,
+      "low": 3,
+      "charged": 2,
+      "remainder": 1
+    },
+    {
+      "carry": 0,
+      "high": 3,
+      "low": 4,
+      "charged": 2,
+      "remainder": 2
+    },
+    {
+      "carry": 0,
+      "high": 3,
+      "low": 9,
+      "charged": 3,
+      "remainder": 3
+    },
+    {
+      "carry": 0,
+      "high": 7,
+      "low": 0,
+      "charged": 3,
+      "remainder": 2
+    },
+    {
+      "carry": 0,
+      "high": 7,
+      "low": 1,
+      "charged": 3,
+      "remainder": 3
+    },
+    {
+      "carry": 0,
+      "high": 7,
+      "low": 3,
+      "charged": 4,
+      "remainder": 1
+    },
+    {
+      "carry": 0,
+      "high": 7,
+      "low": 4,
+      "charged": 4,
+      "remainder": 2
+    },
+    {
+      "carry": 0,
+      "high": 7,
+      "low": 9,
+      "charged": 5,
+      "remainder": 3
+    },
+    {
+      "carry": 1,
+      "high": 0,
+      "low": 0,
+      "charged": 0,
+      "remainder": 1
+    },
+    {
+      "carry": 1,
+      "high": 0,
+      "low": 1,
+      "charged": 0,
+      "remainder": 2
+    },
+    {
+      "carry": 1,
+      "high": 0,
+      "low": 3,
+      "charged": 1,
+      "remainder": 0
+    },
+    {
+      "carry": 1,
+      "high": 0,
+      "low": 4,
+      "charged": 1,
+      "remainder": 1
+    },
+    {
+      "carry": 1,
+      "high": 0,
+      "low": 9,
+      "charged": 2,
+      "remainder": 2
+    },
+    {
+      "carry": 1,
+      "high": 1,
+      "low": 0,
+      "charged": 0,
+      "remainder": 3
+    },
+    {
+      "carry": 1,
+      "high": 1,
+      "low": 1,
+      "charged": 1,
+      "remainder": 0
+    },
+    {
+      "carry": 1,
+      "high": 1,
+      "low": 3,
+      "charged": 1,
+      "remainder": 2
+    },
+    {
+      "carry": 1,
+      "high": 1,
+      "low": 4,
+      "charged": 1,
+      "remainder": 3
+    },
+    {
+      "carry": 1,
+      "high": 1,
+      "low": 9,
+      "charged": 3,
+      "remainder": 0
+    },
+    {
+      "carry": 1,
+      "high": 2,
+      "low": 0,
+      "charged": 1,
+      "remainder": 1
+    },
+    {
+      "carry": 1,
+      "high": 2,
+      "low": 1,
+      "charged": 1,
+      "remainder": 2
+    },
+    {
+      "carry": 1,
+      "high": 2,
+      "low": 3,
+      "charged": 2,
+      "remainder": 0
+    },
+    {
+      "carry": 1,
+      "high": 2,
+      "low": 4,
+      "charged": 2,
+      "remainder": 1
+    },
+    {
+      "carry": 1,
+      "high": 2,
+      "low": 9,
+      "charged": 3,
+      "remainder": 2
+    },
+    {
+      "carry": 1,
+      "high": 3,
+      "low": 0,
+      "charged": 1,
+      "remainder": 3
+    },
+    {
+      "carry": 1,
+      "high": 3,
+      "low": 1,
+      "charged": 2,
+      "remainder": 0
+    },
+    {
+      "carry": 1,
+      "high": 3,
+      "low": 3,
+      "charged": 2,
+      "remainder": 2
+    },
+    {
+      "carry": 1,
+      "high": 3,
+      "low": 4,
+      "charged": 2,
+      "remainder": 3
+    },
+    {
+      "carry": 1,
+      "high": 3,
+      "low": 9,
+      "charged": 4,
+      "remainder": 0
+    },
+    {
+      "carry": 1,
+      "high": 7,
+      "low": 0,
+      "charged": 3,
+      "remainder": 3
+    },
+    {
+      "carry": 1,
+      "high": 7,
+      "low": 1,
+      "charged": 4,
+      "remainder": 0
+    },
+    {
+      "carry": 1,
+      "high": 7,
+      "low": 3,
+      "charged": 4,
+      "remainder": 2
+    },
+    {
+      "carry": 1,
+      "high": 7,
+      "low": 4,
+      "charged": 4,
+      "remainder": 3
+    },
+    {
+      "carry": 1,
+      "high": 7,
+      "low": 9,
+      "charged": 6,
+      "remainder": 0
+    },
+    {
+      "carry": 2,
+      "high": 0,
+      "low": 0,
+      "charged": 0,
+      "remainder": 2
+    },
+    {
+      "carry": 2,
+      "high": 0,
+      "low": 1,
+      "charged": 0,
+      "remainder": 3
+    },
+    {
+      "carry": 2,
+      "high": 0,
+      "low": 3,
+      "charged": 1,
+      "remainder": 1
+    },
+    {
+      "carry": 2,
+      "high": 0,
+      "low": 4,
+      "charged": 1,
+      "remainder": 2
+    },
+    {
+      "carry": 2,
+      "high": 0,
+      "low": 9,
+      "charged": 2,
+      "remainder": 3
+    },
+    {
+      "carry": 2,
+      "high": 1,
+      "low": 0,
+      "charged": 1,
+      "remainder": 0
+    },
+    {
+      "carry": 2,
+      "high": 1,
+      "low": 1,
+      "charged": 1,
+      "remainder": 1
+    },
+    {
+      "carry": 2,
+      "high": 1,
+      "low": 3,
+      "charged": 1,
+      "remainder": 3
+    },
+    {
+      "carry": 2,
+      "high": 1,
+      "low": 4,
+      "charged": 2,
+      "remainder": 0
+    },
+    {
+      "carry": 2,
+      "high": 1,
+      "low": 9,
+      "charged": 3,
+      "remainder": 1
+    },
+    {
+      "carry": 2,
+      "high": 2,
+      "low": 0,
+      "charged": 1,
+      "remainder": 2
+    },
+    {
+      "carry": 2,
+      "high": 2,
+      "low": 1,
+      "charged": 1,
+      "remainder": 3
+    },
+    {
+      "carry": 2,
+      "high": 2,
+      "low": 3,
+      "charged": 2,
+      "remainder": 1
+    },
+    {
+      "carry": 2,
+      "high": 2,
+      "low": 4,
+      "charged": 2,
+      "remainder": 2
+    },
+    {
+      "carry": 2,
+      "high": 2,
+      "low": 9,
+      "charged": 3,
+      "remainder": 3
+    },
+    {
+      "carry": 2,
+      "high": 3,
+      "low": 0,
+      "charged": 2,
+      "remainder": 0
+    },
+    {
+      "carry": 2,
+      "high": 3,
+      "low": 1,
+      "charged": 2,
+      "remainder": 1
+    },
+    {
+      "carry": 2,
+      "high": 3,
+      "low": 3,
+      "charged": 2,
+      "remainder": 3
+    },
+    {
+      "carry": 2,
+      "high": 3,
+      "low": 4,
+      "charged": 3,
+      "remainder": 0
+    },
+    {
+      "carry": 2,
+      "high": 3,
+      "low": 9,
+      "charged": 4,
+      "remainder": 1
+    },
+    {
+      "carry": 2,
+      "high": 7,
+      "low": 0,
+      "charged": 4,
+      "remainder": 0
+    },
+    {
+      "carry": 2,
+      "high": 7,
+      "low": 1,
+      "charged": 4,
+      "remainder": 1
+    },
+    {
+      "carry": 2,
+      "high": 7,
+      "low": 3,
+      "charged": 4,
+      "remainder": 3
+    },
+    {
+      "carry": 2,
+      "high": 7,
+      "low": 4,
+      "charged": 5,
+      "remainder": 0
+    },
+    {
+      "carry": 2,
+      "high": 7,
+      "low": 9,
+      "charged": 6,
+      "remainder": 1
+    },
+    {
+      "carry": 3,
+      "high": 0,
+      "low": 0,
+      "charged": 0,
+      "remainder": 3
+    },
+    {
+      "carry": 3,
+      "high": 0,
+      "low": 1,
+      "charged": 1,
+      "remainder": 0
+    },
+    {
+      "carry": 3,
+      "high": 0,
+      "low": 3,
+      "charged": 1,
+      "remainder": 2
+    },
+    {
+      "carry": 3,
+      "high": 0,
+      "low": 4,
+      "charged": 1,
+      "remainder": 3
+    },
+    {
+      "carry": 3,
+      "high": 0,
+      "low": 9,
+      "charged": 3,
+      "remainder": 0
+    },
+    {
+      "carry": 3,
+      "high": 1,
+      "low": 0,
+      "charged": 1,
+      "remainder": 1
+    },
+    {
+      "carry": 3,
+      "high": 1,
+      "low": 1,
+      "charged": 1,
+      "remainder": 2
+    },
+    {
+      "carry": 3,
+      "high": 1,
+      "low": 3,
+      "charged": 2,
+      "remainder": 0
+    },
+    {
+      "carry": 3,
+      "high": 1,
+      "low": 4,
+      "charged": 2,
+      "remainder": 1
+    },
+    {
+      "carry": 3,
+      "high": 1,
+      "low": 9,
+      "charged": 3,
+      "remainder": 2
+    },
+    {
+      "carry": 3,
+      "high": 2,
+      "low": 0,
+      "charged": 1,
+      "remainder": 3
+    },
+    {
+      "carry": 3,
+      "high": 2,
+      "low": 1,
+      "charged": 2,
+      "remainder": 0
+    },
+    {
+      "carry": 3,
+      "high": 2,
+      "low": 3,
+      "charged": 2,
+      "remainder": 2
+    },
+    {
+      "carry": 3,
+      "high": 2,
+      "low": 4,
+      "charged": 2,
+      "remainder": 3
+    },
+    {
+      "carry": 3,
+      "high": 2,
+      "low": 9,
+      "charged": 4,
+      "remainder": 0
+    },
+    {
+      "carry": 3,
+      "high": 3,
+      "low": 0,
+      "charged": 2,
+      "remainder": 1
+    },
+    {
+      "carry": 3,
+      "high": 3,
+      "low": 1,
+      "charged": 2,
+      "remainder": 2
+    },
+    {
+      "carry": 3,
+      "high": 3,
+      "low": 3,
+      "charged": 3,
+      "remainder": 0
+    },
+    {
+      "carry": 3,
+      "high": 3,
+      "low": 4,
+      "charged": 3,
+      "remainder": 1
+    },
+    {
+      "carry": 3,
+      "high": 3,
+      "low": 9,
+      "charged": 4,
+      "remainder": 2
+    },
+    {
+      "carry": 3,
+      "high": 7,
+      "low": 0,
+      "charged": 4,
+      "remainder": 1
+    },
+    {
+      "carry": 3,
+      "high": 7,
+      "low": 1,
+      "charged": 4,
+      "remainder": 2
+    },
+    {
+      "carry": 3,
+      "high": 7,
+      "low": 3,
+      "charged": 5,
+      "remainder": 0
+    },
+    {
+      "carry": 3,
+      "high": 7,
+      "low": 4,
+      "charged": 5,
+      "remainder": 1
+    },
+    {
+      "carry": 3,
+      "high": 7,
+      "low": 9,
+      "charged": 6,
+      "remainder": 2
+    }
+  ],
+  "budgetRule": "Sum exact fractional resource quantities across types, then round the resource total up to a whole unit. Wall groups do not affect the quantity budget."
+}

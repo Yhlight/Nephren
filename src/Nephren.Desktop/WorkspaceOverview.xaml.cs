@@ -18,7 +18,7 @@ public partial class WorkspaceOverview : UserControl
         InitializeComponent();
         Files.ContextMenu = new ContextMenu();
         Files.PreviewMouseRightButtonDown += (_, e) => ContextActions.SelectRow(Files, e);
-        Files.ContextMenuOpening += (_, e) => { if (!BuildFileContextMenu()) e.Handled = true; };
+        Files.ContextMenuOpening += (_, e) => { if (!ContextActions.HasRowContext(Files, e) || !BuildFileContextMenu()) { Files.ContextMenu.Items.Clear(); e.Handled = true; } };
     }
 
     internal bool BuildFileContextMenu()

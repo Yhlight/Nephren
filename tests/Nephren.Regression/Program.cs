@@ -24,6 +24,9 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Blueprint comparisons classify geometry grouping ordering and metadata without mutation", BlueprintReviewChecks.Comparison),
+    ("Blueprint comparison baselines follow successful standalone and workspace saves", BlueprintReviewChecks.Baselines),
+    ("Blueprint cost details separate units unknown zero and split-invariant quantities", BlueprintReviewChecks.Costs),
     ("Blueprint partial edits preserve outside cells, identities, pauses and one-step undo", BlueprintPlanningChecks.LocalEditing),
     ("Blueprint annotations bind companions and protect paired standalone saves", BlueprintPlanningChecks.Annotations),
     ("Blueprint alignment and spacing preview atomic integer-grid layouts", BlueprintPlanningChecks.Layout),

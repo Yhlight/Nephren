@@ -20,6 +20,7 @@ public partial class MainWindow
     private async void SupportClick(object sender, RoutedEventArgs e) => await ShowSupportAsync("start");
     private string CurrentShortcutPage => CastleTab.IsChecked == true ? "blueprint" : LordTab.IsChecked == true ? "behavior" : AssetsTab.IsChecked == true ? "assets" : "overview";
     private void ShortcutsClick(object sender, RoutedEventArgs e) => Run(() => ShortcutReference.Show(this, CurrentShortcutPage));
+    private void FeatureGuideClick(object sender, RoutedEventArgs e) => Run(() => FeatureGuide.Show(this, CurrentShortcutPage));
     private async void EnvironmentClick(object sender, RoutedEventArgs e) => await ShowSupportAsync("environment");
     private async Task ShowSupportAsync(string section)
     {

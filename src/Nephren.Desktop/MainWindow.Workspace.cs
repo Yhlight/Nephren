@@ -395,7 +395,7 @@ public partial class MainWindow
             case "open-detached": OpenWorkspaceFile(path); DetachCastle(); break;
             case "open-directory": OpenSavedFileDirectory(workspace.DisplayPath(path)); break;
             case "copy-path": Clipboard.SetText(workspace.DisplayPath(path)); Status.Text = "已复制保存路径"; break;
-            case "recover": RecoverWorkspaceFile(); break;
+            case "recover": RecoverWorkspaceFile(workspace.RelativePath(path)); break;
             case "save-as":
                 OpenWorkspaceFile(path);
                 SaveWorkspaceFileAs(IsLordPath(path) ? lord : castle);
@@ -556,14 +556,17 @@ public partial class MainWindow
         else RecoverWorkspaceFile("lord/Avatar.png");
     }
 
-    private void RecoverWorkspaceFile(string? filter = null)
-    {
-        if (workspace is null || !PrepareWorkspaceSnapshot()) return;
-        var choices = workspace.Baseline.Where(file => !CastleDocument.IsCompanion(file.Path) && !file.Path.Contains(".nephren-blueprint.unbound-", StringComparison.OrdinalIgnoreCase) && !workspace.Snapshot.Files.Any(current => current.Id == file.Id) && (filter is null || file.Path == filter))
+    private WorkspaceChoice[] WorkspaceRecoveryChoices(string? filter) => workspace is null ? [] :
+        workspace.Baseline.Where(file => !CastleDocument.IsCompanion(file.Path) && !file.Path.Contains(".nephren-blueprint.unbound-", StringComparison.OrdinalIgnoreCase) && !workspace.Snapshot.Files.Any(current => current.Id == file.Id) && (filter is null || file.Path.Equals(filter, StringComparison.OrdinalIgnoreCase)))
             .Select(file => new WorkspaceChoice("尚未保存的移除 · " + file.Path, file))
             .Concat(WorkspaceCommitService.ArchivedFiles(workspace.DataDirectory, workspace.OriginalName ?? workspace.Name)
                 .Where(file => !CastleDocument.IsCompanion(file.Path) && !file.Path.Contains(".nephren-blueprint.unbound-", StringComparison.OrdinalIgnoreCase) && (filter is null || file.Path.Equals(filter, StringComparison.OrdinalIgnoreCase)))
                 .Select(file => new WorkspaceChoice($"{file.SavedUtc.ToLocalTime():g} · {file.Path}", file))).ToArray();
+
+    private void RecoverWorkspaceFile(string? filter = null)
+    {
+        if (workspace is null || !PrepareWorkspaceSnapshot()) return;
+        var choices = WorkspaceRecoveryChoices(filter);
         if (choices.Length == 0) { Status.Text = "此作品没有可恢复的文件或素材。"; return; }
         var dialog = new WorkspaceChoiceWindow("恢复文件或素材", choices) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true) return;

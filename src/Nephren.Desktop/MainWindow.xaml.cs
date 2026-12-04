@@ -633,6 +633,7 @@ public partial class MainWindow : Window
         var blueprintLocation = SaveLocation(castle, castleDraftTarget?.Owner);
         CastlePane.SetSaveLocation(blueprintLocation.Label, blueprintLocation.Destination);
         UpdateWorkspaceState();
+        UpdateCastleComparisonBaseline();
         UpdateBlueprintWindowState();
     }
 

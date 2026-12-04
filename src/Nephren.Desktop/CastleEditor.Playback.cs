@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Nephren.Desktop;
@@ -76,9 +77,32 @@ public partial class CastleEditor
         previewRow = Timeline.Items.OfType<StepRow>().FirstOrDefault(row => row.Index == previewIndex);
         if (previewRow is null) return;
         previewRow.Preview = true;
-        if (playing && (Timeline.ItemContainerGenerator.ContainerFromItem(previewRow) is not FrameworkElement row ||
-            !row.IsVisible || row.TranslatePoint(new Point(), Timeline).Y < 0 || row.TranslatePoint(new Point(0, row.ActualHeight), Timeline).Y > Timeline.ActualHeight))
-            Timeline.ScrollIntoView(previewRow);
+        if (playing)
+        {
+            var row = Timeline.ItemContainerGenerator.ContainerFromItem(previewRow) as FrameworkElement ?? PlaybackVisuals(Timeline).OfType<ListBoxItem>().FirstOrDefault(item => ReferenceEquals(item.Content, previewRow));
+            if (row is null || !row.IsVisible) Timeline.ScrollIntoView(previewRow);
+            else if (row.TranslatePoint(new Point(), Timeline).Y < 0 || row.TranslatePoint(new Point(0, row.ActualHeight), Timeline).Y > Timeline.ActualHeight)
+            {
+                // BringIntoView traverses the grouped hierarchy and repeatedly measures it.
+                // Follow cached rows directly and leave room for the next ones.
+                var scroll = PlaybackVisuals(Timeline).OfType<ScrollViewer>().FirstOrDefault();
+                if (scroll is not null)
+                {
+                    double delta = row.TranslatePoint(new Point(), Timeline).Y - Math.Max(0, (Timeline.ActualHeight - row.ActualHeight) / 2);
+                    if (scroll.ViewportHeight < Timeline.ActualHeight / 2) delta = delta > 0 ? Math.Ceiling(delta / row.ActualHeight) : Math.Floor(delta / row.ActualHeight);
+                    scroll.ScrollToVerticalOffset(Math.Max(0, scroll.VerticalOffset + delta));
+                }
+                else Timeline.ScrollIntoView(previewRow);
+            }
+        }
+    }
+    private static IEnumerable<DependencyObject> PlaybackVisuals(DependencyObject root)
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index); yield return child;
+            foreach (var descendant in PlaybackVisuals(child)) yield return descendant;
+        }
     }
     private void JumpPause(bool after)
     {
@@ -123,6 +147,7 @@ public partial class CastleEditor
         public string Number { get; } = number;
         public string Label { get; } = label;
         public string Note { get; } = note;
+        public override string ToString() => $"{Number} · {Label}" + (Stage is null ? "" : $" · {Stage.Title}");
         private bool preview;
         public bool Preview { get => preview; set { if (preview == value) return; preview = value; PropertyChanged?.Invoke(this, new(nameof(Cursor))); } }
         public string Cursor => Preview ? "▶" : "";

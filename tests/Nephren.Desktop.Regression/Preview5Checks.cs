@@ -108,7 +108,9 @@ internal static partial class DesktopRegression
         selected.Add(250); map.Show(steps,[],499,true,false,selected,null); RenderMap(map);
         Assert(Count()==before,"Selection changes rebuilt ordinary step labels.");
         Call(map,"UpdateDrawingLayers");
-        Assert(VisualTreeHelper.GetChildrenCount(map)==3,"The canvas does not isolate background, labels and interaction visuals.");
+        var layers = Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(map)).Select(index => VisualTreeHelper.GetChild(map, index)).ToArray();
+        var required = new[] { "backgroundVisual", "comparisonVisual", "numbersVisual", "interactionVisual" }.Select(name => (DependencyObject)Field(map, name)!).ToArray();
+        Assert(required.Distinct().Count() == required.Length && required.All(layers.Contains),"The canvas does not isolate background, comparison, labels and interaction visuals.");
         var actual=new RenderTargetBitmap(800,600,96,96,PixelFormats.Pbgra32); actual.Render(map);
         var snapshot=RenderMap(map); var first=MapPixels(actual); var second=MapPixels(snapshot);
         int changed=0; for(int index=0;index<first.Length;index++) if(Math.Abs(first[index]-second[index])>12) changed++;

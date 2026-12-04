@@ -96,7 +96,9 @@ internal static class BlueprintPlanningChecks
         var doc = CastleDocument.Create(100, [new(61, [8050], false), new(54, [5040], false), new(99, [4040, 4041], false), new(25, [3040, 3041], false), new(54, [5040], false)], [new(6, 6040, 31), new(6, 6041, 0)]);
         var stats = new CastleStatistics(doc); var full = stats.Range(0, 4, true);
         Assert(full.Buildings == 3 && full.TileCells == 4 && full.RepeatedPlacements == 1 && full.MarkerCounts[6] == 2, "Statistics confused records, cells or marker numbers.");
-        Assert(full.Materials.SequenceEqual(new long[] { 12, 0, 0, 2, 0 }) && full.UnknownTypes.SequenceEqual(new[] { 25 }), "Unknown price treated as zero or verified material mapped incorrectly.");
+        Assert(full.Materials.SequenceEqual(new long[] { 12, 1, 0, 2, 0 }) && full.UnknownTypes.Count == 0, "Verified wall units or material totals mapped incorrectly.");
+        var unknown = new CastleStatistics(CastleDocument.Create(100, [new(9999, [3030], false)], [])).Range(0, 0);
+        Assert(unknown.UnknownTypes.SequenceEqual(new[] { 9999 }) && unknown.Lines[0].UnitCosts is null, "Unknown price treated as zero.");
         var keep = stats.Range(0, 0); Assert(keep.UnknownTypes.Count == 0 && keep.Materials.All(value => value == 0), "Verified zero-cost keep became unknown.");
         Assert(stats.Range(0, int.MaxValue).Steps == doc.Steps.Count, "Clamped range end overflowed.");
         var selected = doc.CaptureSelection(new HashSet<int>(), new Dictionary<int, IReadOnlySet<int>> { [2] = new HashSet<int> { 4041 } }, new HashSet<int> { 0 });

@@ -20,6 +20,8 @@
             <DockPanel>
                 <Button x:Name="ShortcutsButton" Content="快捷键" DockPanel.Dock="Right" Click="ShortcutsClick" Style="{StaticResource QuietButton}"
                         Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="Shift+F1 · 查看城堡蓝图快捷键。"/>
+                <Button x:Name="FeatureGuideButton" Content="功能说明" DockPanel.Dock="Right" Click="FeatureGuideClick" Style="{StaticResource QuietButton}"
+                        Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="查看蓝图高级功能的用途、入口、步骤和示例。"/>
                 <TextBlock x:Name="StatusLabel" Text="F11 全屏 · Esc 退出全屏 · 关闭窗口可停靠回主工作区" VerticalAlignment="Center" Style="{StaticResource MutedLabel}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
             </DockPanel>
         </Border>

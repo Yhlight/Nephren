@@ -47,6 +47,7 @@ internal sealed class SupportWindow : EditorDialog
         Note(start,"3. 输出与游戏选用","在“部署 / 输出”中选择目标，或导出 ZIP 分享作品。在游戏领主设置中选择对应领主和城堡。");
         Note(start,"当前作品输出目录",context.Environment.DataDirectory);
         Button(start,"连接游戏或检查环境",()=>SelectTab("environment"));
+        Button(start,"查看高级功能说明",()=>SelectTab("features"));
         Note(start,"遇到问题","在“反馈与诊断”填写复现步骤与实际结果，可附诊断报告。");
 
         var environment = Tab("环境检查","environment");
@@ -60,6 +61,7 @@ internal sealed class SupportWindow : EditorDialog
         var help = Tab("帮助与快捷键","help");
         Note(help,"作品与文件","双击或按 Enter 打开领主；拖拽调整领主顺序。");
         Button(help,"按页面查看快捷键 · Shift+F1",()=>ShortcutReference.Show(this,"all"));
+        Button(help,"查看高级功能说明",()=>SelectTab("features"));
         Note(help,"选择与锁定","在绘图工具上方切换全部、建筑、墙与地面或驻军与器械。右键“选择此处对象”查看重叠项，Ctrl 增减选择。“布局锁定”保护位置和删除，仍可调整施工顺序与暂停；关闭作品后清除锁定。");
         Note(help,"施工步骤","时间轴可搜索、筛选和跳转。Ctrl+M 固定源选区，再点击目标插到之后；Shift 点击插到之前，Esc 取消。可关闭“预览跟随选择”保持预览阶段；新内容插入位置单独显示。");
         Note(help,"施工审阅","P 播放 / 暂停，右键播放按钮选择速度或跳转暂停点。默认遇暂停点停下，再次播放从下一步继续。播放只改变预览，保留选区和插入位置。多选施工步骤后可批量设置或取消暂停。");
@@ -70,6 +72,8 @@ internal sealed class SupportWindow : EditorDialog
         Button(help,"打开恢复中心",()=>Choose("recovery"),allowStart);
         Button(help,"配置备份与恢复",()=>Choose("configuration"),allowStart);
         Note(help,"音频导入","PCM WAV 可直接导入；其他音频格式需要 FFmpeg。");
+
+        tabs.Items.Add(new TabItem { Header = "功能说明", Tag = "features", Content = new FeatureGuideView { Margin = new Thickness(10) } });
 
         var feedback = Tab("反馈与诊断","feedback");
         Note(feedback,"描述问题","填写操作步骤、预期结果与实际结果。");

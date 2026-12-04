@@ -151,16 +151,17 @@ public partial class CastleEditor
         }
         return false;
     }
-    private void AddCopyActions(ContextMenu menu)
+    private void AddCopyActions(ContextMenu menu, bool includePaste = true, bool includeTransform = true)
     {
-        ContextActions.Add(menu, "复制选区", CopySelectionClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft,
+        bool selected = selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft;
+        if (selected) ContextActions.Add(menu, "复制选区", CopySelectionClick, true,
             "复制当前选区及标记，可跨蓝图粘贴；局部格子模式只复制选中的墙格。");
-        ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+C";
-        ContextActions.Add(menu, "粘贴选区…", PasteSelectionClick, document is not null && !HasPlacementDraft,
+        if (selected) ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+C";
+        if (includePaste) ContextActions.Add(menu, "粘贴选区…", PasteSelectionClick, document is not null && !HasPlacementDraft,
             "按施工插入位置加入复制内容。移动鼠标预览，点击或 Enter 放置，Esc 取消。");
-        ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+V";
-        AddTransformMenu(menu);
-        ContextActions.Add(menu, "保存为片段…", SaveFragmentClick, selection.Count + selectedMarkers.Count > 0 && !HasPlacementDraft,
+        if (includePaste) ((MenuItem)menu.Items[^1]).InputGestureText = "Ctrl+V";
+        if (selected && includeTransform && partialCells.Count == 0 && (selection.Count > 0 || selectedMarkers.Count > 1)) AddTransformMenu(menu);
+        if (selected) ContextActions.Add(menu, "保存为片段…", SaveFragmentClick, true,
             "将选中的步骤、局部格子和标记保存到本地片段库，之后可在其他蓝图插入或导出分享。");
     }
 }

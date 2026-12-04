@@ -240,6 +240,7 @@ public sealed partial class CastleCanvas : FrameworkElement
         var map = new Rect(Project(first, edge), Project(edge, first));
         drawing.PushClip(new RectangleGeometry(map));
         DrawCachedScene(drawing);
+        DrawComparison(drawing);
         DrawStepNumbers(drawing);
         DrawImportantNumbers(drawing);
         DrawOrderTarget(drawing);

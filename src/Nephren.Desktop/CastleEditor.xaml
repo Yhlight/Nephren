@@ -34,7 +34,7 @@
                 <RowDefinition x:Name="TimelineHeight" Height="176" MinHeight="128" />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="ToolsColumn" Width="157" MinWidth="122" />
+                <ColumnDefinition x:Name="ToolsColumn" Width="157" MinWidth="150" />
                 <ColumnDefinition x:Name="ToolsDivider" Width="7" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition x:Name="InspectorDivider" Width="7" />
@@ -64,15 +64,16 @@
                             ToolTip="Ctrl+Shift+E · 导出完整蓝图或当前画面为 PNG，保留当前编辑视角和选区。" />
                 </WrapPanel>
             </StackPanel>
-            <Border x:Name="ToolsPane" Grid.Row="1" Grid.RowSpan="3" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" Padding="7">
-                <Grid>
+            <Border x:Name="ToolsPane" Grid.Row="1" Grid.RowSpan="3" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" Padding="7" SizeChanged="ToolPaneSizeChanged">
+                <Grid x:Name="ToolsGrid">
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                    <StackPanel Margin="3,0,0,6">
+                    <StackPanel x:Name="ToolsHeader" Margin="3,0,0,6">
                         <TextBlock x:Name="ToolsHeading" Text="绘图工具" FontWeight="SemiBold" />
                         <TextBlock x:Name="ActiveTool" Style="{StaticResource MutedLabel}" FontSize="11" Margin="0,3,0,0" />
-                        <Grid>
+                        <Grid x:Name="SelectionPanel" SizeChanged="SelectionPanelSizeChanged">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <CheckBox x:Name="LocalCells" Grid.Column="1" Width="50" MinWidth="0" FontSize="11" Content="局部" Margin="5,6,0,0" VerticalAlignment="Center" Click="LocalCellsChanged" ToolTip="按格子选择墙组的一部分；时间轴仍整步选择。" AutomationProperties.Name="局部格子选择"/>
+                        <CheckBox x:Name="LocalCells" Grid.Row="1" MinWidth="0" Content="局部墙格" Margin="0,4,0,0" VerticalAlignment="Center" Click="LocalCellsChanged" ToolTip="按墙格选择：Shift 拖动框选，右键拆分，拖动移动，Delete 删除。Enter 应用、Esc 取消。" AutomationProperties.Name="局部格子选择"/>
                         <ComboBox x:Name="SelectionScopeBox" SelectedIndex="0" SelectionChanged="SelectionScopeChanged" Margin="0,6,0,0" MinHeight="27" AutomationProperties.Name="画布选择范围" ToolTip="限制选择工具的单击与框选；时间轴仍可直接选择对象。">
                             <ComboBoxItem Content="全部"/><ComboBoxItem Content="建筑"/><ComboBoxItem Content="墙与地面"/><ComboBoxItem Content="驻军与器械"/>
                         </ComboBox>
@@ -87,6 +88,12 @@
                     <ComboBox x:Name="ToolPage" Grid.Row="1" SelectedIndex="0" SelectionChanged="ToolFiltersChanged" Margin="0,0,0,5" AutomationProperties.Name="工具范围">
                         <ComboBoxItem Content="全部"/><ComboBoxItem Content="常用"/><ComboBoxItem Content="最近"/>
                     </ComboBox>
+                    <Button x:Name="ToolFiltersButton" Grid.Row="1" Content="工具筛选…" Click="ToolFiltersClick" Visibility="Collapsed" Margin="0,0,0,5" Padding="6,2" MinHeight="25" ToolTip="搜索工具、切换常用或最近工具，以及局部墙格选择。"/>
+                    <Popup x:Name="ToolFiltersPopup" PlacementTarget="{Binding ElementName=ToolFiltersButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                        <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" Padding="10" MinWidth="200">
+                            <StackPanel x:Name="ToolFiltersFlyout"/>
+                        </Border>
+                    </Popup>
                     <ListBox x:Name="ToolList" Grid.Row="2" SelectionChanged="ToolChanged" Background="Transparent" BorderThickness="0"
                              PreviewMouseLeftButtonDown="ToolDragMouseDown" PreviewMouseMove="ToolDragMouseMove"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="绘图工具">
@@ -205,13 +212,61 @@
                           Style="{StaticResource WorkspaceSplitter}" AutomationProperties.Name="调整蓝图属性宽度" />
             <Border x:Name="InspectorPane" Grid.Row="1" Grid.RowSpan="3" Grid.Column="4" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" Padding="9">
                 <TabControl x:Name="InspectorTabs" SelectionChanged="InspectorTabChanged" Background="Transparent" BorderThickness="0">
+                    <TabControl.Template>
+                        <!-- The platform TabPanel rotates wrapped rows to keep the selected row
+                             beside the content. Inspector commands must stay in fixed positions. -->
+                        <ControlTemplate TargetType="TabControl">
+                            <Grid KeyboardNavigation.TabNavigation="Local">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                <UniformGrid Rows="2" Columns="2" IsItemsHost="True" Margin="0,0,0,5" KeyboardNavigation.TabIndex="1"/>
+                                <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent"
+                                                  Margin="{TemplateBinding Padding}" KeyboardNavigation.TabNavigation="Local"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </TabControl.Template>
+                    <TabControl.ItemContainerStyle>
+                        <Style TargetType="TabItem">
+                            <Setter Property="MinWidth" Value="0"/>
+                            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="TabItem">
+                                        <Border x:Name="HeaderFrame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                                CornerRadius="4" Margin="1" Padding="5,6">
+                                            <ContentPresenter ContentSource="Header" TextElement.FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HeaderFrame" Property="Background" Value="{StaticResource Raised}"/></Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="HeaderFrame" Property="Background" Value="{StaticResource Raised}"/>
+                                                <Setter TargetName="HeaderFrame" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="HeaderFrame" Property="BorderBrush" Value="{StaticResource Muted}"/></Trigger>
+                                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="HeaderFrame" Property="Opacity" Value="0.45"/></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </TabControl.ItemContainerStyle>
                     <TabItem Header="对象属性"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+                        <CheckBox x:Name="CompareSaved" IsEnabled="False" Margin="0,4,0,7" Click="ComparisonToggled" ToolTipService.ShowOnDisabled="True" ToolTip="首次保存蓝图后可查看改动对照。" AutomationProperties.Name="与已保存版本对照"><TextBlock Text="与已保存版本对照" TextWrapping="Wrap"/></CheckBox>
+                        <StackPanel x:Name="ComparisonPane" Visibility="Collapsed" Margin="0,0,0,10">
+                            <TextBlock x:Name="ComparisonSummary" TextWrapping="Wrap" Style="{StaticResource MutedLabel}" Margin="0,0,0,5"/>
+                            <ComboBox x:Name="ComparisonFilter" SelectedIndex="0" SelectionChanged="ComparisonFilterChanged" AutomationProperties.Name="蓝图改动类别">
+                                <ComboBoxItem Content="全部改动"/><ComboBoxItem Content="新增"/><ComboBoxItem Content="删除"/><ComboBoxItem Content="移动"/><ComboBoxItem Content="施工顺序"/><ComboBoxItem Content="墙组"/><ComboBoxItem Content="其他设置"/>
+                            </ComboBox>
+                            <ListBox x:Name="ComparisonList" MaxHeight="230" MinHeight="55" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                                     SelectionChanged="ComparisonSelected" AutomationProperties.Name="蓝图改动对照" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
+                                <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap"/></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
                         <Expander x:Name="ConstructionSection" Header="施工属性" Style="{StaticResource InspectorSection}" IsExpanded="True">
                             <StackPanel>
                                 <TextBlock x:Name="SelectionLabel" Style="{StaticResource MutedLabel}" Margin="0,3,0,6" />
                                 <TextBlock Text="新内容插入位置" Style="{StaticResource MutedLabel}" Margin="0,0,0,4" />
                                 <ComboBox x:Name="InsertionMode" SelectedIndex="0" Margin="0,0,0,8" AutomationProperties.Name="施工插入位置" SelectionChanged="InsertionModeChanged"
-                                          ToolTip="决定新建筑、笔刷、粘贴和片段加入施工顺序的位置；已有步骤保持原顺序。">
+                                          ToolTip="选择新建筑、笔刷、粘贴和片段的施工插入位置。">
                                     <ComboBoxItem Content="当前步之后" ToolTip="插在时间轴当前步骤之后，后续步骤顺延。适合修改城堡的某个建造阶段。"/>
                                     <ComboBoxItem Content="序列末尾" ToolTip="追加到全部施工步骤之后，不受当前预览到哪一步影响。"/>
                                 </ComboBox>
@@ -286,8 +341,10 @@
                             <ComboBoxItem Content="整份蓝图"/><ComboBoxItem Content="当前施工进度"/><ComboBoxItem Content="当前选区"/><ComboBoxItem Content="施工阶段"/>
                         </ComboBox>
                         <ComboBox x:Name="StatisticsStage" DisplayMemberPath="Label" SelectionChanged="StatisticsScopeChanged" Visibility="Collapsed" Margin="0,6,0,0" AutomationProperties.Name="统计施工阶段"/>
-                        <TextBlock x:Name="StatisticsText" TextWrapping="Wrap" Margin="0,10,0,8"/>
+                        <TextBlock x:Name="StatisticsText" TextWrapping="Wrap" Margin="0,10,0,0" ToolTip="按建造数量计算材料合计；在“成本明细”查看单价与小计。"/>
+                        <StackPanel x:Name="StatisticsLines" Margin="0,0,0,8"/>
                         <TextBlock x:Name="StatisticsBasis" TextWrapping="Wrap" Style="{StaticResource MutedLabel}"/>
+                        <Button x:Name="CostDetailsButton" Content="成本明细…" Click="CostDetailsClick" Margin="0,7,0,0" HorizontalAlignment="Left" ToolTip="按资源查看类型、数量、计价单位、单价和小计；双击项目定位。"/>
                     </StackPanel></ScrollViewer></TabItem>
                 </TabControl>
             </Border>

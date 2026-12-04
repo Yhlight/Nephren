@@ -355,7 +355,9 @@
                 <Button x:Name="GameStatus" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
                         Click="EnvironmentClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" />
                 <Button x:Name="SupportButton" Content="帮助 F1" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
-                        Click="SupportClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="开始使用、环境检查、快捷键、关于和诊断导出。" />
+                        Click="SupportClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="开始使用、功能说明、环境检查、快捷键、关于和诊断导出。" />
+                <Button x:Name="FeatureGuideButton" Content="功能说明" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
+                        Click="FeatureGuideClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="按功能查看用途、操作入口、详细步骤和示例，可搜索。" />
                 <Button x:Name="ShortcutsButton" Content="快捷键" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
                         Click="ShortcutsClick" Padding="6,2" MinHeight="24" Margin="8,0,0,0" ToolTip="Shift+F1 · 查看当前页面快捷键，可切换页面和搜索。" />
                 <Button x:Name="RecoveryCenterButton" Content="恢复中心" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource QuietButton}"

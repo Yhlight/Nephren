@@ -1,7 +1,7 @@
 {
   "Id": "crusader-de-2.8.2-build24816905",
   "GameVersion": "V2.8.2 / Steam Build 24816905",
-  "Source": "Assembly-CSharp.dll: GameData.game_data_txt, getStructureCosts, getStructFromMapper",
+  "Source": "GameData.game_data_txt, getStructureCosts, getStructFromMapper; native wall/stair quarter-stone accumulator RVA 0xC8CC0; see blueprint-cost-evidence.json",
   "AssemblySha256": "BC8B6A395F01D48557DB413600C8DD8D1FDFD3ABDF97BFBBB68A3C56B04FD789",
   "Resources": [
     "木材",
@@ -1946,6 +1946,162 @@
         0,
         50
       ]
+    },
+    {
+      "Type": 25,
+      "Structure": 111,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 26,
+      "Structure": 112,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 35,
+      "Structure": 112,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 46,
+      "Structure": 110,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 4,
+      "Unit": "格"
+    },
+    {
+      "Type": 106,
+      "Structure": 168,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 1,
+      "Unit": "格"
+    },
+    {
+      "Type": 181,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 182,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 183,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 184,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 185,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 186,
+      "Structure": 113,
+      "Materials": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "UnitQuantity": 2,
+      "Unit": "格"
+    },
+    {
+      "Type": 342,
+      "Structure": 70,
+      "Materials": [
+        0,
+        0,
+        0,
+        0,
+        60
+      ],
+      "UnitQuantity": 1,
+      "Unit": "次"
     }
   ]
 }

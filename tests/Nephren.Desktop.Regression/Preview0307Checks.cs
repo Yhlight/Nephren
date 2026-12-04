@@ -187,7 +187,17 @@ internal static partial class DesktopRegression
         var editor=CopyEditor(window); window.Width=760; window.Height=460; ShowReview(window,editor);
         var list=(ListBox)Field(editor,"ToolList")!; var scope=(ComboBox)Field(editor,"SelectionScopeBox")!;
         Assert(list.ActualHeight>=32 && scope.IsVisible && scope.ActualHeight>=25,"Selection presets squeezed the drawing palette out of the compact viewport: "+list.ActualHeight);
+        var filters=(Button)Field(editor,"ToolFiltersButton")!;
+        Assert(filters.IsVisible,"Short palette has no reachable filter controls.");
+        Call(editor,"ToolFiltersClick",filters,new RoutedEventArgs()); window.UpdateLayout();
+        var popup=(System.Windows.Controls.Primitives.Popup)Field(editor,"ToolFiltersPopup")!;
+        Assert(popup.IsOpen && ((CheckBox)Field(editor,"LocalCells")!).IsVisible && ((TextBox)Field(editor,"ToolSearch")!).IsVisible && ((ComboBox)Field(editor,"ToolPage")!).IsVisible,"Compact filters omitted local selection, search or tool history.");
+        popup.IsOpen=false;
+        Call(editor,"FocusToolSearch"); window.UpdateLayout();
+        Assert(popup.IsOpen && ((TextBox)Field(editor,"ToolSearch")!).IsKeyboardFocused,"Tool search shortcut did not open compact filters.");
+        popup.IsOpen=false;
         window.Width=1100; window.Height=780; window.UpdateLayout();
         Assert(list.ActualHeight>100 && ((TextBlock)Field(editor,"ToolsHeading")!).IsVisible,"Normal layout did not restore the tool heading and palette.");
+        Assert(!filters.IsVisible && ((CheckBox)Field(editor,"LocalCells")!).IsVisible,"Normal palette did not restore inline filters.");
     }
 }

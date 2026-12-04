@@ -48,6 +48,11 @@ public partial class CastleEditor
     internal bool HandleInteractionKey(Key key,ModifierKeys modifiers,DependencyObject? source)
     {
         if(document is null) return false;
+        if (ComparisonList.IsKeyboardFocusWithin)
+        {
+            if (key == Key.Enter && ComparisonList.SelectedItem is CastleChangeItem item) { Map.CenterOnBounds(item.BeforeCells.Concat(item.AfterCells)); return true; }
+            return key is Key.Delete or Key.Back or Key.M or Key.C or Key.V or Key.X or Key.Z or Key.Y or Key.Space or Key.P || modifiers.HasFlag(ModifierKeys.Alt);
+        }
         if(modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && key==Key.E) { ExportPreviewClick(this,new RoutedEventArgs()); return true; }
         if(key==Key.Escape && playing) { StopPlayback(); return true; }
         if(key==Key.Escape && orderSelection is not null) { CancelOrderTarget(); return true; }

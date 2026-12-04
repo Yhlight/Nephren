@@ -47,6 +47,7 @@ public abstract class GameDocument
     public bool CanUndo => revision > 0;
     public bool CanRedo => revision + 1 < history.Count;
     public long ContentVersion { get; private set; }
+    public long SaveVersion { get; private set; }
     public event EventHandler? Changed;
 
     public string ToJson() => history[revision].Data != savedContent ? Root.ToJsonString(Pretty) + "\n" : savedSource;
@@ -170,8 +171,17 @@ public abstract class GameDocument
         return copy;
     }
 
+    internal GameDocument SavedCopy()
+    {
+        GameDocument copy = this is LordDocument ? LordDocument.Parse(savedSource) : CastleDocument.Parse(savedSource);
+        copy.RestoreEditorState(savedEditor);
+        copy.InitializeEditorHistory();
+        return copy;
+    }
+
     internal void AdoptSavedCopy(GameDocument copy)
     {
+        SaveVersion++;
         savedSource = copy.savedSource;
         savedContent = copy.savedContent;
         savedEditor = copy.savedEditor;
@@ -183,6 +193,7 @@ public abstract class GameDocument
 
     internal void AcceptSavedCopy()
     {
+        SaveVersion++;
         savedSource = ToJson();
         savedContent = history[revision].Data;
         savedEditor = history[revision].Editor;
@@ -203,6 +214,7 @@ public abstract class GameDocument
         CheckCompanionSave(fullPath);
         var payloads = StorageFiles(fullPath);
         AtomicFile.WriteSet(payloads, overwrite, fullPath, backupPath);
+        SaveVersion++;
         savedSource = data;
         savedContent = history[revision].Data;
         savedEditor = history[revision].Editor;

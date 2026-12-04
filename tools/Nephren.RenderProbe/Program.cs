@@ -14,7 +14,7 @@ internal static partial class RenderProbe
     [STAThread]
     public static void Main(string[] args)
     {
-        if (args is not [string directory, string blueprint, string game, string output, .. var options]) throw new ArgumentException("Usage: RenderProbe application-directory blueprint game-directory output.json [--quick] [--linear] [--no-artwork] [--no-footprints] [--no-future] [--no-numbers] [--hit-hover] [--dpi=1|1.5|2] [--screen]");
+        if (args is not [string directory, string blueprint, string game, string output, .. var options]) throw new ArgumentException("Usage: RenderProbe application-directory blueprint game-directory output.json [--quick] [--linear] [--no-artwork] [--no-footprints] [--no-future] [--no-numbers] [--hit-hover] [--comparison] [--playback] [--statistics] [--unattended] [--dpi=1|1.5|2] [--screen]");
         directory = Path.GetFullPath(directory);
         AssemblyLoadContext.Default.Resolving += (context, name) =>
         {
@@ -38,6 +38,7 @@ internal static partial class RenderProbe
         var displayType = core.GetType("Nephren.Core.BlueprintDisplayOptions")!;
         Invoke(canvas,"SetDisplayOptions",Activator.CreateInstance(displayType,[1d,1d,!options.Contains("--no-numbers")])!);
         Invoke(canvas, "Show", steps, markers, Math.Max(0,count-21), !options.Contains("--no-future"), true, new HashSet<int>(), null, null);
+        if (options.Contains("--comparison")) EnableCanvasComparison(core, document, canvas);
         canvas.Measure(new Size(1100,650)); canvas.Arrange(new Rect(0,0,1100,650)); canvas.UpdateLayout();
         var hitCells = new List<object>(); var hitSteps = new HashSet<int>();
         var hitMap = (IDictionary)canvas.GetType().GetField("hoverBuildings",Flags)!.GetValue(canvas)!;
@@ -58,13 +59,14 @@ internal static partial class RenderProbe
         foreach (string scenario in new[] { "hover", "pan", "zoom" })
         {
             var samples = new List<double>(); var allocations = new List<long>(); var rasterSamples = new List<double>();
-            int layerChanges=0; int frames=options.Contains("--quick") ? 24 : 110, warm=options.Contains("--quick") ? 8 : 50;
+            int layerChanges=0, comparisonGeometryChanges=0; int frames=options.Contains("--quick") ? 24 : 110, warm=options.Contains("--quick") ? 8 : 50;
             for (int frame = 0; frame < frames; frame++)
             {
                 Set(canvas,"center",new Point(scenario == "pan" ? 45 + frame % 70 * 0.17 : 50,50));
                 Set(canvas,"cellSize",scenario == "zoom" ? 28.8 * Math.Pow(1.16,frame%4-1) : 28.8);
                 if (scenario == "hover") Set(canvas,"hover",options.Contains("--hit-hover") ? hitCells[frame%hitCells.Count] : Activator.CreateInstance(core.GetType("Nephren.Core.CastleCell")!,[40+frame%20,50])!);
                 object? previousLayer = canvas.GetType().GetField("numberLayer",Flags)!.GetValue(canvas);
+                int previousGeometry = (int?)canvas.GetType().GetProperty("ComparisonGeometryBuildCount", Flags)?.GetValue(canvas) ?? 0;
                 var visual = new DrawingVisual(); long before = GC.GetAllocatedBytesForCurrentThread(); var clock = Stopwatch.StartNew();
                 if(retained is not null) retained.Invoke(canvas,null);
                 else { using var drawing=visual.RenderOpen(); Invoke(canvas,"OnRender",drawing); }
@@ -72,6 +74,7 @@ internal static partial class RenderProbe
                 if (frame >= warm)
                 {
                     if(!ReferenceEquals(previousLayer,canvas.GetType().GetField("numberLayer",Flags)!.GetValue(canvas))) layerChanges++;
+                    comparisonGeometryChanges += ((int?)canvas.GetType().GetProperty("ComparisonGeometryBuildCount", Flags)?.GetValue(canvas) ?? 0) - previousGeometry;
                     samples.Add(clock.Elapsed.TotalMilliseconds); allocations.Add(GC.GetAllocatedBytesForCurrentThread()-before);
                     if (frame % 8 == 0)
                     {
@@ -81,7 +84,7 @@ internal static partial class RenderProbe
                 }
             }
             samples.Sort(); allocations.Sort(); rasterSamples.Sort();
-            records.Add(new { scenario, layerChanges, measuredFrames=samples.Count, medianRecordMs=samples[samples.Count/2], p95RecordMs=samples[(int)(samples.Count*.95)], medianAllocatedBytes=allocations[allocations.Count/2], medianRasterMs=rasterSamples[rasterSamples.Count/2] });
+            records.Add(new { scenario, layerChanges, comparisonGeometryChanges, measuredFrames=samples.Count, medianRecordMs=samples[samples.Count/2], p95RecordMs=samples[(int)(samples.Count*.95)], medianAllocatedBytes=allocations[allocations.Count/2], medianRasterMs=rasterSamples[rasterSamples.Count/2] });
         }
         object? screen=options.Contains("--screen") ? MeasureScreen(canvas,core,hitCells) : null;
         string json = JsonSerializer.Serialize(new { version=assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion, applicationDirectory=directory,

@@ -13,7 +13,7 @@ public partial class CastleEditor
     internal event EventHandler<bool>? FocusModeChanged;
     internal BlueprintEditorPreferences EditorPreferences => editorPreferences with
     {
-        ToolsWidth=ToolsPane.ActualWidth>=122 ? ToolsPane.ActualWidth : editorPreferences.ToolsWidth,
+        ToolsWidth=ToolsPane.ActualWidth>=150 ? ToolsPane.ActualWidth : editorPreferences.ToolsWidth,
         InspectorWidth=InspectorPane.ActualWidth>=154 ? InspectorPane.ActualWidth : editorPreferences.InspectorWidth,
         TimelineHeight=TimelinePane.ActualHeight>=128 ? TimelinePane.ActualHeight : editorPreferences.TimelineHeight,
         InspectorTab=Math.Max(0,InspectorTabs.SelectedIndex),ToolPage=Math.Max(0,ToolPage.SelectedIndex)
@@ -24,7 +24,7 @@ public partial class CastleEditor
         try
         {
             editorPreferences=value with { Favorites=value.Favorites?.Distinct().ToArray(),Recent=value.Recent?.Distinct().Take(8).ToArray() };
-            ToolsColumn.Width=new GridLength(Math.Max(122,value.ToolsWidth)); InspectorColumn.Width=new GridLength(Math.Max(154,value.InspectorWidth));
+            ToolsColumn.Width=new GridLength(Math.Max(150,value.ToolsWidth)); InspectorColumn.Width=new GridLength(Math.Max(154,value.InspectorWidth));
             TimelineHeight.Height=new GridLength(Math.Max(128,value.TimelineHeight));
             FollowSelection.IsChecked=value.FollowSelection; InspectorTabs.SelectedIndex=value.InspectorTab; ToolPage.SelectedIndex=value.ToolPage;
             SelectionScopeBox.SelectedIndex=(int)value.SelectionScope; RefreshToolList();
@@ -49,7 +49,7 @@ public partial class CastleEditor
         else { toolsPane.SetExpanded(focusPanes.Tools); inspectorPane.SetExpanded(focusPanes.Inspector); timelinePane.SetExpanded(focusPanes.Timeline); }
         focusMode=!focusMode; FocusModeChanged?.Invoke(this,focusMode);
     }
-    internal void FocusToolSearch() { if(focusMode) ToggleFocusMode(); toolsPane.SetExpanded(true); ToolSearch.Focus(); ToolSearch.SelectAll(); }
+    internal void FocusToolSearch() { if(focusMode) ToggleFocusMode(); toolsPane.SetExpanded(true); UpdateLayout(); if(compactToolFilters) ToolFiltersPopup.IsOpen=true; ToolSearch.Focus(); ToolSearch.SelectAll(); }
     private void ToolFiltersChanged(object sender,RoutedEventArgs e) { if(Map is not null && ToolList is not null && ToolSearch is not null && ToolPage is not null && !applyingEditorPreferences) RefreshToolList(); }
     private static readonly Dictionary<string,string> toolAliases=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) { ["tower"]="塔",["wall"]="墙",["gate"]="门",["keep"]="主堡",["moat"]="护城河",["城墙"]="墙",["门楼"]="门",["壕沟"]="护城河",["弓兵"]="弓箭手" };
     private bool MatchesTool(ToolItem item)

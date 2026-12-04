@@ -41,23 +41,41 @@ public partial class CastleEditor
         StopPlayback(); document?.SetLayoutLocks(steps.Select((step,index)=>(step,index)).Where(item=>CastleCanvas.StepScope(item.step.Type)==category).Select(item=>item.index).ToHashSet(),
             category==BlueprintSelectionScope.Markers ? Enumerable.Range(0,markers.Count).ToHashSet() : [],true);
     }
-    private void AddSelectionMenu(ContextMenu menu)
+    private void AddSelectionMenu(ContextMenu menu, bool global = false)
     {
-        var scope=new MenuItem { Header="选择范围" }; menu.Items.Add(scope);
-        for(int index=0;index<ScopeNames.Length;index++)
+        if (global)
         {
-            int value=index;
-            var item=new MenuItem { Header=index==0?"全部（恢复全部）":ScopeNames[index],IsCheckable=true,IsChecked=(int)editorPreferences.SelectionScope==index };
-            item.Click+=(_,_)=>SelectionScopeBox.SelectedIndex=value; scope.Items.Add(item);
+            var scope=new MenuItem { Header="选择范围" }; menu.Items.Add(scope);
+            for(int index=0;index<ScopeNames.Length;index++)
+            {
+                int value=index;
+                var item=new MenuItem { Header=index==0?"全部（恢复全部）":ScopeNames[index],IsCheckable=true,IsChecked=(int)editorPreferences.SelectionScope==index };
+                item.Click+=(_,_)=>SelectionScopeBox.SelectedIndex=value; scope.Items.Add(item);
+            }
         }
+        if (!global && (selection.Count + selectedMarkers.Count == 0 || partialCells.Count > 0)) return;
         var locks=new MenuItem { Header="布局锁定",ToolTip="保护位置、删除、覆盖和合并，仍可调整施工顺序与暂停。仅本次编辑会话有效，关闭作品后清除；新建或复制的对象不继承锁定。" }; menu.Items.Add(locks);
         void Add(string title,Action action,bool enabled=true)
         { var item=new MenuItem { Header=title,IsEnabled=enabled }; item.Click+=(_,_)=>Run(action); locks.Items.Add(item); }
-        Add("锁定所选",()=>SetSelectionLocks(true),selection.Count+selectedMarkers.Count>0);
-        Add("解锁所选",()=>SetSelectionLocks(false),selection.Count+selectedMarkers.Count>0);
-        locks.Items.Add(new Separator());
-        for(int index=1;index<ScopeNames.Length;index++) { var category=(BlueprintSelectionScope)index; Add($"锁定当前所有{ScopeNames[index]}",()=>LockCategory(category)); }
-        Add("全部解锁",()=>document?.ClearLayoutLocks(),(document?.LockedSteps.Count ?? 0)+(document?.LockedMarkers.Count ?? 0)>0);
+        if (!global)
+        {
+            bool anyLocked = selection.Any(index => document!.LockedSteps.Contains(index)) || selectedMarkers.Any(index => document!.LockedMarkers.Contains(index));
+            bool anyUnlocked = selection.Any(index => !document!.LockedSteps.Contains(index)) || selectedMarkers.Any(index => !document!.LockedMarkers.Contains(index));
+            if (anyUnlocked) Add("锁定所选",()=>SetSelectionLocks(true));
+            if (anyLocked) Add("解锁所选",()=>SetSelectionLocks(false));
+        }
+        else
+        {
+            for(int index=1;index<ScopeNames.Length;index++)
+            {
+                var category=(BlueprintSelectionScope)index;
+                bool available = category == BlueprintSelectionScope.Markers ? markers.Count > document!.LockedMarkers.Count :
+                    steps.Select((step, position) => (step, position)).Any(item => CastleCanvas.StepScope(item.step.Type) == category && !document!.LockedSteps.Contains(item.position));
+                if (available) Add($"锁定当前所有{ScopeNames[index]}",()=>LockCategory(category));
+            }
+            if ((document?.LockedSteps.Count ?? 0)+(document?.LockedMarkers.Count ?? 0)>0) Add("全部解锁",()=>document?.ClearLayoutLocks());
+        }
+        if (locks.Items.Count == 0) menu.Items.Remove(locks);
     }
     private void ChooseCandidate(IReadOnlyList<CastleTarget> candidates)
     {

@@ -7,6 +7,12 @@ namespace Nephren.Desktop;
 
 internal static class ContextActions
 {
+    private static readonly DependencyProperty RowContextProperty = DependencyProperty.RegisterAttached(
+        "RowContext", typeof(bool), typeof(ContextActions), new PropertyMetadata(false));
+
+    public static bool HasRowContext(ListBox list, ContextMenuEventArgs? e) => list.SelectedItems.Count > 0 &&
+        (e is null || e.CursorLeft < 0 && e.CursorTop < 0 || (bool)list.GetValue(RowContextProperty));
+
     public static MenuItem Add(ContextMenu menu, string label, RoutedEventHandler handler, bool enabled = true, string? tooltip = null)
     {
         var item = new MenuItem { Header = label, IsEnabled = enabled, ToolTip = tooltip };
@@ -27,7 +33,7 @@ internal static class ContextActions
         Item("另存副本…", "save-as");
         menu.Items.Add(new Separator());
         Item("移除文件…", "delete", "Delete");
-        Item("恢复文件或素材…", "recover");
+        Item("恢复此文件的旧版本…", "recover");
         menu.Items.Add(new Separator());
         Item("打开保存目录", "open-directory", enabled: savedDirectoryExists);
         Item("复制保存路径", "copy-path");
@@ -35,6 +41,7 @@ internal static class ContextActions
         void Item(string label, string command, string? gesture = null, bool enabled = true)
         {
             var item = new MenuItem { Header = label, Tag = command, InputGestureText = gesture ?? "", IsEnabled = enabled };
+            if (command == "recover") item.ToolTip = "只列出此文件的旧版本；当前名称存在时可另存恢复副本。";
             if (!enabled) { item.ToolTip = "保存目录尚不存在，保存全部后可打开。"; ToolTipService.SetShowOnDisabled(item, true); }
             item.Click += (_, _) => execute(command);
             menu.Items.Add(item);
@@ -43,8 +50,9 @@ internal static class ContextActions
 
     public static void SelectRow(ListBox list, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject source &&
-            ItemsControl.ContainerFromElement(list, source) is ListBoxItem { IsSelected: false } row)
+        var row = e.OriginalSource is DependencyObject source ? ItemsControl.ContainerFromElement(list, source) as ListBoxItem : null;
+        list.SetValue(RowContextProperty, row is not null);
+        if (row is { IsSelected: false })
             list.SelectedItem = row.Content;
     }
 

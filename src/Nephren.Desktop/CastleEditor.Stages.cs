@@ -33,7 +33,7 @@ public partial class CastleEditor
         if (!stageSections.TryGetValue(key, out var section) || section.Title != name) stageSections[key] = section = new(name, true);
         return section;
     }
-    private void AddStagesMenu(ContextMenu menu)
+    private void AddStagesMenu(ContextMenu menu, bool selectionOnly = false)
     {
         if (document is null) return;
         var root = new MenuItem { Header = "施工阶段与书签" }; menu.Items.Add(root);
@@ -44,6 +44,11 @@ public partial class CastleEditor
             ToolTipService.SetShowOnDisabled(item, true); item.Click += (_, _) => Run(action); root.Items.Add(item);
         }
         Add("将所选区间设为阶段…", CreateStage, contiguous && document.AnnotationProblem is null, "选择连续的完整施工步骤后创建；阶段区间不能重叠。");
+        if (selectionOnly)
+        {
+            if (selection.Count == 1) { int index = selection.Single(); Add($"为第 {index + 1} 步添加书签…", () => CreateBookmarkAt(index), document.AnnotationProblem is null); }
+            return;
+        }
         Add("为当前预览步添加书签…", CreateBookmark, previewIndex >= 0 && document.AnnotationProblem is null, "书签随目标步骤重排；跳转只改变预览，不改变插入位置。");
         Add("管理阶段与书签", () => { InspectorTabs.SelectedIndex = 2; inspectorPane.SetExpanded(true); });
         Add("显示全部施工步骤", ClearStageFilter, filteredStage is not null);
@@ -56,10 +61,10 @@ public partial class CastleEditor
         int first = selection.Min(), last = selection.Max();
         new FragmentNameWindow("新建施工阶段", "新阶段", name => document.AddStage(name, first, last), "阶段名称") { Owner = Window.GetWindow(this) }.ShowDialog();
     }
-    private void CreateBookmark()
+    private void CreateBookmark() => CreateBookmarkAt(previewIndex);
+    private void CreateBookmarkAt(int index)
     {
-        if (document is null || previewIndex < 0 || !ResolveBrushDraft()) return;
-        int index = previewIndex;
+        if (document is null || index < 0 || index >= steps.Count || !ResolveBrushDraft()) return;
         new FragmentNameWindow("添加施工书签", CastleCatalog.Name(steps[index].Type) + " " + (index + 1), name => document.AddBookmark(name, index), "书签名称") { Owner = Window.GetWindow(this) }.ShowDialog();
     }
     private void StageActionsClick(object sender, RoutedEventArgs e)
@@ -69,28 +74,36 @@ public partial class CastleEditor
     }
     private void StageContextOpening(object sender, ContextMenuEventArgs e)
     {
-        if (document is null) return;
         var menu = StageList.ContextMenu; menu.Items.Clear();
-        if (StageList.SelectedItem is StageRow row && document.Stages.FirstOrDefault(stage => stage.Id == row.Id) is { } stage)
+        if (!CanOpenListContext(StageList, e)) return;
+        if (AddOrderTargetActions(menu) || AddPlacementActions(menu)) return;
+        if (ContextActions.HasRowContext(StageList, e) && StageList.SelectedItem is StageRow row && document!.Stages.FirstOrDefault(stage => stage.Id == row.Id) is { } stage)
         {
             ContextActions.Add(menu, "跳到阶段末", (_, _) => ReviewTo(stage.Last));
             ContextActions.Add(menu, "仅显示此阶段", (_, _) => SetStageFilter(stage.Id));
             ContextActions.Add(menu, "阶段改名…", (_, _) => new FragmentNameWindow("阶段改名", stage.Name, name => document.RenameStage(stage.Id, name), "阶段名称") { Owner = Window.GetWindow(this) }.ShowDialog());
             ContextActions.Add(menu, "移除阶段划分", (_, _) => Run(() => document.RemoveStage(stage.Id)), tooltip: "保留所有施工步骤，可撤销。");
         }
-        AddStagesMenu(menu);
+        else
+        {
+            if (filteredStage is not null) ContextActions.Add(menu, "显示全部施工步骤", (_, _) => ClearStageFilter());
+            if (document!.Stages.Count > 0) ContextActions.Add(menu, "导出全部阶段预览图…", ExportStagesClick, !exportingPreview);
+        }
+        if (menu.Items.Count == 0) e.Handled = true;
     }
     private void BookmarkContextOpening(object sender, ContextMenuEventArgs e)
     {
-        if (document is null) return;
         var menu = BookmarkList.ContextMenu; menu.Items.Clear();
-        if (BookmarkList.SelectedItem is BookmarkRow row && document.Bookmarks.FirstOrDefault(item => item.Id == row.Id) is { } bookmark)
+        if (!CanOpenListContext(BookmarkList, e)) return;
+        if (AddOrderTargetActions(menu) || AddPlacementActions(menu)) return;
+        if (ContextActions.HasRowContext(BookmarkList, e) && BookmarkList.SelectedItem is BookmarkRow row && document!.Bookmarks.FirstOrDefault(item => item.Id == row.Id) is { } bookmark)
         {
             ContextActions.Add(menu, "跳转并定位", (_, _) => JumpBookmark(bookmark));
             ContextActions.Add(menu, "书签改名…", (_, _) => new FragmentNameWindow("书签改名", bookmark.Name, name => document.RenameBookmark(bookmark.Id, name), "书签名称") { Owner = Window.GetWindow(this) }.ShowDialog());
             ContextActions.Add(menu, "移除书签", (_, _) => Run(() => document.RemoveBookmark(bookmark.Id)));
         }
-        AddStagesMenu(menu);
+        else if (previewIndex >= 0) ContextActions.Add(menu, "为当前预览步添加书签…", (_, _) => CreateBookmark(), document!.AnnotationProblem is null);
+        if (menu.Items.Count == 0) e.Handled = true;
     }
     private void StageRightDown(object sender, MouseButtonEventArgs e) => ContextActions.SelectRow((ListBox)sender, e);
     private void StageDoubleClick(object sender, MouseButtonEventArgs e)

@@ -95,7 +95,7 @@ internal static partial class DesktopRegression
     {
         var dialog = PublicHelp(window);
         var tabs = (TabControl)Field(dialog,"tabs")!;
-        Assert(tabs.Items.Count == 5 && StorageChildren(dialog).OfType<Button>().Any(button=>Equals(button.Content,"从离线示例开始")),"Public guidance entry is incomplete.");
+        Assert(tabs.Items.Count == 6 && tabs.Items.OfType<TabItem>().Any(item => Equals(item.Tag, "features")) && StorageChildren(dialog).OfType<Button>().Any(button=>Equals(button.Content,"从离线示例开始")),"Public guidance entry is incomplete.");
         Assert(((Button)Field(window,"SupportButton")!).Content!.ToString()!.Contains("F1"),"Main help entry is missing.");
         dialog.Close();
         Call(window,"DetachCastle",false);

@@ -50,7 +50,16 @@ internal static partial class DesktopRegression
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
-                 { ("Preview9 local cell gestures preview, recover, detach and undo atomically", BlueprintLocalEditing),
+                 { ("Blueprint review palette fits narrow panes and four DPI scales in both hosts", BlueprintReviewLayout),
+                   ("Blueprint review comparison preserves editing state and follows save undo and metadata", BlueprintReviewComparison),
+                   ("Blueprint review cost details retain fractional unknown and zero prices in compact layouts", BlueprintReviewCostDetails),
+                   ("Blueprint review grouped playback keeps the cursor visible with bounded realized rows", BlueprintReviewTimelineFollow),
+                   ("Context scope canvas separates objects empty space markers local cells and drafts", ContextScopeCanvas),
+                   ("Context scope lists distinguish steps markers stages bookmarks and blank rows", ContextScopeLists),
+                   ("Context scope file and lord menus reject stale targets and limit file recovery", ContextScopeFiles),
+                   ("Feature guide searches examples filters categories and fits compact windows", FeatureGuideInteraction),
+                   ("Blueprint inspector tabs keep fixed positions across selection resize and detach", BlueprintInspectorTabPositions),
+                   ("Preview9 local cell gestures preview, recover, detach and undo atomically", BlueprintLocalEditing),
                    ("Preview9 stage filters and bookmarks preserve selection and editing anchors", BlueprintStageInteraction),
                    ("Preview9 stage PNGs isolate cumulative content and compact panels remain reachable", BlueprintStageImages),
                    ("Media workspace without active behavior", MediaOnly), ("All edits stage then save together", SaveAll),

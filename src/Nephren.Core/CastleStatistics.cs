@@ -3,7 +3,8 @@ using System.Text.Json;
 
 namespace Nephren.Core;
 
-public sealed record CastleCostEntry(int Type, int Structure, long[] Materials);
+public sealed record CastleCostEntry(int Type, int Structure, long[] Materials, int UnitQuantity = 1, string Unit = "次");
+public sealed record CastleCostLine(int Type, int Quantity, int UnitQuantity, string Unit, IReadOnlyList<long>? UnitCosts, IReadOnlyList<decimal>? Subtotals);
 public sealed record CastleCostProfile(string Id, string GameVersion, string Source, string AssemblySha256, string[] Resources, CastleCostEntry[] Entries)
 {
     private static readonly Lazy<CastleCostProfile> bundled = new(() =>
@@ -14,7 +15,10 @@ public sealed record CastleCostProfile(string Id, string GameVersion, string Sou
     public static CastleCostProfile Bundled => bundled.Value;
 }
 public sealed record CastleStatisticsResult(int Steps, int Buildings, int TileCells, int RepeatedPlacements,
-    IReadOnlyDictionary<int, int> Quantities, IReadOnlyDictionary<int, int> MarkerCounts, long[] Materials, IReadOnlyList<int> UnknownTypes, int RemainingSteps);
+    IReadOnlyDictionary<int, int> Quantities, IReadOnlyDictionary<int, int> MarkerCounts, long[] Materials, IReadOnlyList<int> UnknownTypes, int RemainingSteps)
+{
+    public IReadOnlyList<CastleCostLine> Lines { get; init; } = [];
+}
 
 /// <summary>Immutable per-content revision. Range queries use bounded type/resource prefix sums.</summary>
 public sealed class CastleStatistics
@@ -23,7 +27,7 @@ public sealed class CastleStatistics
     private readonly Dictionary<Guid, int> markerIndexes;
     private readonly IReadOnlyList<CastleStep> steps;
     private readonly IReadOnlyList<CastleMarker> markers;
-    private readonly Dictionary<int, long[]> costs;
+    private readonly Dictionary<int, CastleCostEntry> costs;
     private sealed record QuantityPrefix(int[] Positions, int[] Totals)
     {
         internal int At(int count)
@@ -34,7 +38,6 @@ public sealed class CastleStatistics
         }
     }
     private readonly Dictionary<int, QuantityPrefix> quantities = [];
-    private readonly long[][] costPrefix;
     private readonly int[] repeats;
     private readonly int[] repeatPrefix;
     public CastleCostProfile Profile { get; }
@@ -44,14 +47,14 @@ public sealed class CastleStatistics
         stepIndexes = Enumerable.Range(0, steps.Count).ToDictionary(document.StepIdentity, index => index);
         markerIndexes = Enumerable.Range(0, markers.Count).ToDictionary(document.MarkerIdentity, index => index);
         Profile = profile ?? CastleCostProfile.Bundled;
-        costs = Profile.Entries.ToDictionary(entry => entry.Type, entry => entry.Materials);
+        costs = Profile.Entries.ToDictionary(entry => entry.Type);
+        if (costs.Values.Any(entry => entry.UnitQuantity <= 0 || entry.Materials.Length != Profile.Resources.Length || entry.Materials.Any(value => value < 0))) throw new InvalidDataException("成本条目的计价单位或材料数据无效。");
         // Store occurrences only: unknown/modded type IDs must not create an N × types allocation.
         foreach (var group in steps.Select((step, index) => (step, index)).GroupBy(item => item.step.Type))
         {
             var rows = group.ToArray(); int total = 0;
             quantities[group.Key] = new(rows.Select(item => item.index + 1).ToArray(), rows.Select(item => total += item.step.Offsets.Count).ToArray());
         }
-        costPrefix = Enumerable.Range(0, Profile.Resources.Length).Select(_ => new long[steps.Count + 1]).ToArray();
         repeats = new int[steps.Count]; repeatPrefix = new int[steps.Count + 1];
         var seen = new HashSet<(int, int)>();
         for (int index = 0; index < steps.Count; index++)
@@ -59,7 +62,6 @@ public sealed class CastleStatistics
             var step = steps[index];
             foreach (int offset in step.Offsets) if (!seen.Add((step.Type, offset))) repeats[index]++;
             repeatPrefix[index + 1] = repeatPrefix[index] + repeats[index];
-            for (int resource = 0; resource < costPrefix.Length; resource++) costPrefix[resource][index + 1] = costPrefix[resource][index] + (costs.TryGetValue(step.Type, out var cost) ? cost[resource] * step.Offsets.Count : 0);
         }
     }
     public CastleStatisticsResult Range(int first, int last, bool includeMarkers = false)
@@ -67,7 +69,7 @@ public sealed class CastleStatistics
         first = Math.Clamp(first, 0, steps.Count); last = (int)Math.Clamp((long)last + 1, first, steps.Count);
         var values = quantities.Select(pair => (pair.Key, Count: pair.Value.At(last) - pair.Value.At(first))).Where(item => item.Count > 0).ToDictionary(item => item.Key, item => item.Count);
         return Result(last - first, values, includeMarkers ? markers.GroupBy(marker => marker.Type).ToDictionary(group => group.Key, group => group.Count()) : [],
-            costPrefix.Select(prefix => prefix[last] - prefix[first]).ToArray(), repeatPrefix[last] - repeatPrefix[first], steps.Count - last);
+            repeatPrefix[last] - repeatPrefix[first], steps.Count - last);
     }
     public CastleStatisticsResult Selection(CastleSelection selection)
     {
@@ -87,12 +89,20 @@ public sealed class CastleStatistics
             }
         }
         var selectedMarkers = selection.Markers.Where(markerIndexes.ContainsKey).Select(id => markers[markerIndexes[id]]);
-        var material = new long[Profile.Resources.Length];
-        foreach (var (type, amount) in values) if (costs.TryGetValue(type, out var cost)) for (int index = 0; index < material.Length; index++) material[index] += cost[index] * amount;
-        return Result(count, values, selectedMarkers.GroupBy(marker => marker.Type).ToDictionary(group => group.Key, group => group.Count()), material, repeated, 0);
+        return Result(count, values, selectedMarkers.GroupBy(marker => marker.Type).ToDictionary(group => group.Key, group => group.Count()), repeated, 0);
     }
-    private CastleStatisticsResult Result(int count, Dictionary<int, int> values, Dictionary<int, int> markerCounts, long[] material, int repeated, int remaining) =>
-        new(count, values.Where(pair => !CastleCatalog.IsTileGroup(pair.Key) && pair.Key is not (>= 181 and <= 186)).Sum(pair => pair.Value),
+    private CastleStatisticsResult Result(int count, Dictionary<int, int> values, Dictionary<int, int> markerCounts, int repeated, int remaining)
+    {
+        var lines = values.Select(pair =>
+        {
+            bool tile = CastleCatalog.IsTileGroup(pair.Key) || pair.Key is >= 181 and <= 186;
+            if (!costs.TryGetValue(pair.Key, out var cost)) return new CastleCostLine(pair.Key, pair.Value, 1, tile ? "格" : "次", null, null);
+            var totals = cost.Materials.Select(value => checked((decimal)value * pair.Value / cost.UnitQuantity)).ToArray();
+            return new CastleCostLine(pair.Key, pair.Value, cost.UnitQuantity, tile ? "格" : cost.Unit, Array.AsReadOnly(cost.Materials.ToArray()), Array.AsReadOnly(totals));
+        }).OrderBy(line => CastleCatalog.Name(line.Type)).ToArray();
+        var material = Enumerable.Range(0, Profile.Resources.Length).Select(resource => checked((long)decimal.Ceiling(lines.Sum(line => line.Subtotals?[resource] ?? 0)))).ToArray();
+        return new(count, values.Where(pair => !CastleCatalog.IsTileGroup(pair.Key) && pair.Key is not (>= 181 and <= 186)).Sum(pair => pair.Value),
             values.Where(pair => CastleCatalog.IsTileGroup(pair.Key) || pair.Key is >= 181 and <= 186).Sum(pair => pair.Value), repeated,
-            values, markerCounts, material, values.Keys.Where(type => !costs.ContainsKey(type)).Order().ToArray(), remaining);
+            values, markerCounts, material, values.Keys.Where(type => !costs.ContainsKey(type)).Order().ToArray(), remaining) { Lines = Array.AsReadOnly(lines) };
+    }
 }

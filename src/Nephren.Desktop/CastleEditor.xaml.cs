@@ -97,8 +97,45 @@ public partial class CastleEditor : UserControl
         timelinePane.UseCompactLayout(compact);
         ToolsHeading.Visibility = ActiveTool.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         SelectionScopeBox.Margin = new Thickness(0, compact ? 0 : 6, 0, 0);
-        LocalCells.Margin = new Thickness(5, compact ? 0 : 6, 0, 0);
         ToolSearchPanel.Margin = new Thickness(0, compact ? 3 : 7, 0, 0);
+    }
+
+    private void SelectionPanelSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (LocalCells is null) return;
+        bool stacked = e.NewSize.Width < 240;
+        Grid.SetRow(LocalCells, stacked ? 1 : 0); Grid.SetColumn(LocalCells, stacked ? 0 : 1);
+        Grid.SetColumnSpan(LocalCells, stacked ? 2 : 1);
+        Grid.SetColumnSpan(SelectionScopeBox, stacked ? 2 : 1);
+        if (!compactToolFilters) LocalCells.Margin = new Thickness(stacked ? 0 : 8, 4, 0, 0);
+    }
+
+    private bool compactToolFilters;
+    private void ToolPaneSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (ToolFiltersFlyout is null) return;
+        bool compact = e.NewSize.Height < 220;
+        if (compact == compactToolFilters) return;
+        compactToolFilters = compact; ToolFiltersPopup.IsOpen = false;
+        if (compact)
+        {
+            SelectionPanel.Children.Remove(LocalCells); ToolsHeader.Children.Remove(ToolSearchPanel); ToolsGrid.Children.Remove(ToolPage);
+            ToolFiltersFlyout.Children.Add(LocalCells); ToolFiltersFlyout.Children.Add(ToolSearchPanel); ToolFiltersFlyout.Children.Add(ToolPage);
+            LocalCells.Margin = new Thickness(0, 0, 0, 6);
+        }
+        else
+        {
+            ToolFiltersFlyout.Children.Clear();
+            SelectionPanel.Children.Add(LocalCells); ToolsHeader.Children.Add(ToolSearchPanel); ToolsGrid.Children.Add(ToolPage);
+            LocalCells.Margin = new Thickness(SelectionPanel.ActualWidth < 240 ? 0 : 8, 4, 0, 0);
+        }
+        ToolFiltersButton.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ToolFiltersClick(object sender, RoutedEventArgs e)
+    {
+        ToolFiltersPopup.IsOpen = !ToolFiltersPopup.IsOpen;
+        if (ToolFiltersPopup.IsOpen) ToolSearch.Focus();
     }
 
     internal void SetArtwork(CastleArtwork? value)
@@ -178,6 +215,8 @@ public partial class CastleEditor : UserControl
         if (document is not null) { document.Changed -= DocumentChanged; document.EditingStateChanged-=EditingStateChanged; }
         StopPlayback();
         document = value;
+        statisticsFocusTimer?.Stop();
+        CompareSaved.IsChecked = false; ComparisonPane.Visibility = Visibility.Collapsed; comparisonResult = null; ComparisonList.ItemsSource = null; Map.SetComparison(null);
         displayedContentVersion = -1;
         EmptyPane.Visibility = value is null ? Visibility.Visible : Visibility.Collapsed;
         EditorPane.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
@@ -211,6 +250,7 @@ public partial class CastleEditor : UserControl
         ClearMergeAreas();
         RemapSelection();
         RefreshDocument();
+        UpdateComparison();
         if (spatialDraft is not null) ShowSpatialDraft();
         if (brushDraft is not null) ShowBrushDraft([], null);
         if (pasteDraft is not null) ShowPasteDraft();

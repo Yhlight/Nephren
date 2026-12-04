@@ -103,6 +103,7 @@ public partial class MainWindow
     {
         if (loading) return;
         if (command == BlueprintCommand.Shortcuts) { ShortcutReference.Show(blueprintWindow, "blueprint"); return; }
+        if (command == BlueprintCommand.FeatureGuide) { FeatureGuide.Show(blueprintWindow, "blueprint"); return; }
         if (command == BlueprintCommand.Help) { await ShowSupportAsync("start"); return; }
         if (command == BlueprintCommand.Open) { await RunAsync(OpenDialog); return; }
         Run(() => ExecuteBlueprintCommand(command));
