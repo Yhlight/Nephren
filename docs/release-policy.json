@@ -18,23 +18,50 @@
   },
   "unverified": [
     "独立干净 Windows",
-    "普通账号完整人工流程",
+    "独立普通账号与受限安装目录完整流程",
     "跨显示器与多种 DPI 人工验收",
     "多人",
     "Extreme",
-    "当前候选版实际游戏复测",
-    "当前候选提交远程 CI"
+    "当前候选版长局进攻、行为倍率、语音/表情与素材回退"
   ],
   "previousVersion": {
     "version": "0.3.0-preview.11",
     "zipSha256": "D67F7C4334DA4648384EED2896F9AB42A917E4E3A19AA55339C03EA8863E7722",
     "userValidation": "pending"
   },
-  "blockingIssues": [
+  "blockingIssues": [],
+  "stableAcceptancePending": [
     "独立干净 Windows 普通账号完成本轮创作、保存重开、分享与恢复流程，并记录证据",
     "真实 100%/150%/200% 与跨显示器操作验收，并记录证据",
-    "当前候选版普通游戏制作与使用闭环复测，并记录版本和场景",
-    "候选提交完成对应远程 Windows CI 验证"
+    "补齐当前候选版普通游戏的行为倍率实测、完整进攻、代表性语音/表情与素材移除回退证据"
   ],
-  "preparationCandidate": "0.3.0-preview.12"
+  "releaseDecision": {
+    "date": "2026-12-07",
+    "stage": "release candidate; GitHub prerelease only",
+    "authorization": "用户明确要求先推送并发布 0.3 RC，之后规划 0.4；现有体验问题先记录",
+    "deferredAcceptance": "独立环境、剩余 DPI/跨屏和完整游戏验收仍未完成，保留为正式版前验收事项，不标记通过",
+    "previousPreparationPolicy": "docs/release-policy-0.3-preparation.json"
+  },
+  "publicationRequirements": [
+    "同一主分支提交的远程 Windows release verification 成功",
+    "干净源码提交、实际 ZIP 启动、自更新、验收包及 SHA-256 校验通过",
+    "版本标签指向远程验证提交，发布资产来自该成功工作流",
+    "仅发布 prerelease，说明已知问题和未验证范围"
+  ],
+  "knownIssues": [
+    "创建缺少头像/城堡预览，原版 AI 默认资料与概览展示不完整",
+    "单作品工作区，跨领主及文件/模板双击可能被保存提示打断",
+    "预先选择蓝图或属性栏目后，双击领主仍重置到总览",
+    "主攻城器械列表错误包含塔防用途的射石炮 41 和弩炮 61；本 RC 尚未修正，不静默改写已有值"
+  ],
+  "preparationCandidate": "0.3.0-preview.12",
+  "localCandidateValidation": {
+    "date": "2026-12-06",
+    "sourceCommit": "2f38fef0305ffa707c922c1fbf66e184114049f6",
+    "evidence": "docs/preview0312-local-acceptance.md",
+    "nonElevatedWorkflow": "passed on current development machine",
+    "nativeDpi": "150%; remaining scales and cross-display pending",
+    "gameSmoke": "passed: V2.8.2 Build 24816905, ordinary skirmish, approximately 2m26s",
+    "fullGameAcceptance": "pending"
+  }
 }

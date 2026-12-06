@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "version": "0.3.0-rc.1",
+  "featureFreeze": true,
+  "platform": "Windows x64",
+  "scope": [
+    "Windows x64 离线行为与蓝图创作",
+    "JSON、蓝图资料与领主 ZIP 交换",
+    "工作区保存、恢复和备份",
+    "软件更新与已记录游戏基线"
+  ],
+  "inheritedGameBaseline": {
+    "gameVersion": "V2.8.2",
+    "steamBuild": "24816905",
+    "mode": "已记录的普通游戏制作与使用闭环",
+    "revalidatedByThisRelease": false,
+    "evidence": "docs/rc-preparation-0.3.md"
+  },
+  "unverified": [
+    "独立干净 Windows",
+    "独立普通账号与受限安装目录完整流程",
+    "跨显示器与多种 DPI 人工验收",
+    "多人",
+    "Extreme",
+    "当前候选版长局进攻、行为倍率、语音/表情与素材回退",
+    "当前候选提交远程 CI"
+  ],
+  "previousVersion": {
+    "version": "0.3.0-preview.11",
+    "zipSha256": "D67F7C4334DA4648384EED2896F9AB42A917E4E3A19AA55339C03EA8863E7722",
+    "userValidation": "pending"
+  },
+  "blockingIssues": [
+    "独立干净 Windows 普通账号完成本轮创作、保存重开、分享与恢复流程，并记录证据",
+    "真实 100%/150%/200% 与跨显示器操作验收，并记录证据",
+    "补齐当前候选版普通游戏的行为倍率实测、完整进攻、代表性语音/表情与素材移除回退证据",
+    "候选提交完成对应远程 Windows CI 验证"
+  ],
+  "preparationCandidate": "0.3.0-preview.12",
+  "localCandidateValidation": {
+    "date": "2026-12-06",
+    "sourceCommit": "2f38fef0305ffa707c922c1fbf66e184114049f6",
+    "evidence": "docs/preview0312-local-acceptance.md",
+    "nonElevatedWorkflow": "passed on current development machine",
+    "nativeDpi": "150%; remaining scales and cross-display pending",
+    "gameSmoke": "passed: V2.8.2 Build 24816905, ordinary skirmish, approximately 2m26s",
+    "fullGameAcceptance": "pending"
+  }
+}
