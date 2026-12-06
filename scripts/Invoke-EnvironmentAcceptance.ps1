@@ -27,7 +27,9 @@ Copy-Item -LiteralPath (Join-Path $package 'samples/IndustryDemo.aivjson') -Dest
 $records = foreach ($name in @('Clean Windows without .NET/game/FFmpeg','Standard user complete workflow','100 percent DPI','150 percent DPI','200 percent DPI','Cross-display move and maximize','Game running while saving/deploying')) {
     [pscustomobject]@{ Scenario=$name; Status='Not executed'; Version=$version.version; Commit=$version.source.commit; Windows=[Environment]::OSVersion.VersionString; Privilege=''; DPI=''; Steps=''; ActualResult=''; Evidence='' }
 }
-$records | Export-Csv -LiteralPath (Join-Path $output 'manual-records.csv') -NoTypeInformation -Encoding UTF8
+$csvOptions = @{ LiteralPath = (Join-Path $output 'manual-records.csv'); Encoding = 'UTF8' }
+if ($PSVersionTable.PSVersion.Major -lt 6) { $csvOptions.NoTypeInformation = $true }
+$records | Export-Csv @csvOptions
 if (-not $PrepareManual) {
     $runner = Join-Path $RunnerDirectory 'Nephren.Regression.exe'
     if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) { throw 'The self-contained acceptance runner is missing. Use the complete acceptance ZIP.' }

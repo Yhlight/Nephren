@@ -23,6 +23,10 @@ try {
     $staging = '.release-' + ('a' * 32)
     $payload = Put "$staging/unpacked/app.bin"
     $evidence = Put "$staging/validation/result.log"
+    $acceptance = "$staging/Nephren-0.0.7-win-x64-acceptance"
+    $acceptanceApp = Put "$acceptance/application/app.bin"
+    $acceptanceRunner = Put "$acceptance/runner/runner.bin"
+    $acceptanceEvidence = Put "$acceptance/validation/failed.log"
     $old = 'Nephren-0.0.1-win-x64'; $oldFile = Put "$old/app.bin"; Archive $old
     $modified = 'Nephren-0.0.2-win-x64'; $modifiedFile = Put "$modified/app.bin"; Archive $modified
     [IO.File]::WriteAllText($modifiedFile, 'modified')
@@ -39,12 +43,13 @@ try {
     $recent = Put ('.release-' + ('b' * 32) + '/unpacked/new.bin')
     $plan = & $script -ArtifactsDirectory $root -KeepVersion '0.0.5' -KeepLatest 1 -PassThru
     Assert (Test-Path -LiteralPath $payload) 'Preview deleted staging.'
-    Assert (@($plan.Entries | Where-Object Status -eq 'candidate').Count -eq 3) 'Preview selected unexpected targets.'
+    Assert (@($plan.Entries | Where-Object Status -eq 'candidate').Count -eq 5) 'Preview selected unexpected targets.'
     Assert (@($plan.Entries | Where-Object Status -eq 'protected').Count -eq 4) 'Modified, extra, corrupt or recent content was not protected.'
     $null = & $script -ArtifactsDirectory $root -KeepVersion '0.0.5' -KeepLatest 1 -Apply -WhatIf -PassThru
     Assert (Test-Path -LiteralPath $payload) 'WhatIf deleted staging.'
     $result = & $script -ArtifactsDirectory $root -KeepVersion '0.0.5' -KeepLatest 1 -Apply -PassThru
     Assert (-not (Test-Path -LiteralPath $payload) -and -not (Test-Path -LiteralPath $oldFile)) 'Apply did not remove verified candidates.'
+    Assert (-not (Test-Path -LiteralPath $acceptanceApp) -and -not (Test-Path -LiteralPath $acceptanceRunner) -and (Test-Path -LiteralPath $acceptanceEvidence)) 'Acceptance cleanup removed nested validation evidence.'
     foreach ($path in @($evidence, $modifiedFile, $private, $brokenFile, $latestFile, $pinnedFile, $sameFile, $unknown, $recent, (Join-Path $root "$old.zip"))) { Assert (Test-Path -LiteralPath $path) "Protected file was deleted: $path" }
     Assert ([IO.File]::ReadAllText($sameFile) -eq 'changed') 'Per-file verification missed a same-size modification.'
     Assert ($result.DeletedBytes -gt 0) 'Deletion report did not record freed bytes.'

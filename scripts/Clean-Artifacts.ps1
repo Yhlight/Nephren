@@ -129,6 +129,10 @@ foreach ($entry in $entries) {
     if ($entry.PSIsContainer -and $entry.Name -match '^\.release-[a-f0-9]{32}$') {
         # Retain validation logs, screenshots, fixture inputs and diagnostic evidence.
         foreach ($child in Get-ChildItem -LiteralPath $entry.FullName -Force) {
+            if ($child.PSIsContainer -and $child.Name -match '^Nephren-\d+\.\d+\.\d+.*-win-x64-acceptance$') {
+                foreach ($payload in @('application', 'runner')) { Add-Candidate (Join-Path $child.FullName $payload) 'Acceptance staging runtime payload; evidence retained' }
+                continue
+            }
             if ($child.Name -in @('unpacked', 'verified') -or $child.Name -match '^Nephren-\d+\.\d+\.\d+.*-win-x64(?:-acceptance)?(?:\.zip(?:\.sha256)?)?$') { Add-Candidate $child.FullName 'Release staging payload' }
         }
     } elseif ($entry.PSIsContainer -and $entry.Name -match $releasePattern) {

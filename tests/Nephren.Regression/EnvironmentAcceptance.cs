@@ -151,11 +151,13 @@ internal static class EnvironmentAcceptance
         {
             var assembly = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
             string version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
-            Assert(version.StartsWith("0.2.0-preview.14+", StringComparison.Ordinal) || version.StartsWith("0.2.0-preview.15+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.1+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.2+", StringComparison.Ordinal) || version.StartsWith("0.2.0-rc.3+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.1+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.2+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.3+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.4+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.5+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.6+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.7+", StringComparison.Ordinal) || version.StartsWith("0.3.0-preview.8+", StringComparison.Ordinal), "兼容对照必须是 preview.14、preview.15、rc.1～rc.3 或 0.3.0-preview.1～8。");
             Type type = assembly.GetType("Nephren.Core.LordWorkspaceSession")!;
+            Type configType = assembly.GetType("Nephren.Core.ConfigurationStore")!;
+            Assert(type.GetField("RecoveryFormatVersion")?.GetRawConstantValue() is int recovery && recovery == LordWorkspaceSession.RecoveryFormatVersion &&
+                configType.GetField("FormatVersion")?.GetRawConstantValue() is int configuration && configuration == ConfigurationStore.FormatVersion,
+                $"兼容对照 {version} 的工作区或配置格式不匹配，请提供相同格式版本的基线。");
             using (var previous = (IDisposable)type.GetMethod("Recover")!.Invoke(null, [workspace])!)
                 type.GetMethod("SetPendingState")!.Invoke(previous, ["older writer draft"]);
-            Type configType = assembly.GetType("Nephren.Core.ConfigurationStore")!;
             object previousStore = Activator.CreateInstance(configType, [config, null, null])!;
             object previousState = configType.GetMethod("Load")!.Invoke(previousStore, null)!;
             configType.GetMethod("Save")!.Invoke(previousStore, [previousState, new JsonObject { ["Width"] = 1100 }]);
