@@ -43,8 +43,13 @@ internal static partial class DesktopRegression
             PackageSmoke.Run(directory, commit, version, scenario, repeat, evidence, failStage);
             return;
         }
+        if (args is ["--workspace-baseline", string baselineReport])
+        {
+            RunWorkspaceBaseline(baselineReport);
+            return;
+        }
         string? filter=args is ["--filter",string query] ? query : null;
-        if (args.Length != 0 && filter is null) throw new ArgumentException("Use --package <directory> <commit> <version>, --filter <name>, or no arguments for all checks.");
+        if (args.Length != 0 && filter is null) throw new ArgumentException("Use --package <directory> <commit> <version>, --workspace-baseline <report>, --filter <name>, or no arguments for all checks.");
         string theme = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestTheme.xaml")).Replace("x:Class=\"Nephren.Desktop.App\"", "");
         var app = (Application)XamlReader.Parse(theme);
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
