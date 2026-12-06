@@ -59,9 +59,9 @@ public partial class MainWindow
         string directory = Path.Combine(AppContext.BaseDirectory,"samples");
         var behavior = LordDocument.Load(Path.Combine(directory,"IndustryDemo.lordjson"));
         var blueprint = CastleDocument.Load(Path.Combine(directory,"IndustryDemo.aivjson"));
-        if (!ConfirmWorkspaceLeave() || workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))) return Task.CompletedTask;
+        if (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))) return Task.CompletedTask;
         string name = "产业示例";
-        var names = deployment.Installed().Select(owner=>owner.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = deployment.Installed().Select(owner=>owner.Name).Concat(workbench.Sessions.Select(project=>project.Workspace.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (int index = 2; names.Contains(name); index++) name = "产业示例 " + index;
         var session = LordWorkspaceSession.Create(deployment.DataDirectory,name,behavior,blueprint,cacheRoot:WorkspaceCacheRoot);
         AdoptWorkspace(session);

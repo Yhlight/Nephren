@@ -1,0 +1,73 @@
+using System.Windows;
+using System.Windows.Controls;
+using Nephren.Desktop.Workspaces;
+using Nephren.Core;
+
+namespace Nephren.Desktop;
+
+public partial class MainWindow
+{
+    private sealed record ProjectTab(Guid Id, string Title, string Location, bool Active);
+    private string projectTabSignature = "";
+    private void UpdateProjectTabs()
+    {
+        var tabs = workbench.Sessions.Select(project => new ProjectTab(project.Id,
+            project.Workspace.Name + (project.IsDirty ? " ●" : "") + (project.IsBusy ? " · 保存中" : "") + (project.CheckpointError is null ? "" : " · 草稿未备份"),
+            project.Workspace.Name + "\n" + project.Workspace.TargetDirectory + (project.CheckpointError is null ? "" : "\n草稿检查点未完成：" + project.CheckpointError),
+            ReferenceEquals(project, workbench.Active))).ToArray();
+        string signature = string.Join('|', tabs.Select(item => $"{item.Id}:{item.Title}:{item.Location}:{item.Active}"));
+        if (signature != projectTabSignature) { ProjectTabs.ItemsSource = tabs; projectTabSignature = signature; }
+        ProjectTabsBar.Visibility = tabs.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SaveAllProjectsButton.IsEnabled = tabs.Length > 0 && !workbench.Sessions.Any(project => project.IsBusy);
+    }
+    private void ProjectTabClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: Guid id } && workbench.Sessions.FirstOrDefault(project => project.Id == id) is { } project)
+            Run(() => { if (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))) return; ActivateProject(project); });
+    }
+    private void ProjectCloseClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: Guid id } && workbench.Sessions.FirstOrDefault(project => project.Id == id) is { } project)
+            Run(() => CloseProject(project));
+    }
+    private bool CloseProject(ProjectEditSession project, Func<string, WorkspaceLeaveChoice>? choose = null)
+    {
+        if (project.IsBusy) { Status.Text = "请等待“" + project.Workspace.Name + "”保存完成。"; return false; }
+        var bridge = new EditorBridge(this, project);
+        if (!project.Workflow.TryLeave(bridge, choose ?? (name => WorkspaceMessageBox.Show(DialogOwner,
+            "“" + name + "”有未保存的修改。是否保存后关闭？", "关闭作品", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) switch
+            { MessageBoxResult.Yes => WorkspaceLeaveChoice.Save, MessageBoxResult.No => WorkspaceLeaveChoice.Discard, _ => WorkspaceLeaveChoice.Cancel }),
+            () => WaitForUiTask(() => SaveProjectAsync(project)))) return false;
+        if (ReferenceEquals(workbench.Active, project))
+        {
+            ReleaseWorkspace();
+            if (workbench.Sessions.LastOrDefault() is { } remaining) ActivateProject(remaining);
+        }
+        else
+        {
+            if (ReferenceEquals(detachedProject, project)) blueprintWindow?.Close();
+            workbench.Close(project); RefreshLibrary();
+        }
+        UpdateState();
+        return true;
+    }
+    private CancellationTokenSource? saveAllCancellation;
+    private void CancelSaveAllClick(object sender, RoutedEventArgs e) => saveAllCancellation?.Cancel();
+    private void SaveAllProjectsClick(object sender, RoutedEventArgs e) => Run(() => SaveAllProjects());
+    private bool SaveAllProjects() => WaitForUiTask(async () =>
+    {
+        if (saveAllCancellation is not null) throw new InvalidOperationException("正在保存所有作品。");
+        saveAllCancellation = new();
+        CancelSaveAllButton.Visibility = Visibility.Visible;
+        try
+        {
+            CaptureActiveProject();
+            var result = await workbench.SaveAllAsync(SaveProjectAsync, saveAllCancellation.Token);
+            Status.Text = $"保存所有：成功 {result.Saved.Count}，失败 {result.Failures.Count}" + (result.Canceled ? "，已取消剩余操作" : "") +
+                (result.Failures.Count > 0 ? " · " + string.Join("；", result.Failures.Select(failure => failure.Name + "：" + failure.Message)) : "");
+            Status.ToolTip = Status.Text;
+            return result.Failures.Count == 0 && !result.Canceled;
+        }
+        finally { saveAllCancellation.Dispose(); saveAllCancellation = null; CancelSaveAllButton.Visibility = Visibility.Collapsed; }
+    });
+}

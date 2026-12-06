@@ -131,7 +131,7 @@
                     <Border Width="1" Height="24" Background="{StaticResource Border}" Margin="19,0" />
                     <Button x:Name="OpenButton" Content="打开" Style="{StaticResource ToolbarButton}" Click="OpenClick"
                             ToolTip="打开行为、城堡蓝图或领主 ZIP（Ctrl+O）。文件也可拖入窗口。" />
-                    <Button x:Name="SaveButton" Content="保存全部" Style="{StaticResource ToolbarButton}" Click="SaveClick" ToolTip="保存当前领主全部改动（Ctrl+S）" />
+                    <Button x:Name="SaveButton" Content="保存当前" Style="{StaticResource ToolbarButton}" Click="SaveClick" ToolTip="保存当前作品全部文件与媒体（Ctrl+S）" />
                     <Button x:Name="SaveAsButton" Content="另存为…" Style="{StaticResource ToolbarButton}" Click="SaveAsClick" ToolTip="选择其他保存位置（Ctrl+Shift+S）" />
                 </StackPanel>
             </DockPanel>
@@ -272,6 +272,27 @@
                     </StackPanel>
                 </Border>
                 <Border Grid.Row="1" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1">
+                    <StackPanel>
+                    <DockPanel x:Name="ProjectTabsBar" Visibility="Collapsed" Margin="12,4,12,0">
+                        <Button x:Name="CancelSaveAllButton" DockPanel.Dock="Right" Content="取消剩余" Click="CancelSaveAllClick" Style="{StaticResource QuietButton}" Visibility="Collapsed" ToolTip="当前写入完成后停止后续作品"/>
+                        <Button x:Name="SaveAllProjectsButton" DockPanel.Dock="Right" Content="保存所有" Click="SaveAllProjectsClick" Style="{StaticResource QuietButton}" ToolTip="保存所有已打开作品；每份作品独立保存"/>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="ProjectTabs">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="4" Margin="0,0,5,0" BorderThickness="1" ToolTip="{Binding Location}">
+                                            <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{StaticResource Border}"/><Setter Property="Background" Value="{StaticResource Surface}"/><Style.Triggers><DataTrigger Binding="{Binding Active}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Accent}"/><Setter Property="Background" Value="{StaticResource Raised}"/></DataTrigger></Style.Triggers></Style></Border.Style>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="{Binding Title}" Tag="{Binding Id}" Click="ProjectTabClick" Style="{StaticResource QuietButton}" MaxWidth="230" AutomationProperties.Name="{Binding Title}"/>
+                                                <Button Content="×" Tag="{Binding Id}" Click="ProjectCloseClick" Style="{StaticResource QuietButton}" ToolTip="关闭此作品" AutomationProperties.Name="关闭作品" Padding="6,2"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
                     <DockPanel Margin="12,0">
                         <Button x:Name="ReviewToggle" DockPanel.Dock="Right" Content="改动与问题" Click="ReviewToggleClick" Style="{StaticResource QuietButton}" VerticalAlignment="Center"/>
                         <Button x:Name="WorkspaceInfoToggle" DockPanel.Dock="Right" Content="− 信息" Click="WorkspaceInfoToggleClick" Style="{StaticResource QuietButton}" VerticalAlignment="Center" ToolTip="收起作品信息"/>
@@ -288,6 +309,7 @@
                                          ToolTipService.ShowOnDisabled="True" />
                         </WrapPanel>
                     </DockPanel>
+                    </StackPanel>
                 </Border>
                 <Grid Grid.Row="2">
                     <local:WorkspaceOverview x:Name="OverviewPane" />

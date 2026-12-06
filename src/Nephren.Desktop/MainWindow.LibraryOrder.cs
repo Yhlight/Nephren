@@ -1,4 +1,5 @@
 using System.IO;
+using Nephren.Core;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -21,11 +22,12 @@ public partial class MainWindow
     private LibraryDropAdorner? libraryDropAdorner;
     private long libraryLastScroll;
     private string LibraryOrderScope => Path.TrimEndingDirectorySeparator(deployment.DataDirectory);
-    private string WorkspaceLibraryKey => workspace is { IsCustom:true } current
-        ? current.IsNew ? "draft:"+current.Id.ToString("N") : "custom:"+(current.OriginalName ?? current.Name) : "builtin:"+workspace?.Name;
+    private static string LibraryKey(LordWorkspaceSession current) => current.IsCustom
+        ? current.IsNew ? "draft:"+current.Id.ToString("N") : "custom:"+(current.OriginalName ?? current.Name) : "builtin:"+current.Name;
+    private string WorkspaceLibraryKey => workspace is { } current ? LibraryKey(current) : "builtin:";
     private string LibraryEntryKey(LibraryEntry entry) => entry.Identity is { } identity ? "builtin:"+identity.Directory
-        : entry.Local is { IsCustom:true } local ? workspace is { IsCustom:true } && SamePath(local.Directory,workspace.Owner.Directory)
-            ? WorkspaceLibraryKey : "custom:"+local.Name : "archive:"+entry.Archive?.Key;
+        : entry.Local is { IsCustom:true } local ? workbench.Find(local.Directory) is { } project
+            ? LibraryKey(project.Workspace) : "custom:"+local.Name : "archive:"+entry.Archive?.Key;
 
     private List<LibraryEntry> ArrangeLibrary(List<LibraryEntry> entries)
     {
@@ -45,9 +47,9 @@ public partial class MainWindow
         var ranks=order.Select((key,index)=>(key,index)).ToDictionary(item=>item.key,item=>item.index,StringComparer.OrdinalIgnoreCase);
         return entries.OrderBy(entry=>ranks[LibraryEntryKey(entry)]).ToList();
     }
-    private void RenameLibraryOrder(string previousKey)
+    private void RenameLibraryOrder(string previousKey, string? nextKey = null)
     {
-        string currentKey=WorkspaceLibraryKey;
+        string currentKey=nextKey ?? WorkspaceLibraryKey;
         if(string.Equals(previousKey,currentKey,StringComparison.OrdinalIgnoreCase) || !libraryOrders.TryGetValue(LibraryOrderScope,out var order)) return;
         libraryOrders[LibraryOrderScope]=order.Where(key=>!string.Equals(key,currentKey,StringComparison.OrdinalIgnoreCase))
             .Select(key=>string.Equals(key,previousKey,StringComparison.OrdinalIgnoreCase) ? currentKey : key).ToArray();

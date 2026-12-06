@@ -133,6 +133,14 @@ public sealed partial class CastleCanvas : FrameworkElement
     public event EventHandler? ViewChanged;
 
     public double Zoom => cellSize;
+    internal (double Zoom, double X, double Y) CaptureViewport() => (cellSize, center.X, center.Y);
+    internal void RestoreViewport(double zoom, double x, double y)
+    {
+        if (!double.IsFinite(zoom) || !double.IsFinite(x) || !double.IsFinite(y)) return;
+        cellSize = Math.Clamp(zoom, 2, 40);
+        center = new Point(Math.Clamp(x, -20, 120), Math.Clamp(y, -20, 120));
+        RefreshView();
+    }
     internal bool IsDragging => dragStart is not null || panStart is not null;
 
     internal void SetArtwork(CastleArtwork? value)

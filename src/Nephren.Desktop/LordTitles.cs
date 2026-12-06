@@ -65,6 +65,7 @@ internal sealed class LordMediaText : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
     internal bool HasChanges => Text != original;
+    internal string OriginalText => original;
     internal void Accept() => Text = original = Text.Trim();
 
     internal string ApplyTo(string source)

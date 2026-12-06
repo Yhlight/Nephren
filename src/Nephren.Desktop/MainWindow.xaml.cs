@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using Nephren.Core;
+using Nephren.Desktop.Workspaces;
 
 namespace Nephren.Desktop;
 
@@ -59,6 +60,7 @@ public partial class MainWindow : Window
     {
         this.startupPath = startupPath;
         this.settingsPath = settingsPath;
+        workbench = new(workspaceCommit);
         configurationStore=new ConfigurationStore(settingsPath,legacySettingsPath,ValidateSettingsValues);
         DiagnosticLog.Initialize(settingsPath);
         var settings = LoadSettings();
@@ -132,7 +134,7 @@ public partial class MainWindow : Window
     {
         gameAssets = gamePath is null ? null : new GameAssetCatalog(gamePath);
         castleArtwork = gamePath is null ? null : new CastleArtwork(gamePath);
-        CastlePane.SetArtwork(castleArtwork);
+        SetCastleArtwork(castleArtwork);
         AssetsPane.SetCatalog(gameAssets);
         AssetsPane.SetBindings(artworkBindings);
     }
@@ -159,7 +161,7 @@ public partial class MainWindow : Window
             if (picture is null)
                 missing++;
         }
-        CastlePane.SetArtwork(artwork);
+        SetCastleArtwork(artwork);
         if (missing > 0)
             Status.Text = $"有 {missing} 项画布素材需要在原版素材库重新选择。";
     }
@@ -177,7 +179,7 @@ public partial class MainWindow : Window
         SaveSettings(configuredGamePath, deployment.DataDirectory, updated, ffmpegPath, workOffline);
         artworkBindings = updated;
         artwork.SetOverride(change.ToolId, change.Picture);
-        CastlePane.SetArtwork(artwork);
+        SetCastleArtwork(artwork);
         AssetsPane.SetBindings(updated);
         Status.Text = change.Source is null ? "已恢复默认素材" : $"已应用 {change.Source.Name}";
     });
@@ -192,14 +194,17 @@ public partial class MainWindow : Window
                 castleArtwork?.LordPortrait(identity), castleArtwork?.LordPortraitBackground))
             .Concat(locals.Where(local => local.IsCustom).Select(local => new LibraryEntry(local.Name, "自定义", null, local,
                 CastleArtwork.CustomLordPortrait(local)))).ToList();
-        if (workspace is not null && workspace.IsCustom)
+        foreach (var project in workbench.Sessions)
         {
-            int index=library.FindIndex(entry=>entry.Local?.IsCustom == true && string.Equals(entry.Local.Name,workspace.OriginalName,StringComparison.OrdinalIgnoreCase));
-            var current=new LibraryEntry(workspace.Name,workspace.IsDirty ? "未保存" : "自定义",null,workspace.Owner,CastleArtwork.CustomLordPortrait(workspace.Owner));
-            if(index >= 0) library[index]=current; else library.Add(current);
+            var opened = project.Workspace;
+            if (opened.IsCustom)
+            {
+                int index=library.FindIndex(entry=>entry.Local?.IsCustom == true && (string.Equals(entry.Local.Name,opened.OriginalName,StringComparison.OrdinalIgnoreCase) || SamePath(entry.Local.Directory,opened.Owner.Directory)));
+                var current=new LibraryEntry(opened.Name,project.IsDirty ? "未保存" : "自定义",null,opened.Owner,CastleArtwork.CustomLordPortrait(opened.Owner));
+                if(index >= 0) library[index]=current; else library.Add(current);
+            }
+            else library = library.Select(entry => entry.Identity?.Directory == opened.Name ? entry with { Local = opened.Owner } : entry).ToList();
         }
-        else if (workspace is not null)
-            library = library.Select(entry => entry.Identity?.Directory == workspace.Name ? entry with { Local = workspace.Owner } : entry).ToList();
         library=ArrangeLibrary(library);
         if (recoveryMode) RefreshRecoveryEntries();
         FilterLibrary();
@@ -315,15 +320,17 @@ public partial class MainWindow : Window
 
     private async Task OpenLordFiles(LibraryEntry entry, LibraryFile? behavior = null)
     {
+        var requestedPage = CurrentPage;
         if (entry.Local is { } local)
         {
-            bool same = workspace is not null && (SamePath(local.Directory, workspace.Owner.Directory) ||
-                SamePath(local.Directory, new LordDeployment(workspace.DataDirectory).Destination(workspace.OriginalName ?? workspace.Name, workspace.IsCustom)));
-            if (!same)
+            if (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))) return;
+            if (workbench.Find(local.Directory) is { } opened)
+                ActivateProject(opened, requestedPage);
+            else
             {
-                if (!ConfirmWorkspaceLeave() || (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle)))) return;
                 var session = await Task.Run(() => LordWorkspaceSession.Open(deployment.DataDirectory, local, WorkspaceCacheRoot));
-                AdoptWorkspace(session);
+                var project = RegisterWorkspace(session);
+                ActivateProject(project, requestedPage);
             }
             if (behavior?.Path is { } path)
                 OpenWorkspaceFile(workspace!.Resolve("lord/" + Path.GetFileName(path)));
@@ -332,7 +339,6 @@ public partial class MainWindow : Window
                 var (template, _) = await ReadDefaultLord(identity);
                 OpenWorkspaceFile(workspace!.AddDocument(template, identity.Name + " 默认行为"));
             }
-            else OverviewTab.IsChecked = true;
             Status.Text = "当前作品 · " + workspace!.Name;
             return;
         }
@@ -344,7 +350,7 @@ public partial class MainWindow : Window
         ReleaseWorkspace();
         SetLord(document, baseline, identity: builtIn, activate: false);
         SetCastle(blueprint, templateCastle, activate: false);
-        LordTab.IsChecked = true;
+        SelectPage(requestedPage);
         Status.Text = "已打开原版模板副本，可另存或从此模板创建领主";
     }
 
@@ -540,6 +546,9 @@ public partial class MainWindow : Window
 
     private void NewCastleClick(object? sender, EventArgs e) => Run(() =>
     {
+        if (ReferenceEquals(sender, detachedEditor) && detachedProject is { } pinnedOwner && !ReferenceEquals(pinnedOwner, workbench.Active))
+        { ExecuteOwnedBlueprintCommand(pinnedOwner, BlueprintCommand.New); return; }
+        if (workbench.Active?.IsBusy == true) return;
         if (workspace is not null)
         {
             StoreEditorDrafts();
@@ -581,6 +590,7 @@ public partial class MainWindow : Window
     private void SetCastle(CastleDocument? document, CastleTemplate? template = null, bool activate = true,
         (LordDeployment Deployment, LocalLord Owner)? draftTarget = null)
     {
+        SelectCastleHost(workbench.Active, activeCastleFile);
         if (castle is not null)
             castle.Changed -= DocumentChanged;
         castle = document;
@@ -608,6 +618,7 @@ public partial class MainWindow : Window
     {
         if (!initialized)
             return;
+        if (!bindingWorkspace) editorState.Page = CurrentPage;
         LordPane.Visibility = LordTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         CastleDock.Visibility = CastleTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         AssetsPane.Visibility = AssetsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -636,6 +647,7 @@ public partial class MainWindow : Window
         UpdateWorkspaceState();
         UpdateCastleComparisonBaseline();
         UpdateBlueprintWindowState();
+        UpdateProjectAvailability();
     }
 
     private (string Label, string Destination) SaveLocation(GameDocument? document, LocalLord? draftOwner = null)
@@ -693,7 +705,11 @@ public partial class MainWindow : Window
     private void RedoClick(object sender, RoutedEventArgs e) => Run(RedoWorkspace);
     private void SaveClick(object sender, RoutedEventArgs e) => Run(() => SaveWorkspace());
     private void SaveConfigClick(object sender, RoutedEventArgs e) => Run(() => SaveWorkspace());
-    private void SaveBlueprintClick(object sender, RoutedEventArgs e) => Run(() => SaveWorkspace());
+    private void SaveBlueprintClick(object sender, RoutedEventArgs e) => Run(() =>
+    {
+        if (ReferenceEquals(sender, detachedEditor) && detachedProject is { } owner) WaitForUiTask(() => SaveProjectAsync(owner));
+        else SaveWorkspace();
+    });
     private void SaveAsClick(object sender, RoutedEventArgs e) => Run(() => Save(ActiveDocument, saveAs: true));
     private void RefreshClick(object sender, RoutedEventArgs e) => Run(RefreshWorkspaceLibrary);
 
@@ -757,7 +773,7 @@ public partial class MainWindow : Window
             await ImportLordBundle(archive);
             return;
         }
-        if (dialog.Behavior is not { } behavior || !ConfirmWorkspaceLeave() || (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))))
+        if (dialog.Behavior is not { } behavior || (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))))
             return;
         string baseline;
         if (behavior.Path is { } configPath)
@@ -832,7 +848,7 @@ public partial class MainWindow : Window
 
     private async Task ImportLordBundle(string archive)
     {
-        if (!ConfirmWorkspaceLeave() || (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle)))) return;
+        if (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))) return;
         var session = await Task.Run(() => LordWorkspaceSession.Import(deployment.DataDirectory, archive, WorkspaceCacheRoot));
         AdoptWorkspace(session);
         Status.Text = "已导入工作副本，保存全部后安装；同名时可先为领主改名";
@@ -959,13 +975,13 @@ public partial class MainWindow : Window
 
     private void WindowClosing(object? sender, CancelEventArgs e)
     {
-        if (loading || WorkspaceMessageBox.IsShowing || OperationWindow.IsBusy)
+        if (loading || WorkspaceMessageBox.IsShowing || OperationWindow.IsBusy || workbench.Sessions.Any(project => project.IsBusy) || saveAllCancellation is not null)
         {
             e.Cancel = true;
             return;
         }
         e.Cancel = true;
-        Run(() => e.Cancel = workspace is not null ? !ConfirmWorkspaceLeave() : !ConfirmDiscard(lord) || !ConfirmDiscard(castle));
+        Run(() => e.Cancel = !ConfirmAllWorkspaces() || workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle)));
         if (!e.Cancel)
         {
             try { SaveSettings(configuredGamePath, deployment.DataDirectory, artworkBindings, ffmpegPath, workOffline); }
@@ -978,7 +994,7 @@ public partial class MainWindow : Window
             closingMainWindow = true;
             blueprintWindow?.Close();
             draftTimer?.Stop();
-            workspace?.Dispose();
+            workbench.Dispose();
             templates?.Dispose();
         }
     }
@@ -1017,6 +1033,7 @@ public partial class MainWindow : Window
 
     private async Task ShowSettingsAsync(string? focus = null)
     {
+        if (workbench.Sessions.Any(project => project.IsBusy)) { Status.Text = "请等待作品保存完成后更改全局设置。"; return; }
         Run(() =>
         {
             var dialog = new SettingsWindow(gamePath ?? configuredGamePath, deployment.DataDirectory, ffmpegPath, workOffline,
@@ -1033,8 +1050,8 @@ public partial class MainWindow : Window
             bool dataChanged = !string.Equals(deployment.DataDirectory, updated.DataDirectory, StringComparison.OrdinalIgnoreCase);
             if (dataChanged && workspace is not null)
             {
-                if (!ConfirmWorkspaceLeave()) return;
-                ReleaseWorkspace();
+                if (!ConfirmAllWorkspaces()) return;
+                ReleaseAllWorkspaces();
             }
             if (dataChanged && !LordPane.ConfirmMediaChanges())
                 return;
@@ -1082,8 +1099,8 @@ public partial class MainWindow : Window
         {
             e.Handled = true; ShortcutReference.Show(this, CurrentShortcutPage); return;
         }
-        if(CastleTab.IsChecked==true && blueprintWindow is null && CastlePane.HandleInteractionKey(e.Key==Key.System?e.SystemKey:e.Key,modifiers,e.OriginalSource as DependencyObject)) { e.Handled=true; return; }
-        if (CastleTab.IsChecked == true && blueprintWindow is null && CastlePane.TryHandleNavigationKey(e.Key, modifiers, e.OriginalSource as DependencyObject))
+        if(CastleTab.IsChecked==true && !ReferenceEquals(CastlePane, detachedEditor) && CastlePane.HandleInteractionKey(e.Key==Key.System?e.SystemKey:e.Key,modifiers,e.OriginalSource as DependencyObject)) { e.Handled=true; return; }
+        if (CastleTab.IsChecked == true && !ReferenceEquals(CastlePane, detachedEditor) && CastlePane.TryHandleNavigationKey(e.Key, modifiers, e.OriginalSource as DependencyObject))
         { e.Handled = true; return; }
         if (e.Key == Key.F1 && modifiers == ModifierKeys.None)
         {
@@ -1176,6 +1193,7 @@ public partial class MainWindow : Window
 
     private void Undo()
     {
+        if (workbench.Active?.IsBusy == true) return;
         if (CastlePane.HasPlacementDraft && (workspace is not null || ActiveDocument is CastleDocument)) { CastlePane.CancelWorkspaceDraft(); return; }
         if (workspace is not null)
         {

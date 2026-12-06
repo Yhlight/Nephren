@@ -52,13 +52,14 @@ public partial class MainWindow
     }
     private void InstallPreparedUpdate()
     {
+        if (workbench.Sessions.Any(project => project.IsBusy)) return;
         if (preparedUpdate is not { } update || loading || OperationWindow.IsBusy) return;
         string install = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
         if (!File.Exists(Path.Combine(install, "SHA256SUMS.txt")) || !string.Equals(Environment.ProcessPath, Path.Combine(install, "Nephren.exe"), StringComparison.OrdinalIgnoreCase)) throw new IOException("当前运行方式不支持替换程序。请在下载页获取完整 ZIP 手动更新。");
         foreach (string path in new[] { settingsPath, deployment.DataDirectory, WorkspaceCacheRoot })
             if (UpdatePackage.IsInside(install, path)) throw new IOException("配置或作品位于程序目录内，请使用完整 ZIP 解压到新目录更新。");
         if (WorkspaceMessageBox.Show(DialogOwner, $"保存当前作品并重启，更新到 {update.Version}？", "安装更新", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        if (workspace is not null) { if (!SaveWorkspace()) return; }
+        if (workbench.Sessions.Count > 0) { if (!SaveAllProjects()) return; }
         else
         {
             if (!CastlePane.ResolveBrushDraft()) return;

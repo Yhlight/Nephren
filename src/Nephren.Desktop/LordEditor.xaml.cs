@@ -100,6 +100,7 @@ public partial class LordEditor : UserControl
 
     internal void ShowDocument(LordDocument? value, LordDocument? baseline, string? baselineLabel)
     {
+        viewRevision++;
         inputs.Clear();
         flags.Clear();
         if (document is not null)

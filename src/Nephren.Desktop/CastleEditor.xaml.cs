@@ -242,7 +242,8 @@ public partial class CastleEditor : UserControl
         PauseDelay.Text = displayedDelay = "";
         SelectDefaultTool();
         RefreshDocument();
-        Dispatcher.BeginInvoke(() => Map.Fit(), DispatcherPriority.Loaded);
+        int revision = ++viewRevision;
+        Dispatcher.BeginInvoke(() => { if (revision == viewRevision && ReferenceEquals(document, value)) Map.Fit(); }, DispatcherPriority.Loaded);
     }
 
     private void DocumentChanged(object? sender, EventArgs e)

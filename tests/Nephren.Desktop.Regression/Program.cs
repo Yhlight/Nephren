@@ -14,7 +14,8 @@ using Nephren.Desktop;
 internal static partial class DesktopRegression
 {
     private const BindingFlags Hidden = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-    private static object? Field(object target, string name) => target.GetType().GetField(name, Hidden)!.GetValue(target);
+    private static object? Field(object target, string name) => target.GetType().GetField(name, Hidden) is { } field
+        ? field.GetValue(target) : target.GetType().GetProperty(name, Hidden)!.GetValue(target);
     private static object? Call(object target, string name, params object?[] arguments)
     {
         try { return target.GetType().GetMethod(name, Hidden)!.Invoke(target, arguments); }
@@ -55,7 +56,19 @@ internal static partial class DesktopRegression
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
-                 { ("Population statistics follow progress selection stages and detached windows", PopulationStatistics),
+                 { ("Workspace04 manager separates activation ownership duplicate paths and closing", Workspace04Manager),
+                   ("Workspace04 switching preserves invalid fields brush drafts views and independent saves", Workspace04Switching),
+                   ("Workspace04 initial opening honors both requested pages", Workspace04Navigation),
+                   ("Workspace04 background saving stays bound to A while B remains editable", Workspace04Background),
+                   ("Workspace04 save all preserves failed drafts continues peers and does not activate them", Workspace04SaveAll),
+                   ("Workspace04 save all retains inactive media and cancellation stops unstarted works", Workspace04MediaAndCancellation),
+                   ("Workspace04 detached save undo and docking retain ownership across works", Workspace04Detached),
+                   ("Workspace04 detached files remain pinned within the same work", Workspace04DetachedFiles),
+                   ("Workspace04 duplicate opening rename and clean close preserve other work", Workspace04RenameClose),
+                   ("Workspace04 close and exit cancellation preserve all owners and discard only one", Workspace04CloseCancellation),
+                   ("Workspace04 failed checkpoint retains memory across switching and retries durably", Workspace04CheckpointFailure),
+                   ("Workspace04 project tabs retain reachable commands in normal and compact layouts", Workspace04Layout),
+                   ("Population statistics follow progress selection stages and detached windows", PopulationStatistics),
                    ("Tool palettes drag dock float filter and cancel without changing blueprint history", ToolPaletteInteractions),
                    ("Tool palettes retain reachable layouts across resize DPI focus and detached hosts", ToolPaletteLayout),
                    ("Tool palettes resize by total pointer movement with fixed origins in both hosts", ToolPaletteResizeTracking),
@@ -96,7 +109,7 @@ internal static partial class DesktopRegression
                    ("Deleted mode keeps aligned controls, spacing and active input", RecoveryCheckbox),
                    ("File context menu exposes and dispatches complete actions", FileContextMenu),
                    ("Custom ground and schematic preview preserve document data", GroundPreview),
-                   ("Background save keeps UI responsive and blocks both editors", BackgroundSave),
+                   ("Background save keeps workspace navigation responsive and locks owning editors", BackgroundSave),
                    ("Background failure restores peers and records diagnostics", BackgroundFailure),
                    ("Standard, missing and failed audio conversion preserve source", AudioConversion),
                    ("Standalone background save updates on its owning thread", StandaloneSave),
@@ -201,7 +214,7 @@ internal static partial class DesktopRegression
                 Call(window, "AdoptWorkspace", session, true);
                 test.Run(window, session, root);
                 session.Discard();
-                Call(window, "ReleaseWorkspace");
+                Call(window, "ReleaseAllWorkspaces");
                 window.Close();
                 window = null;
                 Console.WriteLine("PASS " + test.Name);
@@ -211,7 +224,7 @@ internal static partial class DesktopRegression
                 if (window is not null)
                 {
                     if (Field(window, "workspace") is LordWorkspaceSession session) session.Discard();
-                    Call(window, "ReleaseWorkspace");
+                    Call(window, "ReleaseAllWorkspaces");
                     window.Close();
                 }
                 // Only the absolute, newly created fixture directory is removed.

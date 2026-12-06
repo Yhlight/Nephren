@@ -9,6 +9,8 @@ public partial class CastleEditor
 {
     private sealed record CanvasDraft(BrushDraft? Brush, int Index, string? Delay, PasteDraft? Paste = null, TransformDraft? Transform = null,int? PreviewIndex=null,int? InsertionAnchor=null, SpatialDraft? Spatial=null);
     public event EventHandler? PendingChanged;
+    internal Window? DraftOwner { get; set; }
+    internal string? DraftContext { get; set; }
     internal void CancelWorkspaceDraft() => CancelPlacement();
     internal bool HasPendingEdits => document is not null && (HasPlacementDraft || PauseDelay.Text.Trim() != displayedDelay);
 
@@ -62,7 +64,7 @@ public partial class CastleEditor
     internal bool ResolveBrushDraft()
     {
         if (!HasPlacementDraft) return true;
-        var answer = WorkspaceMessageBox.Show(Window.GetWindow(this), "当前有尚未确认的绘图、粘贴或变换。\n\n是：确认并继续\n否：舍弃并继续\n取消：返回编辑",
+        var answer = WorkspaceMessageBox.Show(Window.GetWindow(this) ?? DraftOwner, (DraftContext is null ? "" : DraftContext + "\n") + "当前有尚未确认的绘图、粘贴或变换。\n\n是：确认并继续\n否：舍弃并继续\n取消：返回编辑",
             "处理绘图草稿", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
         if (answer == MessageBoxResult.Cancel) return false;
         if (answer == MessageBoxResult.No) { CancelPlacement(); return true; }

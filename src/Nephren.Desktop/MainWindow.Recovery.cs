@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using Nephren.Core;
+using Nephren.Desktop.Workspaces;
 
 namespace Nephren.Desktop;
 

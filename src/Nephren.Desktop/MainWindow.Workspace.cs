@@ -6,28 +6,28 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Nephren.Core;
+using Nephren.Desktop.Workspaces;
 
 namespace Nephren.Desktop;
 
 public partial class MainWindow
 {
-    private LordWorkspaceSession? workspace;
+    private readonly WorkbenchSessionManager workbench;
+    private readonly ProjectEditorState standaloneEditors = new();
+    private ProjectEditorState editorState => workbench.Active?.Editors ?? standaloneEditors;
+    private LordWorkspaceSession? workspace => workbench.Active?.Workspace;
     private readonly WorkspaceCommitService workspaceCommit = new();
-    private readonly Dictionary<string, string> editorDrafts = [];
-    private readonly Dictionary<Guid, CastleEditingSession> castleEditingSessions = [];
-    private readonly Dictionary<Guid, (LordDocument Document, string Label, bool Custom)> comparisons = [];
+    private Dictionary<string, string> editorDrafts => editorState.Drafts;
+    private Dictionary<Guid, CastleEditingSession> castleEditingSessions => editorState.CastleSessions;
+    private Dictionary<Guid, (LordDocument Document, string Label, bool Custom)> comparisons => editorState.Comparisons;
     private Dictionary<string, string[]> workspaceSelections = [];
-    private Guid? activeLordFile;
-    private Guid? activeCastleFile;
+    private Guid? activeLordFile { get => editorState.Lord; set => editorState.Lord = value; }
+    private Guid? activeCastleFile { get => editorState.Castle; set => editorState.Castle = value; }
     private bool bindingWorkspace;
     private bool updatingWorkspace;
     private DispatcherTimer? draftTimer;
-    private readonly List<WorkspaceDiagnostic> diagnostics = [];
+    private List<WorkspaceDiagnostic> diagnostics => editorState.Diagnostics;
     private string WorkspaceCacheRoot => Path.Combine(Path.GetDirectoryName(settingsPath)!, "workspaces");
-    private sealed record WorkspaceDraft(Dictionary<string, string> Editors, Guid? Lord, Guid? Castle);
-    private sealed record WorkspaceRelated(string Label, string Path, Guid? FileId);
-    private sealed record WorkspaceDiagnostic(string Message, string Location, string Path, Guid? FileId, string? FilePath, DocumentSeverity Severity,
-        IReadOnlyList<WorkspaceRelated>? Related = null);
 
     private void InitializeWorkspace()
     {
@@ -40,7 +40,7 @@ public partial class MainWindow
             if (activeLordFile is { } id && LordPane.Comparison is { Document: { } document, Label: var label })
                 comparisons[id] = (document, label, true);
         };
-        CastlePane.PendingChanged += (_, _) => EditorPendingChanged();
+        CastlePane.PendingChanged += CastlePendingChanged;
         draftTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         draftTimer.Tick += (_, _) =>
         {
@@ -52,6 +52,7 @@ public partial class MainWindow
     private void EditorPendingChanged()
     {
         if (bindingWorkspace || !initialized) return;
+        editorState.HasPendingInput = LordPane.HasPendingEdits || CastlePane.HasPendingEdits;
         draftTimer?.Stop();
         draftTimer?.Start();
         UpdateState();
@@ -59,11 +60,12 @@ public partial class MainWindow
 
     private void StoreEditorDrafts()
     {
-        if (bindingWorkspace || workspace is null) return;
+        if (bindingWorkspace || workspace is null || workbench.Active!.IsBusy) return;
         Store("lord:" + (activeLordFile?.ToString() ?? "owner"), LordPane.CaptureDraft());
         if (activeCastleFile is { } castleId) Store("castle:" + castleId, CastlePane.CaptureDraft());
-        string state = editorDrafts.Count == 0 ? "" : JsonSerializer.Serialize(new WorkspaceDraft(editorDrafts, activeLordFile, activeCastleFile));
-        workspace.SetPendingState(state);
+        CaptureDetachedDraft(workbench.Active!);
+        editorState.HasPendingInput = false;
+        workbench.Active!.Checkpoint();
 
         void Store(string key, string value)
         {
@@ -94,41 +96,76 @@ public partial class MainWindow
 
     private void AdoptWorkspace(LordWorkspaceSession session, bool overview = true)
     {
-        draftTimer?.Stop();
-        LordPane.StopMediaPreview();
-        if (workspace is not null)
+        var project = RegisterWorkspace(session);
+        ActivateProject(project, overview ? WorkspacePage.Overview : CurrentPage);
+    }
+    private ProjectEditSession RegisterWorkspace(LordWorkspaceSession session)
+    {
+        try { return workbench.Add(session); }
+        catch { session.Dispose(); throw; }
+    }
+
+    private void ActivateProject(ProjectEditSession project, WorkspacePage? requestedPage = null)
+    {
+        if (ReferenceEquals(workbench.Active, project))
         {
-            workspace.Changed -= WorkspaceChanged;
-            workspace.Reloaded -= WorkspaceReloaded;
-            workspace.Dispose();
+            if (requestedPage is { } requested) SelectPage(requested);
+            return;
         }
+        if (LordPane.IsMediaBusy) throw new InvalidOperationException("请等待当前媒体导入完成后切换作品。");
+        CaptureActiveProject();
+        if (workspace is { } previous)
+        {
+            previous.Changed -= WorkspaceChanged;
+            previous.Reloaded -= WorkspaceReloaded;
+        }
+        draftTimer?.Stop(); LordPane.StopMediaPreview();
         bindingWorkspace = true;
         try
         {
-            workspace = session;
-            castleEditingSessions.Clear();
-            editorDrafts.Clear();
-            comparisons.Clear();
-            activeLordFile = activeCastleFile = null;
-            if (session.PendingState.Length > 0)
-            {
-                var draft = JsonSerializer.Deserialize<WorkspaceDraft>(session.PendingState);
-                if (draft is not null)
-                {
-                    foreach (var pair in draft.Editors) editorDrafts[pair.Key] = pair.Value;
-                    activeLordFile = draft.Lord;
-                    activeCastleFile = draft.Castle;
-                }
-            }
-            workspace.Changed += WorkspaceChanged;
-            workspace.Reloaded += WorkspaceReloaded;
+            workbench.Activate(project);
+            project.Workspace.Changed += WorkspaceChanged;
+            project.Workspace.Reloaded += WorkspaceReloaded;
             ChooseWorkspaceFiles();
             RebindWorkspace();
+            RestoreProjectView();
+            RestoreDiagnosticsView();
             RefreshLibrary();
-            if (overview) OverviewTab.IsChecked = true;
+            SelectPage(requestedPage ?? editorState.Page);
         }
         finally { bindingWorkspace = false; }
         UpdateState();
+    }
+
+    private void CaptureActiveProject()
+    {
+        if (workbench.Active is not { } project) return;
+        editorState.Page = CurrentPage;
+        CaptureProjectView();
+        try { StoreEditorDrafts(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        { project.CheckpointError = error.Message; DiagnosticLog.Error("保存作品草稿检查点", error); }
+    }
+
+    private void RestoreProjectView()
+    {
+        if (activeLordFile is { } lordId && editorState.LordViews.TryGetValue(lordId, out var lordView)) LordPane.RestoreView(lordView);
+        else if (activeLordFile is null && editorState.OwnerView is { } ownerView) LordPane.RestoreView(ownerView);
+        if (activeCastleFile is { } castleId && editorState.CastleViews.TryGetValue(castleId, out var castleView)) CastlePane.RestoreView(castleView);
+    }
+    private void CaptureProjectView()
+    {
+        if (activeLordFile is { } lordId) editorState.LordViews[lordId] = LordPane.CaptureView();
+        else editorState.OwnerView = LordPane.CaptureView();
+        if (activeCastleFile is { } castleId) editorState.CastleViews[castleId] = CastlePane.CaptureView();
+    }
+
+    private WorkspacePage CurrentPage => CastleTab.IsChecked == true ? WorkspacePage.Castle : LordTab.IsChecked == true ? WorkspacePage.Behavior
+        : AssetsTab.IsChecked == true ? WorkspacePage.Assets : WorkspacePage.Overview;
+    private void SelectPage(WorkspacePage page)
+    {
+        (page switch { WorkspacePage.Behavior => LordTab, WorkspacePage.Castle => CastleTab, WorkspacePage.Assets => AssetsTab, _ => OverviewTab }).IsChecked = true;
+        editorState.Page = page;
     }
 
     private string SelectionKey => workspace is null ? "" : Workflow.SelectionKey;
@@ -147,6 +184,7 @@ public partial class MainWindow
         bindingWorkspace = true;
         try
         {
+            SelectCastleHost(workbench.Active, activeCastleFile);
             LordPane.ResetProfile();
             var lordFile = workspace.Snapshot.Files.FirstOrDefault(file => file.Id == activeLordFile);
             var castleFile = workspace.Snapshot.Files.FirstOrDefault(file => file.Id == activeCastleFile);
@@ -166,7 +204,7 @@ public partial class MainWindow
         if (!bindingWorkspace)
         {
             UpdateState();
-            if (diagnostics.Count > 0) IssueSummary.Text = "内容已更改，重新检查可更新结果。";
+            if (diagnostics.Count > 0) IssueSummary.Text = editorState.IssueSummary = "内容已更改，重新检查可更新结果。";
         }
     }
 
@@ -185,16 +223,20 @@ public partial class MainWindow
 
     private void WorkspaceReloaded(object? sender, WorkspaceReloadEventArgs e)
     {
+        CaptureProjectView();
         if (e.PreserveDrafts) StoreEditorDrafts();
         else editorDrafts.Clear();
         ChooseWorkspaceFiles();
         RebindWorkspace();
+        RestoreProjectView();
         RefreshLibrary();
     }
 
     private void OpenWorkspaceFile(string path)
     {
         if (workspace is null || !workspace.Owns(path)) throw new InvalidOperationException("请先打开文件所属的领主工作区。");
+        if (workbench.Active!.IsBusy) throw new InvalidOperationException("此作品正在保存，请稍后切换文件。");
+        CaptureProjectView();
         var selection = Workflow.SelectFile(WorkspaceEditors, path);
         var file = workspace.Snapshot.Files.First(item => item.Path.Equals(workspace.RelativePath(path), StringComparison.OrdinalIgnoreCase));
         bindingWorkspace = true;
@@ -214,6 +256,7 @@ public partial class MainWindow
             }
         }
         finally { bindingWorkspace = false; }
+        RestoreProjectView();
         RememberWorkspaceSelection();
         UpdateState();
     }
@@ -237,7 +280,7 @@ public partial class MainWindow
             }
             RememberWorkspaceSelection();
             var source = new LordDeployment(workspace.DataDirectory);
-            AdoptWorkspace(LordWorkspaceSession.Open(workspace.DataDirectory, new(original, workspace.IsCustom, source.Destination(original, workspace.IsCustom)), WorkspaceCacheRoot), false);
+            ReplaceActiveWorkspace(LordWorkspaceSession.Open(workspace.DataDirectory, new(original, workspace.IsCustom, source.Destination(original, workspace.IsCustom)), WorkspaceCacheRoot));
         }
         else RefreshLibrary();
     }
@@ -247,21 +290,8 @@ public partial class MainWindow
     private bool SaveWorkspace()
     {
         if (workspace is null) return Save(ActiveDocument);
-        if (!PrepareWorkspaceSnapshot()) return false;
-        LordPane.StopMediaPreview();
-        string previousLibraryKey=WorkspaceLibraryKey;
-        OperationWindow.Run(DialogOwner, "保存全部", progress => Workflow.SavePreparedAsync(progress));
-        RenameLibraryOrder(previousLibraryKey);
-        foreach (var file in workspace.Snapshot.Files.Where(file => file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase)))
-            if (!comparisons.TryGetValue(file.Id, out var state) || !state.Custom)
-                comparisons[file.Id] = (LordDocument.Parse(workspace.Snapshot.ReadText(file)), "上次保存的值", false);
-        RebindWorkspace();
-        RememberWorkspaceSelection();
-        SaveSettings(configuredGamePath, deployment.DataDirectory, artworkBindings, ffmpegPath, workOffline);
-        RefreshLibrary();
-        Status.Text = "已保存全部 · " + workspace.Name;
-        Status.ToolTip = workspace.TargetDirectory;
-        return true;
+        var project = workbench.Active!;
+        return WaitForUiTask(() => SaveProjectAsync(project));
     }
 
     private bool SaveWorkspaceFileAs(GameDocument? document)
@@ -277,6 +307,7 @@ public partial class MainWindow
 
     private void RedoWorkspace()
     {
+        if (workbench.Active?.IsBusy == true) return;
         if (workspace is not null)
         {
             if (!PrepareWorkspaceSnapshot()) return;
@@ -288,19 +319,30 @@ public partial class MainWindow
     private void ReleaseWorkspace()
     {
         if (workspace is null) return;
+        if (ReferenceEquals(detachedProject, workbench.Active)) blueprintWindow?.Close();
         workspace.Changed -= WorkspaceChanged;
         workspace.Reloaded -= WorkspaceReloaded;
-        workspace.Dispose();
-        workspace = null;
-        workspaceWorkflow = null;
-        activeLordFile = activeCastleFile = null;
-        editorDrafts.Clear();
-        castleEditingSessions.Clear();
-        comparisons.Clear();
+        workbench.Close(workbench.Active!);
         bindingWorkspace = true;
         try { SetLord(null, null, activate: false); SetCastle(null, activate: false); LordPane.ResetProfile(); }
         finally { bindingWorkspace = false; }
+        RestoreDiagnosticsView();
         RefreshLibrary();
+    }
+
+    private void ReleaseAllWorkspaces()
+    {
+        blueprintWindow?.Close();
+        ReleaseWorkspace();
+        workbench.Clear();
+    }
+
+    private void ReplaceActiveWorkspace(LordWorkspaceSession session)
+    {
+        var page = CurrentPage;
+        ReleaseWorkspace();
+        var project = RegisterWorkspace(session);
+        ActivateProject(project, page);
     }
 
     private void UpdateWorkspaceState()
@@ -328,6 +370,7 @@ public partial class MainWindow
                 : dirty ? $"{changes.Count} 项未保存变更" : "全部修改已保存";
             ReviewToggle.Content = $"改动 {changes.Count} · 问题 {diagnostics.Count}";
             OverviewPane.ShowWorkspace(workspace, lord is not null || castle is not null);
+            UpdateProjectTabs();
             if (workspace is not null)
             {
                 LordPane.SetSaveLocation("保存全部到 " + workspace.Name, workspace.TargetDirectory);
@@ -376,7 +419,7 @@ public partial class MainWindow
                     {
                         var source = new LordDeployment(workspace.DataDirectory);
                         var session = LordWorkspaceSession.Open(workspace.DataDirectory, new(original, workspace.IsCustom, source.Destination(original, workspace.IsCustom)), WorkspaceCacheRoot);
-                        AdoptWorkspace(session);
+                        ReplaceActiveWorkspace(session);
                     }
                     break;
                 case "open-selected": break;
@@ -454,9 +497,11 @@ public partial class MainWindow
     private void RenameWorkspace()
     {
         if (workspace is not { IsCustom: true }) return;
-        var dialog = new WorkspaceNameWindow("领主重命名", "新领主名称", workspace.Name, ValidateLeaf) { Owner = DialogOwner };
+        var project = workbench.Active!;
+        var dialog = new WorkspaceNameWindow("领主重命名", "新领主名称", workspace.Name,
+            value => ValidateLeaf(value) ?? workbench.RenameProblem(project, value)) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true || !PrepareWorkspaceSnapshot()) return;
-        workspace.Rename(dialog.Value);
+        workbench.Rename(project, dialog.Value);
         RefreshLibrary();
     }
 
@@ -493,7 +538,6 @@ public partial class MainWindow
         var dialog = new WorkspaceNameWindow("克隆当前作品", "新领主名称", workspace.Name + " 副本", ValidateLeaf) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true) return;
         var snapshot = workspace.CaptureSnapshot();
-        if (!ConfirmWorkspaceLeave()) return;
         AdoptWorkspace(LordWorkspaceSession.Clone(deployment.DataDirectory, snapshot, dialog.Value, WorkspaceCacheRoot));
     }
 
@@ -621,6 +665,7 @@ public partial class MainWindow
         if (workspace is not null && !PrepareWorkspaceSnapshot()) return;
         if (workspace is null) { ApplyPending(lord); ApplyPending(castle); }
         diagnostics.Clear();
+        editorState.Industry = null;
         IndustryPreviews.Children.Clear();
         if (workspace is not null)
         {
@@ -660,18 +705,13 @@ public partial class MainWindow
         if (lord is not null)
         {
             var report = IndustryAnalysis.Analyze(lord, castle);
+            editorState.Industry = report;
             Add(report.Issues, "产业检查", null);
-            IndustryPreviews.Children.Add(new TextBlock { Text = "产业建设条件", Style = (Style)FindResource("MutedLabel") });
-            foreach (var preview in report.Previews)
-            {
-                var button = new Button { Content = preview.Name + " · " + preview.Summary, Style = (Style)FindResource("QuietButton"), HorizontalContentAlignment = HorizontalAlignment.Left,
-                    ToolTip = preview.Detail + "\n" + preview.HopsDetail };
-                button.Click += (_, _) => { LordTab.IsChecked = true; LordPane.Locate(preview.Path); };
-                IndustryPreviews.Children.Add(button);
-            }
         }
         WorkspaceIssues.ItemsSource = diagnostics.OrderByDescending(item => item.Severity).ToArray();
         IssueSummary.Text = $"{diagnostics.Count(item => item.Severity == DocumentSeverity.Error)} 个错误 · {diagnostics.Count(item => item.Severity == DocumentSeverity.Warning)} 条提示\n双击或按 Enter 定位，修复后可重新检查。";
+        editorState.IssueSummary = IssueSummary.Text;
+        RestoreDiagnosticsView();
         SetReview(true, 1);
         UpdateState();
 
@@ -685,6 +725,23 @@ public partial class MainWindow
                     issue.RelatedPaths?.Select(path => new WorkspaceRelated("相关 · " + path, path,
                         path.StartsWith("lord.", StringComparison.Ordinal) ? activeLordFile : activeCastleFile)).ToArray()));
             }
+        }
+    }
+
+    private void RestoreDiagnosticsView()
+    {
+        WorkspaceIssues.ItemsSource = diagnostics.OrderByDescending(item => item.Severity).ToArray();
+        IssueSummary.Text = editorState.IssueSummary;
+        IndustryPreviews.Children.Clear();
+        if (editorState.Industry is not { } report) return;
+        var owner = workbench.Active;
+        IndustryPreviews.Children.Add(new TextBlock { Text = "产业建设条件", Style = (Style)FindResource("MutedLabel") });
+        foreach (var preview in report.Previews)
+        {
+            var button = new Button { Content = preview.Name + " · " + preview.Summary, Style = (Style)FindResource("QuietButton"), HorizontalContentAlignment = HorizontalAlignment.Left,
+                ToolTip = preview.Detail + "\n" + preview.HopsDetail };
+            button.Click += (_, _) => { if (!ReferenceEquals(owner, workbench.Active)) return; LordTab.IsChecked = true; LordPane.Locate(preview.Path); };
+            IndustryPreviews.Children.Add(button);
         }
     }
 

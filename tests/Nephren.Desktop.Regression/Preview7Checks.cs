@@ -32,7 +32,9 @@ internal static partial class DesktopRegression
         timer.Tick += (_, _) =>
         {
             ticks++;
-            Assert(!window.IsEnabled && !detached.IsEnabled, "Background operation left a peer editable.");
+            Assert(window.IsEnabled && !((FrameworkElement)Field(window, "LordPane")!).IsEnabled && !((FrameworkElement)Field(window, "CastlePane")!).IsEnabled,
+                "Saving did not lock the owning editors or unnecessarily blocked workspace navigation.");
+            Assert(!((ContentControl)Field(detached, "EditorHost")!).IsEnabled, "The owning detached editor stayed editable during its save.");
             var cancel = new System.ComponentModel.CancelEventArgs();
             Call(window, "WindowClosing", window, cancel);
             Assert(cancel.Cancel, "Main window could close during a write.");

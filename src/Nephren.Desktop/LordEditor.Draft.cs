@@ -9,7 +9,7 @@ namespace Nephren.Desktop;
 public partial class LordEditor
 {
     private sealed record FieldDraft(string Id, int? Index, string Text);
-    private sealed record MediaDraft(string Tag, string Text);
+    private sealed record MediaDraft(string Tag, string Text, string? Original = null);
     private sealed record EditorDraft(FieldDraft[] Fields, MediaDraft[] Media);
     private readonly Dictionary<string, FieldDraft> inputDraft = [];
     public event EventHandler? PendingChanged;
@@ -59,7 +59,7 @@ public partial class LordEditor
     internal string CaptureDraft()
     {
         RememberInputs();
-        var media = PendingMediaEdits().Select(edit => new MediaDraft(edit.Tag, edit.Text)).ToArray();
+        var media = PendingMediaEdits().Select(edit => new MediaDraft(edit.Tag, edit.Text, edit.OriginalText)).ToArray();
         return inputDraft.Count == 0 && media.Length == 0 ? "" : JsonSerializer.Serialize(new EditorDraft(inputDraft.Values.ToArray(), media));
     }
 
@@ -88,6 +88,35 @@ public partial class LordEditor
     {
         var draft = JsonSerializer.Deserialize<EditorDraft>(source);
         if (draft is not null) target.SetEdits(ParseDraftEdits(draft.Fields));
+    }
+
+    internal static void ApplyDraftMedia(LordWorkspaceSession workspace, IEnumerable<string> sources)
+    {
+        if (!workspace.IsCustom) return;
+        var values = new Dictionary<string, MediaDraft>();
+        foreach (string source in sources)
+        {
+            using var json = JsonDocument.Parse(source);
+            if (!json.RootElement.TryGetProperty("Media", out _)) continue;
+            if (JsonSerializer.Deserialize<EditorDraft>(source) is { } draft)
+                foreach (var media in draft.Media)
+                {
+                    if (!CustomLordMedia.Nicknames.Contains(media.Tag) && !CustomLordMedia.Subtitles.Contains(media.Tag))
+                        throw new FormatException("无法识别媒体草稿条目：" + media.Tag + "。原始草稿仍保留。");
+                    values[media.Tag] = media;
+                }
+        }
+        if (values.Count == 0) return;
+        string original = workspace.WorkingDeployment.ReadMediaText(workspace.Name), text = original;
+        foreach (var value in values.Values)
+        {
+            string current = CustomLordMedia.GetText(text, value.Tag);
+            if (value.Original is { } baseline && current != baseline && current != value.Text.Trim())
+                throw new System.IO.IOException(workspace.Name + " / " + value.Tag + "：称号或字幕已在外部更改，原始输入仍保留。");
+            text = new LordMediaText(value.Tag, value.Tag, text) { Text = value.Text }.ApplyTo(text);
+        }
+        if (text != original) workspace.WorkingDeployment.SaveMediaText(workspace.Name, text, original);
+        workspace.CaptureFiles(["media/text.txt"]);
     }
 
     private static IEnumerable<(LordField Field, int? Index, int? Value)> ParseDraftEdits(IEnumerable<FieldDraft> values)

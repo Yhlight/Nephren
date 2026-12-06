@@ -120,7 +120,7 @@
                         <Button Content="新建蓝图" Click="RequestNew" Style="{StaticResource MapButton}" />
                         <Button Content="适应画布" Click="FitClick" Style="{StaticResource MapButton}" ToolTip="缩放到城堡范围。按住 Shift 可显示整个原版可编辑区域。" />
                         <Button Content="定位主堡" Click="KeepClick" Style="{StaticResource MapButton}" ToolTip="将画布居中到主堡并选中对应施工步。" />
-                        <Button x:Name="SaveBlueprintButton" Content="保存全部" Click="RequestSave" Style="{StaticResource PrimaryButton}" Margin="4,0,0,0" />
+                        <Button x:Name="SaveBlueprintButton" Content="保存当前作品" Click="RequestSave" Style="{StaticResource PrimaryButton}" Margin="4,0,0,0" />
                     </StackPanel>
                     <StackPanel Margin="0,0,8,0" VerticalAlignment="Center">
                         <TextBlock x:Name="DocumentName" Style="{StaticResource Heading}" FontSize="19" TextTrimming="CharacterEllipsis" />
