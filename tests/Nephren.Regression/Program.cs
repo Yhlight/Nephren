@@ -4,6 +4,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nephren.Core;
 
+if (args is ["--document-crash", string crashPath, string crashPhase])
+{
+    BlueprintFileSetChecks.Interrupt(crashPath, int.Parse(crashPhase));
+    return;
+}
+
 if (args is ["--acceptance", string output, .. var acceptanceOptions])
 {
     if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Environment acceptance requires Windows.");
@@ -24,6 +30,9 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Workspace blueprint Save As preserves paired metadata, opaque evidence and failure atomicity", BlueprintFileSetChecks.WorkspaceCopies),
+    ("Standalone blueprint transactions recover interrupted processes and protect external edits", BlueprintFileSetChecks.InterruptionRecovery),
+    ("Population capacity follows keep, distinct housing, progress, ranges and selections", PopulationChecks.Capacity),
     ("Behavior presets copy explicit parameters preserve extensions and undo once", BehaviorPresetChecks.Selective),
     ("Behavior batch preview applies rolls back and restores exact bytes", BehaviorPresetChecks.Batch),
     ("Behavior batch interruption recovers before the next writer", BehaviorPresetChecks.Recovery),

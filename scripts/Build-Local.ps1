@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([string]$OutputRoot = 'artifacts/local')
+param([string]$OutputRoot = 'artifacts/local', [switch]$KeepIntermediates)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -63,6 +63,15 @@ try {
     "$zipHash  $([IO.Path]::GetFileName($zip))" | Set-Content -LiteralPath "$zip.sha256" -Encoding utf8NoBOM
     $result = [ordered]@{version=$version;application=(Join-Path $app 'Nephren.exe');zip=$zip;zipSha256=$zipHash;sourceFingerprint=$sourceHash;validation=$logs;remotePublished=$false}
     $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $run 'local-build.json') -Encoding utf8NoBOM
+    if (-not $KeepIntermediates) {
+        $runPrefix = [IO.Path]::GetFullPath($run) + [IO.Path]::DirectorySeparatorChar
+        foreach ($intermediate in @($build, $unpacked, $candidate)) {
+            $full = [IO.Path]::GetFullPath($intermediate)
+            if (-not $full.StartsWith($runPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Local cleanup escaped its owned run directory.' }
+            try { if (Test-Path -LiteralPath $full) { Remove-Item -LiteralPath $full -Recurse -Force -ErrorAction Stop } }
+            catch { Write-Warning "Local verification passed; intermediate cleanup can be retried: $full. $($_.Exception.Message)" }
+        }
+    }
     $result | ConvertTo-Json -Depth 5
 }
 finally { Pop-Location }

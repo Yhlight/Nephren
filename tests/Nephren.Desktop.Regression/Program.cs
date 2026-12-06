@@ -50,7 +50,8 @@ internal static partial class DesktopRegression
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
-                 { ("Tool palettes drag dock float filter and cancel without changing blueprint history", ToolPaletteInteractions),
+                 { ("Population statistics follow progress selection stages and detached windows", PopulationStatistics),
+                   ("Tool palettes drag dock float filter and cancel without changing blueprint history", ToolPaletteInteractions),
                    ("Tool palettes retain reachable layouts across resize DPI focus and detached hosts", ToolPaletteLayout),
                    ("Tool palettes resize by total pointer movement with fixed origins in both hosts", ToolPaletteResizeTracking),
                    ("Tool palettes keep return and collapse buttons reachable at small sizes in both hosts", ToolPaletteReturnAtSmallSizes),

@@ -120,8 +120,7 @@ public sealed class WorkspaceWorkflow(LordWorkspaceSession session, WorkspaceCom
         var snapshot = CaptureOutputSnapshot();
         if (!Session.Owns(source)) throw new InvalidOperationException("文件不属于当前作品。");
         var file = snapshot.Files.First(file => file.Path.Equals(Session.RelativePath(source), StringComparison.OrdinalIgnoreCase));
-        GameDocument copy = file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) ? LordDocument.Parse(snapshot.ReadText(file))
-            : file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase) ? CastleDocument.Parse(snapshot.ReadText(file)) : throw new InvalidDataException("请选择行为或城堡文件。");
+        GameDocument copy = snapshot.ReadDocument(file);
         await new LordDeployment(Session.DataDirectory).SaveDocumentAsync(copy, destination);
     }
 

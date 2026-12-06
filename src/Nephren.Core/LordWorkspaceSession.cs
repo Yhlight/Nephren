@@ -21,6 +21,15 @@ public sealed record LordWorkspaceSnapshot(Guid Id, string Name, bool IsCustom, 
         using var reader = new StreamReader(new MemoryStream(Read(file)), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         return reader.ReadToEnd();
     }
+    internal GameDocument ReadDocument(WorkspaceFile file)
+    {
+        if (file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase)) return LordDocument.Parse(ReadText(file));
+        if (!file.Path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("请选择行为或城堡文件。");
+        var castle = CastleDocument.Parse(ReadText(file));
+        var companion = Files.FirstOrDefault(item => item.Path.Equals(CastleDocument.CompanionPath(file.Path), StringComparison.OrdinalIgnoreCase));
+        if (companion is not null) castle.AttachCompanionBytes(Read(companion));
+        return castle;
+    }
 }
 public sealed record WorkspaceRecovery(string Directory, string Name, DateTime UpdatedUtc);
 public sealed class WorkspaceReloadEventArgs(bool preserveDrafts) : EventArgs

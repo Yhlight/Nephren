@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$PackageDirectory,[Parameter(Mandatory)][string]$EvidenceDirectory,[string]$BaselineDirectory)
+param([Parameter(Mandatory)][string]$PackageDirectory,[Parameter(Mandatory)][string]$EvidenceDirectory,[string]$BaselineDirectory,[switch]$KeepFixture)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $package=(Resolve-Path -LiteralPath $PackageDirectory).Path
@@ -24,7 +24,7 @@ $fragmentFile = Join-Path $fragmentDirectory 'a565d9c835fb4da7b1e73b9821e964fa.n
 [IO.File]::WriteAllText($fragmentFile, '{"version":1,"name":"保留片段","fragment":{"version":1,"source":"fixture","pauseDelay":100,"frames":[{"itemType":25,"tilePositionOfsets":[5050],"shouldPause":false}],"miscItems":[]}}')
 $fragmentHash = (Get-FileHash -LiteralPath $fragmentFile -Algorithm SHA256).Hash
 $info=Get-Content -LiteralPath (Join-Path $package 'build-info.json') -Raw | ConvertFrom-Json
-$main=$null; $helper=$null; $restarted=$null
+$main=$null; $helper=$null; $restarted=$null; $completed=$false
 try {
     $start=[Diagnostics.ProcessStartInfo]::new((Join-Path $install 'Nephren.exe'))
     $start.WorkingDirectory=$install; $start.UseShellExecute=$false; $start.WindowStyle=[Diagnostics.ProcessWindowStyle]::Hidden
@@ -77,12 +77,18 @@ try {
     if($restarted.ExitCode -ne 0) { throw ('Updated application exit code: '+$restarted.ExitCode) }
     $state=Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
     if($state.Values.DataDirectory -ne $data) { throw 'Update changed the work directory.' }
-    @{ passed=$true;sourceVersion=(Get-Content -LiteralPath (Join-Path $plan.BackupDirectory 'build-info.json') -Raw | ConvertFrom-Json).version;targetVersion=$info.version;sourceCommit=$info.source.commit;fixture=$fixture;preservedExtraFile=$true;restarted=$true } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'self-update-result.json') -Encoding utf8NoBOM
+    @{ passed=$true;sourceVersion=(Get-Content -LiteralPath (Join-Path $plan.BackupDirectory 'build-info.json') -Raw | ConvertFrom-Json).version;targetVersion=$info.version;sourceCommit=$info.source.commit;fixture=$fixture;fixtureRetained=[bool]$KeepFixture;preservedExtraFile=$true;restarted=$true } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'self-update-result.json') -Encoding utf8NoBOM
+    $completed=$true
     Write-Host 'PASS Packaged self-update waits for exit, preserves files and restarts the new program'
 } finally {
     foreach($process in @($main,$helper,$restarted)) {
         if($null -eq $process) { continue }
         try { if(-not $process.HasExited) { $process.Kill(); $process.WaitForExit() } } catch [InvalidOperationException] { }
         $process.Dispose()
+    }
+    if ($completed -and -not $KeepFixture) {
+        $full = [IO.Path]::GetFullPath($fixture)
+        if (-not $full.StartsWith([IO.Path]::GetFullPath($evidence) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetFileName($full) -notmatch '^fixture-[a-f0-9]{32}$') { throw 'Self-update cleanup escaped its owned fixture.' }
+        Remove-Item -LiteralPath $full -Recurse -Force
     }
 }

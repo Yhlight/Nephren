@@ -89,6 +89,22 @@ public sealed partial class CastleDocument
         if (FilePath is { } path) CompanionSaved(path);
         InitializeEditorHistory();
     }
+    internal void AttachCompanionBytes(byte[] source)
+    {
+        CheckJsonSize(source.LongLength, "蓝图资料");
+        try
+        {
+            using var reader = new StreamReader(new MemoryStream(source), new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
+            AttachCompanion(reader.ReadToEnd());
+        }
+        catch (DecoderFallbackException)
+        {
+            hasCompanion = true;
+            AnnotationProblem = "蓝图资料无法解码，原始资料已保留。";
+        }
+        if (AnnotationProblem is not null) preservedCompanion = source.ToArray();
+        InitializeEditorHistory();
+    }
     protected override void CheckCompanionSave(string path)
     {
         if (!string.Equals(FilePath, path, StringComparison.OrdinalIgnoreCase)) return;

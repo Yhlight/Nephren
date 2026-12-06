@@ -17,6 +17,7 @@ public sealed partial class CastleDocument : GameDocument
     public static CastleDocument Parse(string json) => new(json, null);
     public static CastleDocument Load(string path)
     {
+        DocumentFileTransaction.Recover(path);
         var result = new CastleDocument(ReadFile(path), Path.GetFullPath(path));
         string companion = CompanionPath(path);
         if (File.Exists(companion))

@@ -1,21 +1,40 @@
 {
   "schemaVersion": 1,
-  "version": "0.2.0-rc.3",
+  "version": "0.3.0-rc.1",
   "featureFreeze": true,
   "platform": "Windows x64",
-  "scope": ["离线行为与城堡创作", "JSON 与领主 ZIP 文件交换", "工作区保存、恢复和备份"],
+  "scope": [
+    "Windows x64 离线行为与蓝图创作",
+    "JSON、蓝图资料与领主 ZIP 交换",
+    "工作区保存、恢复和备份",
+    "软件更新与已记录游戏基线"
+  ],
   "inheritedGameBaseline": {
     "gameVersion": "V2.8.2",
     "steamBuild": "24816905",
     "mode": "已记录的普通游戏制作与使用闭环",
     "revalidatedByThisRelease": false,
-    "evidence": "docs/public-release-checklist.md"
+    "evidence": "docs/rc-preparation-0.3.md"
   },
-  "unverified": ["独立干净 Windows", "普通账号完整人工流程", "跨显示器与多种 DPI 人工验收", "多人", "Extreme", "本轮 RC 实际游戏复测", "远程 CI"],
+  "unverified": [
+    "独立干净 Windows",
+    "普通账号完整人工流程",
+    "跨显示器与多种 DPI 人工验收",
+    "多人",
+    "Extreme",
+    "当前候选版实际游戏复测",
+    "当前候选提交远程 CI"
+  ],
   "previousVersion": {
-    "version": "0.2.0-rc.2",
-    "zipSha256": "03AB7070E958DDF0D36228483282818918217BD02E27D76AD7983CC8FA45190E",
+    "version": "0.3.0-preview.11",
+    "zipSha256": "D67F7C4334DA4648384EED2896F9AB42A917E4E3A19AA55339C03EA8863E7722",
     "userValidation": "pending"
   },
-  "blockingIssues": []
+  "blockingIssues": [
+    "独立干净 Windows 普通账号完成本轮创作、保存重开、分享与恢复流程，并记录证据",
+    "真实 100%/150%/200% 与跨显示器操作验收，并记录证据",
+    "当前候选版普通游戏制作与使用闭环复测，并记录版本和场景",
+    "候选提交完成对应远程 Windows CI 验证"
+  ],
+  "preparationCandidate": "0.3.0-preview.12"
 }

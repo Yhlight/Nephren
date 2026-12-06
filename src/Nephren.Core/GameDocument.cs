@@ -203,6 +203,7 @@ public abstract class GameDocument
     internal void Save(string path, bool overwrite, string? backupPath)
     {
         string fullPath = Path.GetFullPath(path);
+        DocumentFileTransaction.Recover(fullPath);
         if (string.Equals(fullPath, FilePath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
         {
             if (!File.Exists(fullPath) || ReadFile(fullPath) != savedSource)
@@ -213,7 +214,8 @@ public abstract class GameDocument
         string data = ToJson();
         CheckCompanionSave(fullPath);
         var payloads = StorageFiles(fullPath);
-        AtomicFile.WriteSet(payloads, overwrite, fullPath, backupPath);
+        if (payloads.Count > 1) DocumentFileTransaction.Write(payloads, fullPath, overwrite, backupPath);
+        else AtomicFile.WriteSet(payloads, overwrite, fullPath, backupPath);
         SaveVersion++;
         savedSource = data;
         savedContent = history[revision].Data;

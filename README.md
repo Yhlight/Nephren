@@ -1,6 +1,6 @@
 # Nephren
 
-当前源码版本：**0.3.0-preview.11**。新增蓝图工具栏浮动与吸附、批量创作、行为预设与跨领主批量应用，修正小尺寸工具栏归位、标题颜色和尺寸调整。[下载已发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮功能与操作入口](docs/release-notes-preview0311.md)
+当前源码版本：**0.3.0-preview.12**。修复工作区蓝图另存副本遗漏编辑资料，增加独立蓝图文件组的中断恢复和人口容量统计；提供构建产物清理脚本并收敛 0.3 RC 验收范围。[下载已发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [本轮说明](docs/release-notes-preview0312.md) · [0.3 RC 准备](docs/rc-preparation-0.3.md)
 
 Nephren 是《要塞：十字军东征决定版》的 Windows AI 编辑器。可以离线编辑领主行为和城堡蓝图、制作头像、导入和导出领主。连接自己的游戏安装后，可读取默认模板和原版素材。已验证的兼容性基线为游戏 V2.8.2（Steam Build 24816905）和官方编辑器 V1.11（Steam Build 24595650）。
 
@@ -27,6 +27,10 @@ Nephren 使用 C#、.NET 10 和 WPF。它从游戏安装目录读取内置模板
 - 阶段、书签、对象组和参考线保存在蓝图旁的 `.aivjson.nephren-blueprint` 文件中。分享单蓝图时同时发送这两个文件；领主 ZIP 和完整备份会携带资料，部署到游戏只输出游戏文件。旧蓝图可直接打开。
 
 ## 运行与使用
+
+开发目录的 `artifacts` 可用 [清理脚本](docs/artifact-cleanup.md) 整理：默认只预览，显式 `-Apply` 执行；保留 ZIP、校验文件、验收证据、研究输入及当前/回退基线。成功构建默认回收本轮重复的解压与编译中间产物，排障可加 `-KeepIntermediates`。
+
+蓝图统计增加人口容量：范围内主堡提供 10 人，每个不同位置的民居提供 8 人；整图和施工进度显示对应容量，选区和阶段只计范围内建筑。建造记录中的重复民居仍计材料，同位置只计一次住房容量。[核查依据与口径](docs/population-capacity-research.md)
 
 将 Windows x64 发布包完整解压后双击 `Nephren.exe`。发布包自带 .NET 10 Desktop Runtime。首次启动可以直接打开文件，也可从设置连接自动发现或手动选择的游戏安装。从源码运行需 Windows 和 `global.json` 指定的 .NET SDK **10.0.115**。
 

@@ -36,6 +36,8 @@ public partial class CastleEditor
         CostDetailsButton.IsEnabled = true;
         var text = new StringBuilder();
         text.AppendLine($"{result.Steps} 个施工步骤").AppendLine($"建筑 {result.Buildings} 次 · 墙体与地面 {result.TileCells} 格");
+        text.AppendLine($"{(scope is 2 or 3 ? "范围内人口容量" : "人口容量")} {result.Population.TotalCapacity:N0} 人");
+        text.AppendLine($"主堡 {result.Population.KeepCapacity} 人 · 民居 {result.Population.Houses} 座 × {CastlePopulationResult.PeoplePerHouse} 人");
         if (scope == 1) text.AppendLine($"剩余施工 {result.RemainingSteps} 步");
         text.AppendLine($"重复位置建造 {result.RepeatedPlacements} 次").AppendLine();
         text.AppendLine("材料合计");
@@ -62,7 +64,7 @@ public partial class CastleEditor
             if (row.Text != value) row.Text = value;
         }
         StatisticsBasis.Text = "成本基准：" + statistics.Profile.GameVersion;
-        StatisticsBasis.ToolTip = "高墙、垛口和楼梯每 2 格 1 石料，矮墙每 4 格 1 石料。材料合计按整单位备料。";
+        StatisticsBasis.ToolTip = "人口容量按范围内主堡 10 人、每座民居 8 人计算，同位置民居不重复累计；实际人口由对局决定。选区和阶段只统计该范围。\n高墙、垛口和楼梯每 2 格 1 石料，矮墙每 4 格 1 石料。材料合计按整单位备料。";
     }
 
     private void CostDetailsClick(object sender, RoutedEventArgs e)

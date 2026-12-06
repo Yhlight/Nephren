@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "checkedDate": "2026-12-06",
+  "verification": "official manual housing rules and existing AIV mapper catalog",
+  "source": {
+    "publisher": "Firefly Studios",
+    "title": "Stronghold Crusader: Definitive Edition Manual, English v1.02",
+    "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3024040/manuals/660220d63224ed63cb17885b34e9477fd926b6e3/Stronghold_Crusader_Definitive_Edition_Manual_-_English_v1.02.pdf",
+    "sections": ["3.3 Crowding", "10.4 Building Table"]
+  },
+  "keep": { "aivType": 61, "structure": 41, "housingCapacity": 10, "maximumContributionsPerRange": 1 },
+  "hovel": { "aivType": 54, "structure": 1, "housingCapacity": 8, "deduplicateBy": "anchor offset within selected range" },
+  "actualGameMatchTested": false,
+  "excludes": ["actual population", "migration rate", "workers", "troops", "destruction", "global unit cap", "other map-editor keep forms"]
+}

@@ -1,6 +1,6 @@
 # 当前候选版独立环境验收
 
-完整解压 `Nephren-0.3.0-preview.6-win-x64-acceptance.zip`。`application` 是完整应用，`runner` 是自包含验收程序，均不要求另装 .NET、游戏、FFmpeg 或 SDK。`baseline`（如果提供）仅用于旧版格式往返。运行系统自带 Windows PowerShell 5.1 或 PowerShell 7：
+完整解压 `Nephren-0.3.0-preview.12-win-x64-acceptance.zip`。`application` 是完整应用，`runner` 是自包含验收程序，均不要求另装 .NET、游戏、FFmpeg 或 SDK。`baseline`（如果提供）仅用于旧版格式往返。运行系统自带 Windows PowerShell 5.1 或 PowerShell 7：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-EnvironmentAcceptance.ps1
@@ -33,7 +33,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-EnvironmentAcceptan
 
 ## 更新、回退与 DPI
 
-1. 使用作品及配置副本，从 0.3.0-preview.5 更新至 preview.6，再回到 preview.5；保留旧程序、原始设置和恢复目录，不在唯一的真实作品上测试。自动往返结果只覆盖核心格式读写，仍需核对两个真实 EXE 的完整流程。
+1. 使用作品及配置副本，从 0.3.0-preview.11 更新至 preview.12，再回到 preview.11；保留旧程序、原始设置和恢复目录，不在唯一的真实作品上测试。自动往返结果只覆盖核心格式读写，仍需核对两个真实 EXE 的完整流程。
 2. 分别在 100%、150%、200% 缩放下验证主窗口、设置、恢复、头像和独立蓝图窗口。检查按钮可达、文字、列表拖动、双击、画布命中、全屏及停靠。
 3. 在缩放不同的显示器之间往返移动，切换最大化、还原、F11，保存并关闭重开。单显示器上的布局测试不能记为跨屏通过。
 
@@ -58,6 +58,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-EnvironmentAcceptan
 发布流水线以 Win32 鼠标移动/双击消息驱动实际 EXE 的 WPF 路由，并校准真实指针、命中窗口与 DPI；另测键盘 Enter。它验证桌面路由，不代表已经完成独立机器上的物理鼠标或跨屏人工操作。失败会保留阶段记录、控件树、应用窗口截图与可用日志。
 
 ## 蓝图与软件更新补充
+
+- 主堡与两座不同位置民居显示 26 人容量；施工进度随主堡、第一座、第二座民居依次显示 10、18、26。仅选民居或阶段时不计范围外主堡。
+- 带阶段、书签、对象组和参考线的蓝图另存后重开，资料及关联完整；核对原作品没有因另存被安装或切换保存目标。独立窗口重复这些操作。
+- 独立蓝图保存中断后使用新版重开核对完整恢复；外部修改应阻止自动恢复写入并保留事务。仅使用临时测试作品。
 
 - 悬停建筑和墙组核对施工步号；确认染色开关已移除，旧占地色和柔和条纹清楚可辨。
 - 切入蓝图后直接按 WASD 和方向键平移，无需中键；有无选区时都不应改动建筑。Alt+方向键才微调选区或粘贴位置。

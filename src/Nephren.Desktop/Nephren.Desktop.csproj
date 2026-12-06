@@ -8,7 +8,7 @@
     <AssemblyName>Nephren</AssemblyName>
     <RootNamespace>Nephren.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.3.0-preview.11</Version>
+    <Version>0.3.0-preview.12</Version>
     <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
     <Product>Nephren</Product>
     <Description>Stronghold Crusader: Definitive Edition AI editor</Description>
@@ -29,6 +29,7 @@
     <None Include="../../docs/lord-behavior-evidence.json" Link="docs/lord-behavior-evidence.json" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../docs/industry-behavior-evidence.json" Link="docs/industry-behavior-evidence.json" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../docs/blueprint-cost-evidence.json" Link="docs/blueprint-cost-evidence.json" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../docs/population-capacity-evidence.json" Link="docs/population-capacity-evidence.json" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../tests/Nephren.Regression/Samples/IndustryDemo.*" Link="samples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

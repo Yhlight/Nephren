@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([switch]$VerifyOnly, [string]$BaselineCoreAssembly, [string]$ReviewEvidenceDirectory)
+param([switch]$VerifyOnly, [string]$BaselineCoreAssembly, [string]$ReviewEvidenceDirectory, [switch]$KeepIntermediates)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -150,7 +150,7 @@ try {
         '--', '--package', $unpacked, $commit, $version, '--evidence', (Join-Path $logs 'package-smoke')) -RequireCases
     Invoke-DotnetStep '08-library-repeat' @('run', '--project', 'tests/Nephren.Desktop.Regression', '-c', 'Release', '--no-build', '--no-restore',
         '--', '--package', $unpacked, $commit, $version, '--scenario', 'library', '--repeat', '20', '--evidence', (Join-Path $logs 'package-smoke')) -RequireCases
-    & (Join-Path $PSScriptRoot 'Test-SelfUpdate.ps1') -PackageDirectory $unpacked -EvidenceDirectory (Join-Path $logs 'self-update') -BaselineDirectory (Join-Path $outputRoot 'Nephren-0.3.0-preview.8-win-x64')
+    & (Join-Path $PSScriptRoot 'Test-SelfUpdate.ps1') -PackageDirectory $unpacked -EvidenceDirectory (Join-Path $logs 'self-update') -BaselineDirectory (Join-Path $outputRoot 'Nephren-0.3.0-preview.11-win-x64') -KeepFixture:$KeepIntermediates
     $steps.Add([pscustomobject]@{ name='09-self-update';exitCode=0;passedCases=1;log='self-update/self-update-result.json' })
     $info.validation.steps = @($steps.ToArray())
     $info.validation.packageStartup = 'passed: offline first startup, behavior sample, blueprint sample, public help, recovery center, configuration, protected corrupt configuration, ignored recovery startup, library double-click and keyboard opening'
@@ -172,7 +172,7 @@ try {
     [IO.File]::Move("$stagedZip.sha256", "$finalZip.sha256")
     [IO.Directory]::Move($logs, "$finalDirectory-validation")
     $kit = Join-Path $runRoot "$packageName-acceptance"
-    $baselineVersion = if ($null -ne $releasePolicy) { $releasePolicy.previousVersion.version } else { '0.3.0-preview.8' }
+    $baselineVersion = if ($null -ne $releasePolicy) { $releasePolicy.previousVersion.version } else { '0.3.0-preview.11' }
     & (Join-Path $PSScriptRoot 'New-AcceptanceKit.ps1') -PackageDirectory $finalDirectory -OutputDirectory $kit -BaselineDirectory (Join-Path $outputRoot "Nephren-$baselineVersion-win-x64") -ReviewEvidenceDirectory $ReviewEvidenceDirectory
     foreach ($directory in @($kit, "$finalDirectory-acceptance")) {
         if (-not [IO.Path]::GetFullPath($directory).StartsWith([IO.Path]::GetFullPath($outputRoot) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Acceptance move escaped the artifact root.' }
@@ -184,5 +184,12 @@ try {
     Write-Host "ZIP: $finalZip"
     Write-Host "SHA256: $zipHash"
     Write-Host "Source: $commit"
+    if (-not $KeepIntermediates) {
+        $cleanupRoot = [IO.Path]::GetFullPath($runRoot)
+        $artifactPrefix = [IO.Path]::GetFullPath($outputRoot) + [IO.Path]::DirectorySeparatorChar
+        if (-not $cleanupRoot.StartsWith($artifactPrefix, [StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetFileName($cleanupRoot) -notmatch '^\.release-[a-f0-9]{32}$') { throw 'Release cleanup escaped its owned run directory.' }
+        try { Remove-Item -LiteralPath $cleanupRoot -Recurse -Force -ErrorAction Stop }
+        catch { Write-Warning "Release passed; intermediate cleanup can be retried: $cleanupRoot. $($_.Exception.Message)" }
+    }
 }
 finally { Pop-Location }

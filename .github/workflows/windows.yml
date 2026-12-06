@@ -22,6 +22,8 @@ jobs:
           global-json-file: global.json
           cache: true
           cache-dependency-path: '**/packages.lock.json'
+      - name: Verify artifact cleanup boundaries and preservation
+        run: ./scripts/Test-ArtifactCleanup.ps1
       - name: Build, regress, publish and verify extracted package
         run: ./scripts/Build-Release.ps1
       - name: Upload tested release

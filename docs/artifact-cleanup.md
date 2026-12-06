@@ -1,0 +1,28 @@
+# 构建产物清理
+
+使用 PowerShell 7.2 或更新版本，在仓库根目录运行：
+
+```powershell
+# 仅预览，不删除；报告包含每项目标、容量、保留原因及版本。
+pwsh -NoProfile -File scripts/Clean-Artifacts.ps1 -ReportPath artifacts/cleanup/plan.json
+
+# 执行默认方案，逐文件核对归档，记录实际删除结果。
+pwsh -NoProfile -File scripts/Clean-Artifacts.ps1 -Apply -ReportPath artifacts/cleanup/applied.json
+
+# 使用 PowerShell 的 WhatIf 再核对执行目标。
+pwsh -NoProfile -File scripts/Clean-Artifacts.ps1 -Apply -WhatIf
+```
+
+默认只整理超过 24 小时的已知构建产物：发布临时目录中的应用、ZIP 和解压副本，本地编译输出、启动测试解压目录和中间 ZIP，以及有保留归档的旧应用/验收目录。预览核对 ZIP 散列、文件清单和尺寸；执行删除前再核对每个文件内容及目录是否发生变化。修改过的文件、清单外附件、缺少校验文件、损坏 ZIP、目录链接和正在使用的目标会保留或跳过，并在报告中说明。
+
+保留正式 ZIP 及其校验文件、验证日志、截图、研究输入、未知目录和 Git 备份；保留当前源码版本、RC 策略和前版、发布脚本指定基线、最近两个版本及最近两个本地构建的应用。独立归档仍可用于重新解压旧版本。
+
+`-KeepVersion` 可额外保护指定版本，`-KeepLatest` 和 `-KeepLocalBuilds` 调整保留数量，`-MinimumAgeHours` 调整时间窗口。额外保护旧包示例：
+
+```powershell
+pwsh -NoProfile -File scripts/Clean-Artifacts.ps1 -KeepVersion '0.3.0-preview.7' -Apply
+```
+
+脚本限定在明确指定的 artifacts 目录内操作，使用原生 PowerShell 删除，并在删除前重新核对绝对路径和链接。不要手动修改清理报告来扩大范围；执行时会重新生成计划。`scripts/Test-ArtifactCleanup.ps1` 使用独立临时夹具测试边界，已接入 Windows CI。
+
+`Build-Release.ps1` 和 `Build-Local.ps1` 成功后回收本轮的重复解压/编译内容；自更新测试成功后回收私有测试安装副本。交付包和验证证据保留，失败现场保留。需要完整现场时使用 `-KeepIntermediates`；单独运行自更新脚本可使用 `-KeepFixture`。
