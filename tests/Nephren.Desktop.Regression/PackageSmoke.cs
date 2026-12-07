@@ -244,7 +244,8 @@ internal static partial class PackageSmoke
         {
             var categories=AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"CategoryList"))
                 .Cast<AutomationElement>().FirstOrDefault(element=>!element.Current.IsOffscreen);
-            var row=categories?.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem)).Cast<AutomationElement>().FirstOrDefault(element=>element.Current.Name.Contains("语音与媒体"));
+            var row=categories?.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem)).Cast<AutomationElement>()
+                .FirstOrDefault(element=>element.Current.Name.Contains("语音与媒体") || element.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"语音与媒体")) is not null);
             if(row is not null) { ((SelectionItemPattern)row.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();opened=true;break; }Thread.Sleep(100);
         }
         if(!opened) throw new IOException("Packaged speech category could not be opened.");
