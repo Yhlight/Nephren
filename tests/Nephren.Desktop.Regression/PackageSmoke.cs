@@ -206,14 +206,20 @@ internal static partial class PackageSmoke
             Send(window,0x0203,1,coordinate); Send(window,0x0202,0,coordinate);
         }
         timer.Restart();
+        bool blueprintPageSelected = false;
         while(timer.Elapsed < TimeSpan.FromSeconds(15))
         {
             var root=AutomationElement.FromHandle(window);
-            var title=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"WorkspaceTitle"));
-            var files=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"WorkspaceFilesLabel"));
-            if(title?.Current.Name == "Alpha" && files?.Current.Name.Contains(expectedBlueprint,StringComparison.Ordinal) == true)
+            var project=root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),new PropertyCondition(AutomationElement.NameProperty,"Alpha")));
+            if(project is not null && !blueprintPageSelected)
             {
-                activeEvidence?.Stage("blueprint-open", new { title = title.Current.Name, files = files.Current.Name });
+                var castleTab=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"CastleTab"));
+                if(castleTab is not null) { ((SelectionItemPattern)castleTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select(); blueprintPageSelected=true; }
+            }
+            var blueprint=root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,"DocumentName"),new PropertyCondition(AutomationElement.NameProperty,expectedBlueprint)));
+            if(project is not null && blueprint?.Current.IsOffscreen == false)
+            {
+                activeEvidence?.Stage("blueprint-open", new { title = project.Current.Name, files = blueprint.Current.Name });
                 if(!LibraryRows(window).Select(row=>row.Current.Name).SequenceEqual(new[]{"Beta","Alpha"})) throw new IOException("Packaged double-click reordered the library.");
                 return;
             }
@@ -245,7 +251,8 @@ internal static partial class PackageSmoke
                     var element = AutomationElement.FromHandle(found);
                     if (expectedDocument is null)
                     {
-                        if (element.Current.IsEnabled && element.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "WorkspaceTitle")) is not null)
+                        var open = element.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "OpenButton"));
+                        if (element.Current.IsEnabled && open is not null && open.Current.IsEnabled && !open.Current.IsOffscreen)
                             return found;
                     }
                     else if (element.Current.IsEnabled && element.FindFirst(TreeScope.Descendants, new AndCondition(
