@@ -36,7 +36,7 @@ dotnet run --project tests/Nephren.Desktop.Regression -c Release -p:RestoreLocke
 
 输出目录必须尚不存在。JSON 记录检查项及哈希，PNG 保留正常和紧凑窗口画面；作品、配置与工作缓存使用隔离临时目录。该检查只验证原版读取和本轮交互边界，不等同于游戏长局或多 DPI 验收。
 
-最终回归、自包含本地包、实际 ZIP 启动及逐文件校验以本轮验证记录为准。使用 `scripts/Build-Local.ps1`；远程发布策略仍保留 0.3 RC。
+最终整轮已通过：零警告构建、107 项 Core、156 项 WPF、10 项实际 ZIP 启动和 493 个包内文件校验；真实安装检查 7 项通过。提交、产物、完整校验值及限制见 [本轮验证记录](validation-0.4-preview2.md)。使用 `scripts/Build-Local.ps1`；远程发布策略仍保留 0.3 RC。
 
 ## 下一批及未完成项
 
