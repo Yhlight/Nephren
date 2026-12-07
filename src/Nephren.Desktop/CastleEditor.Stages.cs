@@ -74,6 +74,7 @@ public partial class CastleEditor
     }
     private void StageContextOpening(object sender, ContextMenuEventArgs e)
     {
+        if (IsReadOnly) { e.Handled = true; return; }
         var menu = StageList.ContextMenu; menu.Items.Clear();
         if (!CanOpenListContext(StageList, e)) return;
         if (AddOrderTargetActions(menu) || AddPlacementActions(menu)) return;
@@ -93,6 +94,7 @@ public partial class CastleEditor
     }
     private void BookmarkContextOpening(object sender, ContextMenuEventArgs e)
     {
+        if (IsReadOnly) { e.Handled = true; return; }
         var menu = BookmarkList.ContextMenu; menu.Items.Clear();
         if (!CanOpenListContext(BookmarkList, e)) return;
         if (AddOrderTargetActions(menu) || AddPlacementActions(menu)) return;

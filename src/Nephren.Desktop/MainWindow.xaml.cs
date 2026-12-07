@@ -80,6 +80,7 @@ public partial class MainWindow : Window
         libraryOrders = new(settings.LibraryOrders ?? [],StringComparer.OrdinalIgnoreCase);
         InitializeComponent();
         TemplatePane.Command += TemplateCommand;
+        TemplatePane.ResourceRequested += async (_, resource) => await RunPreviewAsync(() => OpenTemplatePreview(resource));
         CastlePane.SetDisplayOptions(settings.BlueprintDisplay ?? new());
         CastlePane.SetEditorPreferences(settings.BlueprintEditor ?? new());
         CastlePane.SetFragmentLibrary(new CastleFragmentLibrary(Path.Combine(Path.GetDirectoryName(settingsPath)!, "blueprint-fragments")));
@@ -324,7 +325,7 @@ public partial class MainWindow : Window
     private async Task OpenLibraryLord(LibraryEntry entry)
     {
         var page = CurrentPage;
-        if (entry.Local is null && entry.Identity is { } identity)
+        if (entry.Identity is { } identity && (entry.Local is null || !entry.Local.Files(".lordjson").Any() && !entry.Local.Files(".aivjson").Any()))
         { await RunPreviewAsync(() => OpenTemplatePreview(new OriginalLordResource(identity), page)); return; }
         await RunAsync(() => OpenLordFiles(entry));
         if (page == WorkspacePage.Behavior && entry.Identity is { } original && workbench.Active is { } project &&
@@ -611,6 +612,10 @@ public partial class MainWindow : Window
             return;
         }
         if (activePreview is not null) { ExitTemplatePreview(false); UpdateProjectTabs(); }
+        if (!settingTemplatePage && !bindingWorkspace && LordTab.IsChecked == true && lord is null && workspace is not null && CurrentLordContext()?.Identity is { } original && TemplatesAvailable)
+        { await RunPreviewAsync(() => OpenTemplatePreview(new OriginalBehaviorResource(original), WorkspacePage.Behavior, workbench.Active?.Id)); return; }
+        if (!settingTemplatePage && !bindingWorkspace && CastleTab.IsChecked == true && castle is null && workspace is not null && CurrentLordContext()?.Identity is { } castleOwner && TemplatesAvailable)
+        { await RunPreviewAsync(() => OpenTemplatePreview(new OriginalCastleResource(GameLibrary.Templates(castleOwner).First()), WorkspacePage.Castle, workbench.Active?.Id)); return; }
         if (!bindingWorkspace) editorState.Page = CurrentPage;
         ApplyWorkspacePageVisibility();
         UpdateState();
@@ -1092,8 +1097,8 @@ public partial class MainWindow : Window
         {
             e.Handled = true; ShortcutReference.Show(this, CurrentShortcutPage); return;
         }
-        if(CastleTab.IsChecked==true && !ReferenceEquals(CastlePane, detachedEditor) && CastlePane.HandleInteractionKey(e.Key==Key.System?e.SystemKey:e.Key,modifiers,e.OriginalSource as DependencyObject)) { e.Handled=true; return; }
-        if (CastleTab.IsChecked == true && !ReferenceEquals(CastlePane, detachedEditor) && CastlePane.TryHandleNavigationKey(e.Key, modifiers, e.OriginalSource as DependencyObject))
+        if(activePreview is null && CastleTab.IsChecked==true && !ReferenceEquals(CastlePane, detachedEditor) && CastlePane.HandleInteractionKey(e.Key==Key.System?e.SystemKey:e.Key,modifiers,e.OriginalSource as DependencyObject)) { e.Handled=true; return; }
+        if (activePreview is null && CastleTab.IsChecked == true && !ReferenceEquals(CastlePane, detachedEditor) && CastlePane.TryHandleNavigationKey(e.Key, modifiers, e.OriginalSource as DependencyObject))
         { e.Handled = true; return; }
         if (e.Key == Key.F1 && modifiers == ModifierKeys.None)
         {
@@ -1122,6 +1127,7 @@ public partial class MainWindow : Window
         else if (e.Key == Key.F && modifiers == ModifierKeys.Control)
         {
             e.Handled = true;
+            if (activePreview is not null && TemplatePane.FocusSearch()) return;
             if (AssetsTab.IsChecked == true)
                 AssetsPane.FocusSearch();
             else if (LordTab.IsChecked != true || !LordPane.FocusSearch())

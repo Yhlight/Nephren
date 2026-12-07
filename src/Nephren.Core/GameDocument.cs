@@ -43,9 +43,11 @@ public abstract class GameDocument
     protected JsonObject Root { get; private set; }
     public string? FilePath { get; private set; }
     public string Title { get; set; }
+    public bool IsReadOnly { get; private set; }
+    public void MakeReadOnly() => IsReadOnly = true;
     public bool IsDirty => history[revision].Data != savedContent || history[revision].Editor != savedEditor;
-    public bool CanUndo => revision > 0;
-    public bool CanRedo => revision + 1 < history.Count;
+    public bool CanUndo => !IsReadOnly && revision > 0;
+    public bool CanRedo => !IsReadOnly && revision + 1 < history.Count;
     public long ContentVersion { get; private set; }
     public long SaveVersion { get; private set; }
     public event EventHandler? Changed;
@@ -73,6 +75,7 @@ public abstract class GameDocument
 
     protected bool Edit(Action<JsonObject> change, Action? editorChange = null)
     {
+        EnsureEditable();
         var updated = (JsonObject)Root.DeepClone();
         object? context = BeginEdit(updated);
         change(updated);
@@ -152,6 +155,7 @@ public abstract class GameDocument
 
     public async Task SaveAsync(string path, bool overwrite = true)
     {
+        EnsureEditable();
         var copy = DetachedCopy();
         await Task.Run(() => copy.Save(path, overwrite));
         AdoptSavedCopy(copy);
@@ -202,6 +206,7 @@ public abstract class GameDocument
 
     internal void Save(string path, bool overwrite, string? backupPath)
     {
+        EnsureEditable();
         string fullPath = Path.GetFullPath(path);
         DocumentFileTransaction.Recover(fullPath);
         if (string.Equals(fullPath, FilePath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
@@ -224,6 +229,11 @@ public abstract class GameDocument
         Title = Path.GetFileNameWithoutExtension(path);
         CompanionSaved(fullPath);
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void EnsureEditable()
+    {
+        if (IsReadOnly) throw new InvalidDataException("原版资料为只读，请先复制到作品后编辑或保存。");
     }
 
     protected static string ReadFile(string path)

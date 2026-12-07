@@ -30,6 +30,7 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Readonly sources reject edits and saving while explicit copies remain editable", ReadOnlyDocumentChecks.Sources),
     ("Native extension templates stage separately and publish only by explicit commit", NativeExtensionChecks.Staging),
     ("Workspace blueprint Save As preserves paired metadata, opaque evidence and failure atomicity", BlueprintFileSetChecks.WorkspaceCopies),
     ("Standalone blueprint transactions recover interrupted processes and protect external edits", BlueprintFileSetChecks.InterruptionRecovery),

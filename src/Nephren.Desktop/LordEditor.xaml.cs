@@ -100,6 +100,7 @@ public partial class LordEditor : UserControl
 
     internal void ShowDocument(LordDocument? value, LordDocument? baseline, string? baselineLabel)
     {
+        ReadOnlyInteraction.SetIsReadOnly(this, value?.IsReadOnly == true);
         viewRevision++;
         inputs.Clear();
         flags.Clear();
@@ -445,6 +446,7 @@ public partial class LordEditor : UserControl
 
     public bool ApplyPending()
     {
+        if (document?.IsReadOnly == true) return false;
         RememberInputs();
         if (document is null)
             return false;

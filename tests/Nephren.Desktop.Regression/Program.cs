@@ -70,6 +70,7 @@ internal static partial class DesktopRegression
                    ("Templates04 inherited default behavior opens readonly without creating a document", Templates04Inherited),
                    ("Templates04 native extension copies stay staged until explicit saving", Templates04Extension),
                    ("Templates04 cancelling standalone replacement retains independent file drafts", Templates04Standalone),
+                   ("Templates04 original and editable works share pages with complete readonly boundaries", Templates04SharedPages),
                    ("Templates04 readonly layouts and workspace information preferences remain usable", Templates04Layout),
                    ("Workspace04 manager separates activation ownership duplicate paths and closing", Workspace04Manager),
                    ("Workspace04 switching preserves invalid fields brush drafts views and independent saves", Workspace04Switching),

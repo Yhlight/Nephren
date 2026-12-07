@@ -42,7 +42,7 @@ public partial class MainWindow
     private void WorkspaceInfoToggleClick(object sender, RoutedEventArgs e) => SetWorkspaceInfoCollapsed(WorkspaceInfo.Visibility == Visibility.Visible);
     private void SetWorkspaceInfoCollapsed(bool collapsed)
     {
-        WorkspaceInfo.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        WorkspaceInfo.Visibility = WorkspaceInfoToggle.Visibility = Visibility.Collapsed;
         WorkspaceInfoToggle.Content = collapsed ? "+ 信息" : "− 信息";
         WorkspaceInfoToggle.ToolTip = collapsed ? "展开作品名称、保存路径与当前文件" : "收起作品信息，扩大编辑区域";
         AutomationProperties.SetName(WorkspaceInfoToggle, collapsed ? "展开作品信息" : "收起作品信息");

@@ -110,7 +110,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,9">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="CompareFileButton" Content="比较文件" Click="CompareClick" Margin="0,0,7,0" ToolTip="选择另一份行为文件作为对照，并在各字段旁显示比较值。" />
+                    <Button x:Name="CompareFileButton" local:ReadOnlyInteraction.Allow="True" Content="比较文件" Click="CompareClick" Margin="0,0,7,0" ToolTip="选择另一份行为文件作为对照，并在各字段旁显示比较值。" />
                     <Button Content="行为预设…" Click="RequestPresets" Margin="0,0,7,0" ToolTip="保存选定参数为预设，预览差异并应用到当前行为或其他领主。"/>
                     <Button x:Name="EditorDefault" Content="查看默认行为" Click="RequestDefault" ToolTip="只读查看游戏默认行为，明确复制到作品后才产生修改。" />
                     <Button x:Name="SaveConfigButton" Content="保存当前作品" Click="RequestSave" Style="{StaticResource PrimaryButton}" Margin="7,0,0,0" />
@@ -122,13 +122,13 @@
             <Border Grid.Row="1" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1"
                     CornerRadius="6" Padding="8,5" Margin="0,0,0,8">
                 <DockPanel>
-                    <Button x:Name="CategoriesToggle" DockPanel.Dock="Left" Style="{StaticResource QuietButton}" Margin="0,0,6,0" />
-                    <CheckBox x:Name="OnlyChanged" DockPanel.Dock="Right" Content="仅差异" VerticalAlignment="Center" Margin="9,0,4,0"
+                    <Button x:Name="CategoriesToggle" local:ReadOnlyInteraction.Allow="True" DockPanel.Dock="Left" Style="{StaticResource QuietButton}" Margin="0,0,6,0" />
+                    <CheckBox x:Name="OnlyChanged" local:ReadOnlyInteraction.Allow="True" DockPanel.Dock="Right" Content="仅差异" VerticalAlignment="Center" Margin="9,0,4,0"
                               Checked="FilterChanged" Unchecked="FilterChanged" ToolTip="只显示与对照文件存在差异的参数。" />
-                    <CheckBox x:Name="ShowHelp" DockPanel.Dock="Right" Content="显示说明" VerticalAlignment="Center" Margin="8,0,0,0"
+                    <CheckBox x:Name="ShowHelp" local:ReadOnlyInteraction.Allow="True" DockPanel.Dock="Right" Content="显示说明" VerticalAlignment="Center" Margin="8,0,0,0"
                               ToolTip="在选项下方显示作用、关系和已知取值。关闭后仍可悬停查看说明。" />
                     <Grid>
-                        <TextBox x:Name="SearchBox" Padding="8,5" MinHeight="31" TextChanged="FilterChanged" AutomationProperties.Name="跨分类搜索参数" />
+                        <TextBox x:Name="SearchBox" local:ReadOnlyInteraction.Allow="True" Padding="8,5" MinHeight="31" TextChanged="FilterChanged" AutomationProperties.Name="跨分类搜索参数" />
                         <TextBlock Text="搜索所有分类的中文、英文或字段名" Margin="10,0,0,0" VerticalAlignment="Center"
                                    Foreground="{StaticResource Muted}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis">
                             <TextBlock.Style>

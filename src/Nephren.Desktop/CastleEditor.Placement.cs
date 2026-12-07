@@ -305,6 +305,7 @@ public partial class CastleEditor
 
     private void MapDragOver(object sender, DragEventArgs e)
     {
+        if (IsReadOnly) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
         CastleCell cell = Map.GetCell(e.GetPosition(Map));
         var tool = PaletteDropTool(e);
         Map.SetDropPlacement(tool is not null ? PlanPlacement(tool, new CastleGesture(cell, [cell], Keyboard.Modifiers)) : null);
@@ -316,6 +317,7 @@ public partial class CastleEditor
 
     private void MapDrop(object sender, DragEventArgs e)
     {
+        if (IsReadOnly) { e.Handled = true; return; }
         Map.SetDropPlacement(null);
         if (document is not null && PaletteDropTool(e) is { } tool)
         {

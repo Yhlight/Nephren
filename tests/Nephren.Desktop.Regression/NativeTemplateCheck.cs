@@ -51,8 +51,9 @@ internal static partial class DesktopRegression
 
             Preview(window, new OriginalBehaviorResource(Baldwin)); var behavior = CurrentPreview(window);
             Assert(behavior.Behavior is { State: TemplateLoadState.Ready, Json: not null }, "Native default behavior did not load: " + behavior.Behavior?.Error);
-            Assert(((DataGrid)Field(Field(window, "TemplatePane")!, "BehaviorFields")!).Items.Count > 100 &&
-                ReferenceEquals(libraryPortrait, ((Image)Field(Field(window, "TemplatePane")!, "Portrait")!).Source), "Native default fields or portrait unavailable in readonly viewer.");
+            var originalProfile = Field(OriginalBehaviorView(window), "profile")!;
+            Assert(OriginalParameterCount(window) > 100 && Field(OriginalBehaviorView(window), "document") is LordDocument { IsReadOnly: true } &&
+                ReferenceEquals(libraryPortrait, originalProfile.GetType().GetProperty("Portrait")!.GetValue(originalProfile)), "Native default fields or portrait unavailable in the shared parameter page.");
             passed.Add("Verified native default table loads real Baldwin parameters in readonly view");
             RenderNative(window, "behavior", new(1280, 860));
             var castleHashes = new Dictionary<int, string>();
@@ -111,9 +112,10 @@ internal static partial class DesktopRegression
             content.Measure(size); content.Arrange(new Rect(new Point(), size)); content.UpdateLayout();
             main.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             content.UpdateLayout();
+            if (name.StartsWith("castle", StringComparison.Ordinal)) Call(OriginalCastleView(main), "FitClick", null, new RoutedEventArgs());
             var viewer = Field(main, "TemplatePane")!;
-            var map = (FrameworkElement)Field(viewer, "Map")!;
-            Console.WriteLine("INFO Native preview layout " + name + " map=" + map.ActualWidth + "x" + map.ActualHeight + " columns=" + string.Join(',', ((DataGrid)Field(viewer, "BehaviorFields")!).Columns.Select(column => column.ActualWidth)));
+            var map = (FrameworkElement)Field(OriginalCastleView(main), "Map")!;
+            Console.WriteLine("INFO Native shared page layout " + name + " map=" + map.ActualWidth + "x" + map.ActualHeight + " fields=" + OriginalParameterCount(main));
             var picture = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
             picture.Render(content); var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(picture));
             using var stream = File.Create(Path.Combine(output, name + ".png")); encoder.Save(stream);

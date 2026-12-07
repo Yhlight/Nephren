@@ -118,8 +118,8 @@
                 <DockPanel Margin="0,0,0,7">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button Content="新建蓝图" Click="RequestNew" Style="{StaticResource MapButton}" />
-                        <Button Content="适应画布" Click="FitClick" Style="{StaticResource MapButton}" ToolTip="缩放到城堡范围。按住 Shift 可显示整个原版可编辑区域。" />
-                        <Button Content="定位主堡" Click="KeepClick" Style="{StaticResource MapButton}" ToolTip="将画布居中到主堡并选中对应施工步。" />
+                        <Button Content="适应画布" Click="FitClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" ToolTip="缩放到城堡范围。按住 Shift 可显示整个原版可编辑区域。" />
+                        <Button Content="定位主堡" Click="KeepClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" ToolTip="将画布居中到主堡并选中对应施工步。" />
                         <Button x:Name="SaveBlueprintButton" Content="保存当前作品" Click="RequestSave" Style="{StaticResource PrimaryButton}" Margin="4,0,0,0" />
                     </StackPanel>
                     <StackPanel Margin="0,0,8,0" VerticalAlignment="Center">
@@ -128,13 +128,13 @@
                     </StackPanel>
                 </DockPanel>
                 <WrapPanel>
-                    <Button x:Name="ToolsToggle" Style="{StaticResource MapButton}" />
-                    <Button x:Name="InspectorToggle" Style="{StaticResource MapButton}" />
-                    <Button x:Name="TimelineToggle" Style="{StaticResource MapButton}" />
+                    <Button x:Name="ToolsToggle" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" />
+                    <Button x:Name="InspectorToggle" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" />
+                    <Button x:Name="TimelineToggle" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" />
                     <Button x:Name="WindowModeButton" Content="独立窗口" Click="RequestWindowMode" Style="{StaticResource MapButton}" ToolTip="将蓝图编辑器移到独立窗口，可最大化或按 F11 全屏使用。"/>
                     <Button x:Name="FragmentLibraryButton" Content="片段库…" Click="FragmentLibraryClick" Style="{StaticResource MapButton}"
                             ToolTip="管理已保存的蓝图片段并插入当前蓝图。保存新片段：选中内容后右键“保存为片段”。" />
-                    <Button x:Name="ExportPreviewButton" Content="导出预览图…" Click="ExportPreviewClick" Style="{StaticResource MapButton}"
+                    <Button x:Name="ExportPreviewButton" Content="导出预览图…" Click="ExportPreviewClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}"
                             ToolTip="Ctrl+Shift+E · 导出完整蓝图或当前画面为 PNG，保留当前编辑视角和选区。" />
                 </WrapPanel>
             </StackPanel>
@@ -249,9 +249,9 @@
                     </Border>
                     <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="8,0">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="−" Click="ZoomOutClick" Style="{StaticResource MapButton}" MinWidth="25" MinHeight="23" Padding="3,0" ToolTip="缩小" />
+                            <Button Content="−" Click="ZoomOutClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" MinWidth="25" MinHeight="23" Padding="3,0" ToolTip="缩小" />
                             <TextBlock x:Name="ZoomLabel" Style="{StaticResource CodeLabel}" Margin="1,0,7,0" VerticalAlignment="Center" />
-                            <Button Content="+" Click="ZoomInClick" Style="{StaticResource MapButton}" MinWidth="25" MinHeight="23" Padding="3,0" ToolTip="放大" />
+                            <Button Content="+" Click="ZoomInClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" MinWidth="25" MinHeight="23" Padding="3,0" ToolTip="放大" />
                         </StackPanel>
                         <TextBlock x:Name="SelectionStatus" DockPanel.Dock="Right" Margin="7,0" Style="{StaticResource MutedLabel}" VerticalAlignment="Center" Text="选择：全部" FontSize="10"/>
                         <TextBlock x:Name="MapStatus" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" Style="{StaticResource CodeLabel}" />
@@ -265,22 +265,22 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <DockPanel Margin="2,0,0,4">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button x:Name="PlayButton" Content="播放" Click="PlayClick" Style="{StaticResource MapButton}" ContextMenuOpening="PlaybackContextOpening"><Button.ContextMenu><ContextMenu /></Button.ContextMenu></Button>
-                            <Button Content="首步" Style="{StaticResource MapButton}" Click="FirstStepClick" />
-                            <Button Content="上一步" Style="{StaticResource MapButton}" Click="PreviousStepClick" />
-                            <Button Content="下一步" Style="{StaticResource MapButton}" Click="NextStepClick" />
-                            <Button Content="末步" Style="{StaticResource MapButton}" Click="LastStepClick" />
+                            <Button x:Name="PlayButton" Content="播放" Click="PlayClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" ContextMenuOpening="PlaybackContextOpening"><Button.ContextMenu><ContextMenu /></Button.ContextMenu></Button>
+                            <Button Content="首步" Style="{StaticResource MapButton}" Click="FirstStepClick" local:ReadOnlyInteraction.Allow="True" />
+                            <Button Content="上一步" Style="{StaticResource MapButton}" Click="PreviousStepClick" local:ReadOnlyInteraction.Allow="True" />
+                            <Button Content="下一步" Style="{StaticResource MapButton}" Click="NextStepClick" local:ReadOnlyInteraction.Allow="True" />
+                            <Button Content="末步" Style="{StaticResource MapButton}" Click="LastStepClick" local:ReadOnlyInteraction.Allow="True" />
                         </StackPanel>
                         <TextBlock x:Name="TimelineTitle" Text="施工步骤" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                     <WrapPanel x:Name="TimelineFilterPanel" Grid.Row="1" Margin="0,0,0,5">
                         <TextBlock Text="搜索" VerticalAlignment="Center" Margin="0,0,5,3"/>
-                        <TextBox x:Name="TimelineSearch" Width="140" MinHeight="25" Padding="5,2" TextChanged="TimelineFiltersChanged" ToolTip="搜索建筑名称或类型编号" AutomationProperties.Name="搜索施工步骤" Margin="0,0,5,3"/>
-                        <ComboBox x:Name="TimelineType" Width="115" Margin="0,0,5,3" MinHeight="25" SelectionChanged="TimelineFiltersChanged" AutomationProperties.Name="施工类型筛选"/>
+                        <TextBox x:Name="TimelineSearch" local:ReadOnlyInteraction.Allow="True" Width="140" MinHeight="25" Padding="5,2" TextChanged="TimelineFiltersChanged" ToolTip="搜索建筑名称或类型编号" AutomationProperties.Name="搜索施工步骤" Margin="0,0,5,3"/>
+                        <ComboBox x:Name="TimelineType" local:ReadOnlyInteraction.Allow="True" Width="115" Margin="0,0,5,3" MinHeight="25" SelectionChanged="TimelineFiltersChanged" AutomationProperties.Name="施工类型筛选"/>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
                             <TextBlock Text="步号" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                            <TextBox x:Name="StepJump" Width="52" MinHeight="25" Padding="5,2" ToolTip="输入步号，Enter 跳转" KeyDown="StepJumpKeyDown" AutomationProperties.Name="跳转步号"/>
-                            <Button Content="跳转" Click="JumpStepClick" Style="{StaticResource MapButton}"/>
+                            <TextBox x:Name="StepJump" local:ReadOnlyInteraction.Allow="True" Width="52" MinHeight="25" Padding="5,2" ToolTip="输入步号，Enter 跳转" KeyDown="StepJumpKeyDown" AutomationProperties.Name="跳转步号"/>
+                            <Button Content="跳转" Click="JumpStepClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}"/>
                         </StackPanel>
                     </WrapPanel>
                     <ListBox x:Name="Timeline" Grid.Row="2" SelectionMode="Extended" SelectionChanged="TimelineSelected" Background="Transparent"
@@ -336,7 +336,7 @@
                         <CheckBox x:Name="CompareSaved" IsEnabled="False" Margin="0,4,0,7" Click="ComparisonToggled" ToolTipService.ShowOnDisabled="True" ToolTip="首次保存蓝图后可查看改动对照。" AutomationProperties.Name="与已保存版本对照"><TextBlock Text="与已保存版本对照" TextWrapping="Wrap"/></CheckBox>
                         <StackPanel x:Name="ComparisonPane" Visibility="Collapsed" Margin="0,0,0,10">
                             <TextBlock x:Name="ComparisonSummary" TextWrapping="Wrap" Style="{StaticResource MutedLabel}" Margin="0,0,0,5"/>
-                            <ComboBox x:Name="ComparisonFilter" SelectedIndex="0" SelectionChanged="ComparisonFilterChanged" AutomationProperties.Name="蓝图改动类别">
+                            <ComboBox x:Name="ComparisonFilter" local:ReadOnlyInteraction.Allow="True" SelectedIndex="0" SelectionChanged="ComparisonFilterChanged" AutomationProperties.Name="蓝图改动类别">
                                 <ComboBoxItem Content="全部改动"/><ComboBoxItem Content="新增"/><ComboBoxItem Content="删除"/><ComboBoxItem Content="移动"/><ComboBoxItem Content="施工顺序"/><ComboBoxItem Content="墙组"/><ComboBoxItem Content="其他设置"/>
                             </ComboBox>
                             <ListBox x:Name="ComparisonList" MaxHeight="230" MinHeight="55" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
@@ -354,7 +354,7 @@
                                     <ComboBoxItem Content="序列末尾" ToolTip="追加到全部施工步骤之后，不受当前预览到哪一步影响。"/>
                                 </ComboBox>
                                 <TextBlock x:Name="InsertionSummary" Style="{StaticResource MutedLabel}" TextWrapping="Wrap" Margin="0,0,0,7"/>
-                                <CheckBox x:Name="FollowSelection" Content="预览跟随选择" IsChecked="True" Margin="0,0,0,8" Checked="FollowSelectionChanged" Unchecked="FollowSelectionChanged" ToolTip="关闭后，选择建筑不会改变施工预览；时间轴导航仍可切换预览步骤。"/>
+                                <CheckBox x:Name="FollowSelection" local:ReadOnlyInteraction.Allow="True" Content="预览跟随选择" IsChecked="True" Margin="0,0,0,8" Checked="FollowSelectionChanged" Unchecked="FollowSelectionChanged" ToolTip="关闭后，选择建筑不会改变施工预览；时间轴导航仍可切换预览步骤。"/>
                                 <CheckBox x:Name="ConfirmBrush" Content="连续笔刷二次确认" Margin="0,0,0,8" Unchecked="ConfirmBrushDisabled"
                                           ToolTip="可分多次拖绘，Enter 统一提交、Esc 取消。同类墙和地面合为一步；楼梯和杀人坑保留各自步骤。"/>
                                 <CheckBox x:Name="PauseStep" Content="在此步暂停" Click="PauseChanged"
@@ -377,35 +377,35 @@
                     <TabItem Header="显示设置"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
                         <Expander Header="渲染与图层" Style="{StaticResource InspectorSection}" IsExpanded="True">
                             <StackPanel>
-                                <CheckBox x:Name="ShowArtwork" Content="游戏原版素材" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged"
+                                <CheckBox x:Name="ShowArtwork" local:ReadOnlyInteraction.Allow="True" Content="游戏原版素材" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged"
                                           ToolTip="使用从已安装游戏读取的建筑和标记图像预览。" />
                                 <TextBlock x:Name="ArtworkSource" Style="{StaticResource MutedLabel}" Margin="1,3,0,6" FontSize="11" />
                                 <TextBlock Text="宗教建筑外观" Style="{StaticResource MutedLabel}" Margin="0,2,0,3" />
-                                <ComboBox x:Name="WorshipAppearance" SelectionChanged="WorshipAppearanceChanged" Margin="0,0,0,7" ToolTip="选择教堂或清真寺的预览外观。跟随领主派系时自动选择；不改变领主派系设置。"
+                                <ComboBox x:Name="WorshipAppearance" local:ReadOnlyInteraction.Allow="True" SelectionChanged="WorshipAppearanceChanged" Margin="0,0,0,7" ToolTip="选择教堂或清真寺的预览外观。跟随领主派系时自动选择；不改变领主派系设置。"
                                           AutomationProperties.Name="宗教建筑外观">
                                     <ComboBoxItem Content="跟随领主派系" />
                                     <ComboBoxItem Content="教堂" />
                                     <ComboBoxItem Content="清真寺" />
                                 </ComboBox>
-                                <CheckBox x:Name="ShowGrid" Content="网格" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4" ToolTip="显示游戏地块边界，便于对齐建筑和墙体。" />
-                                <CheckBox x:Name="ShowReferenceGuides" Content="参考线与对称轴" IsChecked="True" Click="CreationOptionsChanged" Margin="0,0,0,4" ToolTip="显示保存在蓝图资料中的水平、垂直参考线和对称轴。"/>
+                                <CheckBox x:Name="ShowGrid" local:ReadOnlyInteraction.Allow="True" Content="网格" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4" ToolTip="显示游戏地块边界，便于对齐建筑和墙体。" />
+                                <CheckBox x:Name="ShowReferenceGuides" local:ReadOnlyInteraction.Allow="True" Content="参考线与对称轴" IsChecked="True" Click="CreationOptionsChanged" Margin="0,0,0,4" ToolTip="显示保存在蓝图资料中的水平、垂直参考线和对称轴。"/>
                                 <CheckBox x:Name="SnapEnabled" Content="吸附到参考线" Click="CreationOptionsChanged" Margin="0,0,0,4" ToolTip="放置或移动时吸附到附近参考线；按住 Ctrl 暂停吸附。"/>
                                 <CheckBox x:Name="SnapBuildings" Content="同时吸附建筑边缘与中心" IsChecked="True" Click="CreationOptionsChanged" Margin="0,0,0,4" ToolTip="启用吸附时，将其他建筑的实体边缘及中心作为参考。"/>
-                                <CheckBox x:Name="ShowFootprints" Content="占地及预留格" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4"
+                                <CheckBox x:Name="ShowFootprints" local:ReadOnlyInteraction.Allow="True" Content="占地及预留格" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4"
                                           ToolTip="显示建筑占地、主堡的初始仓库和营火，以及军事建筑的聚集地。" />
-                                <CheckBox x:Name="ShowLabels" Content="建筑名称" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4" ToolTip="在建筑下方显示名称。缩得较小时会自动隐藏。" />
-                                <CheckBox x:Name="ShowStepNumbers" Content="施工步号" IsChecked="True" Checked="DisplayOptionsChanged" Unchecked="DisplayOptionsChanged" Margin="0,0,0,4" ToolTip="显示建筑或墙组在施工时间轴中的步号。密集时自动避让，选中和悬停步骤优先显示。" />
-                                <CheckBox x:Name="ShowFuture" Content="后续步骤" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4"
+                                <CheckBox x:Name="ShowLabels" local:ReadOnlyInteraction.Allow="True" Content="建筑名称" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4" ToolTip="在建筑下方显示名称。缩得较小时会自动隐藏。" />
+                                <CheckBox x:Name="ShowStepNumbers" local:ReadOnlyInteraction.Allow="True" Content="施工步号" IsChecked="True" Checked="DisplayOptionsChanged" Unchecked="DisplayOptionsChanged" Margin="0,0,0,4" ToolTip="显示建筑或墙组在施工时间轴中的步号。密集时自动避让，选中和悬停步骤优先显示。" />
+                                <CheckBox x:Name="ShowFuture" local:ReadOnlyInteraction.Allow="True" Content="后续步骤" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged" Margin="0,0,0,4"
                                           ToolTip="淡显当前施工步之后的建筑，方便查看完整布局。" />
-                                <CheckBox x:Name="ShowMarkers" Content="驻军和器械标记" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged"
+                                <CheckBox x:Name="ShowMarkers" local:ReadOnlyInteraction.Allow="True" Content="驻军和器械标记" IsChecked="True" Checked="LayerChanged" Unchecked="LayerChanged"
                                           ToolTip="显示驻军与防御器械。悬停建筑或标记可查看兵种与数量。" />
                                 <TextBlock Text="驻军与器械图标大小" Margin="0,9,0,3" />
-                                <ComboBox x:Name="MarkerScale" SelectedIndex="2" SelectionChanged="DisplayScaleChanged" AutomationProperties.Name="驻军与器械图标大小" ToolTip="调整驻军与器械图标的显示大小，不改变放置格子或数量。">
+                                <ComboBox x:Name="MarkerScale" local:ReadOnlyInteraction.Allow="True" SelectedIndex="2" SelectionChanged="DisplayScaleChanged" AutomationProperties.Name="驻军与器械图标大小" ToolTip="调整驻军与器械图标的显示大小，不改变放置格子或数量。">
                                     <ComboBoxItem Content="50%" Tag="0.5"/><ComboBoxItem Content="75%" Tag="0.75"/><ComboBoxItem Content="100%" Tag="1"/>
                                     <ComboBoxItem Content="125%" Tag="1.25"/><ComboBoxItem Content="150%" Tag="1.5"/><ComboBoxItem Content="200%" Tag="2"/><ComboBoxItem Content="300%" Tag="3"/>
                                 </ComboBox>
                                 <TextBlock Text="悬浮提示大小" Margin="0,8,0,3" />
-                                <ComboBox x:Name="HoverScale" SelectedIndex="0" SelectionChanged="DisplayScaleChanged" AutomationProperties.Name="悬浮提示大小" ToolTip="放大建筑和标记的悬浮说明窗口，不改变画布缩放。">
+                                <ComboBox x:Name="HoverScale" local:ReadOnlyInteraction.Allow="True" SelectedIndex="0" SelectionChanged="DisplayScaleChanged" AutomationProperties.Name="悬浮提示大小" ToolTip="放大建筑和标记的悬浮说明窗口，不改变画布缩放。">
                                     <ComboBoxItem Content="100%" Tag="1"/><ComboBoxItem Content="125%" Tag="1.25"/><ComboBoxItem Content="150%" Tag="1.5"/><ComboBoxItem Content="200%" Tag="2"/>
                                 </ComboBox>
                             </StackPanel>
@@ -423,14 +423,14 @@
                         <Button x:Name="ResetAnnotations" Content="备份后重建蓝图资料" Click="ResetAnnotationsClick" Visibility="Collapsed" Margin="0,8,0,0"/>
                     </StackPanel></ScrollViewer></TabItem>
                     <TabItem Header="统计"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
-                        <ComboBox x:Name="StatisticsScope" SelectedIndex="0" SelectionChanged="StatisticsScopeChanged" ToolTip="按建造记录统计；重复位置单列，驻军标记不表示士兵人数。" AutomationProperties.Name="蓝图统计范围">
+                        <ComboBox x:Name="StatisticsScope" local:ReadOnlyInteraction.Allow="True" SelectedIndex="0" SelectionChanged="StatisticsScopeChanged" ToolTip="按建造记录统计；重复位置单列，驻军标记不表示士兵人数。" AutomationProperties.Name="蓝图统计范围">
                             <ComboBoxItem Content="整份蓝图"/><ComboBoxItem Content="当前施工进度"/><ComboBoxItem Content="当前选区"/><ComboBoxItem Content="施工阶段"/>
                         </ComboBox>
-                        <ComboBox x:Name="StatisticsStage" DisplayMemberPath="Label" SelectionChanged="StatisticsScopeChanged" Visibility="Collapsed" Margin="0,6,0,0" AutomationProperties.Name="统计施工阶段"/>
+                        <ComboBox x:Name="StatisticsStage" local:ReadOnlyInteraction.Allow="True" DisplayMemberPath="Label" SelectionChanged="StatisticsScopeChanged" Visibility="Collapsed" Margin="0,6,0,0" AutomationProperties.Name="统计施工阶段"/>
                         <TextBlock x:Name="StatisticsText" TextWrapping="Wrap" Margin="0,10,0,0" ToolTip="按建造数量计算材料合计；在“成本明细”查看单价与小计。"/>
                         <StackPanel x:Name="StatisticsLines" Margin="0,0,0,8"/>
                         <TextBlock x:Name="StatisticsBasis" TextWrapping="Wrap" Style="{StaticResource MutedLabel}"/>
-                        <Button x:Name="CostDetailsButton" Content="成本明细…" Click="CostDetailsClick" Margin="0,7,0,0" HorizontalAlignment="Left" ToolTip="按资源查看类型、数量、计价单位、单价和小计；双击项目定位。"/>
+                        <Button x:Name="CostDetailsButton" local:ReadOnlyInteraction.Allow="True" Content="成本明细…" Click="CostDetailsClick" Margin="0,7,0,0" HorizontalAlignment="Left" ToolTip="按资源查看类型、数量、计价单位、单价和小计；双击项目定位。"/>
                     </StackPanel></ScrollViewer></TabItem>
                 </TabControl>
             </Border>

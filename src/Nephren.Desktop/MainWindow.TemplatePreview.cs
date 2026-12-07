@@ -12,8 +12,9 @@ public partial class MainWindow
     private readonly List<TemplatePreviewSession> templatePreviews = [];
     private TemplatePreviewSession? activePreview;
     private bool settingTemplatePage;
-    private bool? previewWorkspaceInfoCollapsed;
-    private bool WorkspaceInformationCollapsed => previewWorkspaceInfoCollapsed ?? WorkspaceInfo.Visibility == Visibility.Collapsed;
+    private bool? previewReviewOpen;
+    private bool WorkspaceReviewOpen => previewReviewOpen ?? ReviewPane.Visibility == Visibility.Visible;
+    private bool WorkspaceInformationCollapsed => true;
     private TemplateCatalog? templateCatalog;
     private IGameTemplateSource? templateSourceOverride = null;
     private bool TemplatesAvailable => templateSourceOverride is not null || gamePath is not null;
@@ -54,11 +55,12 @@ public partial class MainWindow
     {
         if (session.Closed) return;
         if (LordPane.IsMediaBusy) throw new InvalidOperationException("请等待媒体导入完成后再切换。");
-        if (activePreview is null) { CaptureActiveProject(); previewWorkspaceInfoCollapsed = WorkspaceInfo.Visibility == Visibility.Collapsed; }
+        if (activePreview is null) { CaptureActiveProject(); previewReviewOpen = ReviewPane.Visibility == Visibility.Visible; }
         activePreview = session;
         SetTemplatePage(session.Page);
         ApplyTemplatePresentation();
         UpdateProjectTabs();
+        Status.Text = "当前查看 · " + session.Identity.Name + "（原版只读）";
     }
     private void SetTemplatePage(WorkspacePage page)
     {
@@ -72,10 +74,10 @@ public partial class MainWindow
         var behavior = new OriginalBehaviorResource(session.Identity);
         var castle = new OriginalCastleResource(session.SelectedCastle);
         Task<TemplateSnapshot>? readBehavior = null, readCastle = null;
-        if (session.Page is WorkspacePage.Overview or WorkspacePage.Behavior)
-        { session.Behavior = new(behavior, TemplateLoadState.Loading); readBehavior = session.Catalog.ReadAsync(behavior, retry); }
+        if (session.Page is WorkspacePage.Overview or WorkspacePage.Behavior or WorkspacePage.Castle)
+        { session.Behavior = !retry && session.Catalog.Peek(behavior) is { State: TemplateLoadState.Ready } cached ? cached : new(behavior, TemplateLoadState.Loading); readBehavior = session.Catalog.ReadAsync(behavior, retry); }
         if (session.Page is WorkspacePage.Overview or WorkspacePage.Castle)
-        { session.Castle = new(castle, TemplateLoadState.Loading); readCastle = session.Catalog.ReadAsync(castle, retry); }
+        { session.Castle = !retry && session.Catalog.Peek(castle) is { State: TemplateLoadState.Ready } cached ? cached : new(castle, TemplateLoadState.Loading); readCastle = session.Catalog.ReadAsync(castle, retry); }
         if (ReferenceEquals(activePreview, session)) ApplyTemplatePresentation();
         await Task.WhenAll(new[] { readBehavior, readCastle }.OfType<Task<TemplateSnapshot>>());
         if (session.Closed || session.Revision != revision) return;
@@ -90,6 +92,7 @@ public partial class MainWindow
         LordPane.Visibility = CastleDock.Visibility = AssetsPane.Visibility = OverviewPane.Visibility = Visibility.Collapsed;
         TemplatePane.Visibility = Visibility.Visible;
         WorkspaceInfo.Visibility = WorkspaceInfoToggle.Visibility = Visibility.Collapsed;
+        SetReview(false); ReviewToggle.IsEnabled = false; ReviewToggle.Content = "原版只读";
         TemplatePane.Show(session, OriginalPortrait(session.Identity), castleArtwork, TemplateTargets());
         WorkspaceTitle.Text = session.Identity.Name + " · 原版只读";
         WorkspaceSubtitle.Text = "查看不会新增作品文件；编辑前请明确复制到目标作品。";
@@ -102,15 +105,15 @@ public partial class MainWindow
     private void ExitTemplatePreview(bool restorePage = true)
     {
         if (activePreview is null) return;
-        bool collapsed = WorkspaceInformationCollapsed;
         activePreview = null;
-        previewWorkspaceInfoCollapsed = null;
-        WorkspaceInfoToggle.Visibility = Visibility.Visible;
-        SetWorkspaceInfoCollapsed(collapsed);
+        bool review = previewReviewOpen == true; previewReviewOpen = null;
+        SetReview(review); ReviewToggle.IsEnabled = true;
+        SetWorkspaceInfoCollapsed(true);
         TemplatePane.Visibility = Visibility.Collapsed;
-        if (restorePage) SelectPage(editorState.Page);
+        if (restorePage) SetTemplatePage(editorState.Page);
         ApplyWorkspacePageVisibility();
         UpdateState();
+        Status.Text = workbench.Active is { } project ? "当前作品 · " + ProjectDisplayName(project) : "就绪";
     }
     private void CloseTemplatePreview(TemplatePreviewSession session)
     {
@@ -201,7 +204,8 @@ public partial class MainWindow
     private bool HandleTemplateKey(Key key, ModifierKeys modifiers)
     {
         if (activePreview is null) return false;
-        if (key == Key.Escape && modifiers == ModifierKeys.None || key == Key.W && modifiers == ModifierKeys.Control)
+        if (key is Key.Z or Key.Y && Keyboard.FocusedElement is System.Windows.Controls.TextBox { IsReadOnly: false }) return false;
+        if (key == Key.W && modifiers == ModifierKeys.Control)
         { CloseTemplatePreview(activePreview); return true; }
         if (modifiers == ModifierKeys.Control && key is Key.D0 or Key.NumPad0 or Key.D1 or Key.NumPad1 or Key.D2 or Key.NumPad2)
         { SelectPage(key is Key.D1 or Key.NumPad1 ? WorkspacePage.Behavior : key is Key.D2 or Key.NumPad2 ? WorkspacePage.Castle : WorkspacePage.Overview); return true; }

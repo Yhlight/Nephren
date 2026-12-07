@@ -22,6 +22,7 @@ public partial class CastleEditor
 
     private void BuildMapContextMenu(Point? point, bool keyboard)
     {
+        if (IsReadOnly) { BuildReadOnlyContext(Map.ContextMenu); return; }
         var menu = Map.ContextMenu; menu.Items.Clear();
         if (document is null || AddOrderTargetActions(menu) || AddPlacementActions(menu)) return;
         bool objectContext = keyboard && selection.Count + selectedMarkers.Count > 0;
@@ -90,6 +91,7 @@ public partial class CastleEditor
     private void MarkerRightDown(object sender, MouseButtonEventArgs e) { if(orderSelection is null) ContextActions.SelectRow(MarkerList,e); }
     private void MarkerContextOpening(object sender, ContextMenuEventArgs e)
     {
+        if (IsReadOnly) { BuildReadOnlyContext(MarkerList.ContextMenu); return; }
         StopPlayback();
         var menu = MarkerList.ContextMenu;
         menu.Items.Clear();
@@ -108,6 +110,7 @@ public partial class CastleEditor
 
     private void TimelineContextOpening(object sender, ContextMenuEventArgs e)
     {
+        if (IsReadOnly) { BuildReadOnlyContext(Timeline.ContextMenu); return; }
         StopPlayback();
         var menu = Timeline.ContextMenu;
         menu.Items.Clear();

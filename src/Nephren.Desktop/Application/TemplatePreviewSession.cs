@@ -68,6 +68,8 @@ public sealed class TemplatePreviewSession(GameResource resource, TemplateCatalo
     public TemplateSnapshot? Behavior { get; set; }
     public TemplateSnapshot? Castle { get; set; }
     public Guid? CopyTarget { get; set; }
+    public LordViewState? LordView { get; set; }
+    public Dictionary<CastleTemplate, CastleViewState> CastleViews { get; } = [];
     public long Revision { get; set; }
     public bool Closed { get; set; }
     public string Label => Identity.Name + (Resource is OriginalBehaviorResource ? " · 默认行为" : Resource is OriginalCastleResource initial ? " · " + initial.Template.Name : " · 原版资料");

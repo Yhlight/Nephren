@@ -119,6 +119,7 @@ public partial class CastleEditor
     private void PlayClick(object sender, RoutedEventArgs e) => TogglePlayback();
     private void PlaybackContextOpening(object sender, ContextMenuEventArgs e)
     {
+        if (IsReadOnly) { e.Handled = true; return; }
         var menu = PlayButton.ContextMenu; menu.Items.Clear(); AddReviewMenu(menu, true);
     }
     private void AddReviewMenu(ContextMenu menu, bool inline = false)

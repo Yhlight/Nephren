@@ -79,8 +79,8 @@ public partial class CastleEditor : UserControl
         inspectorPane = new WorkspacePane(InspectorToggle, InspectorPane, InspectorSplitter, "属性", InspectorColumn, InspectorDivider);
         timelinePane = new WorkspacePane(TimelineToggle, TimelinePane, TimelineSplitter, "时间轴", TimelineHeight, TimelineDivider);
         SizeChanged += (_, e) => inspectorPane.UseCompactLayout(e.NewSize.Width < 668);
-        Map.PlanPlacement = PreviewPlacement;
-        Map.PlanMove = PlanMove;
+        Map.PlanPlacement = (tool, gesture) => IsReadOnly ? null : PreviewPlacement(tool, gesture);
+        Map.PlanMove = (gesture) => IsReadOnly ? null : PlanMove(gesture);
         Map.IsSelectionAt = IsSelectedAt;
         InitializeInteraction();
         InitializePlayback();
@@ -208,6 +208,9 @@ public partial class CastleEditor : UserControl
     {
         // A workspace save can rebind the same live document. Keep its view, tool and selection.
         if (ReferenceEquals(document, value)) return;
+        ReadOnlyInteraction.SetIsReadOnly(this, value?.IsReadOnly == true);
+        ToolsPane.IsEnabled = FloatingToolPalettes.IsEnabled = LeftToolDock.IsEnabled = RightToolDock.IsEnabled = value?.IsReadOnly != true;
+        Map.MinimumZoom = value?.IsReadOnly == true ? 0.5 : 2;
         CancelToolPaletteGesture();
         CancelOrderTarget();
         CancelPlacement();
@@ -243,7 +246,7 @@ public partial class CastleEditor : UserControl
         SelectDefaultTool();
         RefreshDocument();
         int revision = ++viewRevision;
-        Dispatcher.BeginInvoke(() => { if (revision == viewRevision && ReferenceEquals(document, value)) Map.Fit(); }, DispatcherPriority.Loaded);
+        Dispatcher.BeginInvoke(() => { if (revision == viewRevision && ReferenceEquals(document, value)) Map.Fit(); }, value.IsReadOnly ? DispatcherPriority.ContextIdle : DispatcherPriority.Loaded);
     }
 
     private void DocumentChanged(object? sender, EventArgs e)
@@ -575,6 +578,11 @@ public partial class CastleEditor : UserControl
 
     private void CanvasGesture(object? sender, CastleGesture gesture)
     {
+        if (IsReadOnly)
+        {
+            if (gesture.Kind is null or CastleGestureKind.Click or CastleGestureKind.Marquee) SelectOnMap(gesture);
+            return;
+        }
         if (gesture.Kind == CastleGestureKind.Measure) return;
         if (spatialDraft is not null) { ShowSpatialDraft(); return; }
         if(orderSelection is not null)
@@ -749,6 +757,7 @@ public partial class CastleEditor : UserControl
 
     public void ApplyPending()
     {
+        if (IsReadOnly) return;
         if (document is null)
             return;
         string text = PauseDelay.Text.Trim();
@@ -811,6 +820,7 @@ public partial class CastleEditor : UserControl
 
     private void TimelineMouseMove(object sender, MouseEventArgs e)
     {
+        if (IsReadOnly) return;
         if (orderSelection is not null || e.LeftButton != MouseButtonState.Pressed || timelineDrag is not int from)
             return;
         Vector distance = e.GetPosition(Timeline) - dragStart;
@@ -824,6 +834,7 @@ public partial class CastleEditor : UserControl
 
     private void TimelineDrop(object sender, DragEventArgs e)
     {
+        if (IsReadOnly) { e.Handled = true; return; }
         if (e.Data.GetData("NephrenCastleSteps") is int[] chosen && TimelineRow(e.OriginalSource) is int to)
         {
             var container = ItemsControl.ContainerFromElement(Timeline, e.OriginalSource as DependencyObject) as ListBoxItem;
@@ -915,6 +926,7 @@ public partial class CastleEditor : UserControl
     private void MapKeyDown(object sender, KeyEventArgs e)
     {
         if (TryHandleNavigationKey(e.Key, Keyboard.Modifiers, e.OriginalSource as DependencyObject)) { e.Handled = true; return; }
+        if (IsReadOnly && e.Key != Key.Escape) { e.Handled = true; return; }
         if (e.Key == Key.Enter && HasPlacementDraft)
             ConfirmPlacement();
         else if ((e.Key == Key.Escape && Map.CancelGesture()) || (HasPlacementDraft && e.Key is Key.Escape or Key.Delete))

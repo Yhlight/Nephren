@@ -11,6 +11,7 @@ public partial class CastleEditor
 {
     private bool CanBlueprintAction(BlueprintAction action, bool selectionContext = true)
     {
+        if (IsReadOnly && action.Id is not ("copy" or "focus" or "focus-mode" or "play" or "fit" or "export" or "palette")) return false;
         if (document is null || OperationWindow.IsBusy || HasToolPaletteGesture || Map.IsDragging || orderSelection is not null || HasPlacementDraft || !IsEnabled) return false;
         if (action.Selection && (!selectionContext || selection.Count + selectedMarkers.Count == 0)) return false;
         if (action.Id is "group" or "order" && (partialCells.Count > 0 || action.Id == "order" && selection.Count == 0)) return false;

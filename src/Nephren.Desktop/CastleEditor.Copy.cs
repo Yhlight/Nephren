@@ -107,6 +107,16 @@ public partial class CastleEditor
     private void EditorKeyDown(object sender, KeyEventArgs e)
     {
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (IsReadOnly)
+        {
+            if (e.OriginalSource is TextBoxBase or PasswordBox || Keyboard.FocusedElement is TextBoxBase or PasswordBox) return;
+            if (key == Key.C && Keyboard.Modifiers == ModifierKeys.Control) { Run(CopySelection); e.Handled = true; return; }
+            if (HandleBlueprintCommandKey(key, Keyboard.Modifiers, e.OriginalSource as DependencyObject) || TryHandleNavigationKey(key, Keyboard.Modifiers, e.OriginalSource as DependencyObject))
+            { e.Handled = true; return; }
+            if (key is Key.Delete or Key.Insert || Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && key is Key.V or Key.X or Key.Z or Key.Y || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && key is Key.Left or Key.Right or Key.Up or Key.Down)
+                e.Handled = true;
+            return;
+        }
         if (!e.Handled) e.Handled = HandleInteractionKey(key,Keyboard.Modifiers,e.OriginalSource as DependencyObject);
         if (!e.Handled) e.Handled = HandleSelectionKey(key, Keyboard.Modifiers,
             e.OriginalSource is TextBoxBase or PasswordBox || Keyboard.FocusedElement is TextBoxBase or PasswordBox);
