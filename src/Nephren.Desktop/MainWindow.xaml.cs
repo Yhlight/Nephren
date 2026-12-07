@@ -65,6 +65,7 @@ public partial class MainWindow : Window
         this.settingsPath = settingsPath;
         workbench = new(workspaceCommit);
         navigation=new(workbench); workbenchCommands=new(workbench);
+        lifecycle=new(workbench,navigation,LordEditor.CanReadRecoveryDraft,CastleEditor.CanReadRecoveryDraft);
         configurationStore=new ConfigurationStore(settingsPath,legacySettingsPath,ValidateSettingsValues);
         DiagnosticLog.Initialize(settingsPath);
         var settings = LoadSettings();
@@ -996,7 +997,7 @@ public partial class MainWindow : Window
         Run(() =>
         {
             var dialog = new SettingsWindow(gamePath ?? configuredGamePath, deployment.DataDirectory, ffmpegPath, workOffline,
-                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace, workbench.Sessions.Select(project => project.Workspace).ToArray()) { Owner = owner }.ShowDialog()) { SupportRequested = SettingsSupport,ConfigurationRequested=SettingsConfiguration,RecoveryRequested=SettingsRecovery,UpdatesRequested=SettingsUpdates };
+                owner => new StorageWindow(deployment.DataDirectory, WorkspaceCacheRoot, workspace, workbench.Sessions.Select(project => project.Workspace).ToArray(),DocumentMaintenance()) { Owner = owner }.ShowDialog()) { SupportRequested = SettingsSupport,ConfigurationRequested=SettingsConfiguration,RecoveryRequested=SettingsRecovery,UpdatesRequested=SettingsUpdates };
             dialog.SetUpdatePreferences(checkForUpdates, includePrereleaseUpdates);
             if(DialogOwner.IsVisible) dialog.Owner=DialogOwner;
             dialog.SetConfigurationStatus(configurationRestartRequired ? "配置已恢复，重启后再修改设置。" : configurationState.Message,configurationState.CanWrite && !configurationRestartRequired);

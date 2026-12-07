@@ -9,6 +9,9 @@ namespace Nephren.Desktop;
 public partial class MainWindow
 {
     private string DocumentCacheRoot => Path.Combine(Path.GetDirectoryName(settingsPath)!,"documents");
+    private DocumentMaintenance DocumentMaintenance() => new(DocumentCacheRoot,()=>Workspaces.DocumentMaintenance.Protection(
+        Path.Combine(Path.GetDirectoryName(settingsPath)!,"workbench-v1.json"),workbench.Documents.Select(document=>document.CacheDirectory).ToArray(),
+        deferredResume.Where(item=>item.Cache is not null).Select(item=>item.Cache!).ToArray()));
     private void OpenNewDocument()
     {
         var blueprint=CastleDocument.New(); blueprint.Title="新蓝图";

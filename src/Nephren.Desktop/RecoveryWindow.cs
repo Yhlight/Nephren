@@ -7,9 +7,6 @@ using Nephren.Core;
 
 namespace Nephren.Desktop;
 
-internal sealed record RecoveryRequest(string Kind,string Name,bool ContinueOriginal = false,WorkspaceRecoveryEntry? Entry = null,
-    string? BackupPath = null,WorkspaceBackupInfo? Backup = null,WorkspaceHistoryEntry? History = null,ArchivedCustomLord? Deleted = null,ArchivedWorkspaceFile? File = null);
-
 internal sealed partial class RecoveryWindow : EditorDialog
 {
     private readonly string dataRoot;

@@ -30,6 +30,9 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Document cache maintenance retains resume raw history and saved roots while collecting verified orphans",DocumentCacheChecks.Retention),
+    ("Document cache inspection protects future damaged unknown evidence and unreadable resume state",DocumentCacheChecks.Protection),
+    ("Document cache cleanup rechecks new leases references and changed inventories",DocumentCacheChecks.Revalidation),
     ("Standalone document checkpoints preserve history companion baselines and external protection", DocumentSessionChecks.History),
     ("Standalone document recovery protects leases future versions and corrupt blobs", DocumentSessionChecks.Protection),
     ("Standalone document and transient workspace stores keep bounded retained data", DocumentSessionChecks.Bounded),

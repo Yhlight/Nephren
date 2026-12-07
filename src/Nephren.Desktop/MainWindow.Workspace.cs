@@ -15,6 +15,8 @@ public partial class MainWindow
     private readonly WorkbenchSessionManager workbench;
     private readonly WorkbenchNavigation navigation;
     private readonly WorkbenchCommands workbenchCommands;
+    private readonly WorkbenchLifecycle lifecycle;
+    private WorkbenchEnvironment WorkbenchEnvironment => new(deployment.DataDirectory,WorkspaceCacheRoot,DocumentCacheRoot);
     private readonly ProjectEditorState standaloneEditors = new();
     private ProjectEditorState editorState => workbench.ActiveDocument?.Editors ?? workbench.Active?.Editors ?? standaloneEditors;
     private LordWorkspaceSession? workspace => workbench.Active?.Workspace;
@@ -108,8 +110,7 @@ public partial class MainWindow
     }
     private ProjectEditSession RegisterWorkspace(LordWorkspaceSession session)
     {
-        try { return workbench.Add(session); }
-        catch { session.Dispose(); throw; }
+        return lifecycle.Adopt(session);
     }
 
     private void ActivateProject(ProjectEditSession project, WorkspacePage? requestedPage = null)

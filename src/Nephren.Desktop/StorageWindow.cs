@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Nephren.Core;
+using Nephren.Desktop.Workspaces;
 
 namespace Nephren.Desktop;
 
@@ -19,17 +20,21 @@ internal sealed class StorageWindow : EditorDialog
     private readonly Button delete;
     private readonly Button optimize;
     private WorkspaceHistoryUsage? historyUsage;
+    private readonly DocumentMaintenance? documents;
+    private DocumentCacheUsage? documentUsage;
 
     internal StorageWindow(string dataRoot, string cacheRoot, LordWorkspaceSession? workspace) : this(dataRoot,cacheRoot,workspace,null) { }
     internal StorageWindow(string dataRoot, string cacheRoot, LordWorkspaceSession? workspace,
-        IReadOnlyList<LordWorkspaceSession>? openSessions) : base("存储空间", 740)
+        IReadOnlyList<LordWorkspaceSession>? openSessions) : this(dataRoot,cacheRoot,workspace,openSessions,null) { }
+    internal StorageWindow(string dataRoot,string cacheRoot,LordWorkspaceSession? workspace,IReadOnlyList<LordWorkspaceSession>? openSessions,DocumentMaintenance? documents) : base("存储空间",740)
     {
         this.dataRoot = dataRoot;
         this.cacheRoot = cacheRoot;
         this.workspace = workspace;
         this.openSessions = openSessions ?? (workspace is null ? [] : [workspace]);
+        this.documents=documents;
         AddTitle("存储空间");
-        AddNote().Text = "查看空间占用，清理缓存或管理历史版本。";
+        AddNote().Text = "先查看预计可释放空间与保留原因，再清理缓存。活动文件、续接资料、草稿和撤销历史会保留；预览后变化的文档跳过清理。";
         summary = AddNote();
         AddNote().Text = "数据目录：" + dataRoot + "\n工作区目录：" + cacheRoot;
         var actions = new WrapPanel { Margin = new Thickness(0, 12, 0, 8) };
@@ -87,6 +92,7 @@ internal sealed class StorageWindow : EditorDialog
             progress.Report(new("核对缓存与历史引用"));
             var caches = LordWorkspaceSession.InspectCaches(cacheRoot, workspace, openSessions);
             var history = WorkspaceStorageService.InspectHistory(dataRoot);
+            var documentCaches=documents?.Inspect();
             var retained = new List<string>();
             foreach (string name in new[] { ".nephren-trash", ".nephren-backups", ".nephren-pending", ".nephren-workspace-pending" })
             {
@@ -99,14 +105,16 @@ internal sealed class StorageWindow : EditorDialog
                 }
                 catch (IOException error) { retained.Add(name + "：已保护，" + error.Message); }
             }
-            return (caches, history, retained);
+            return (caches, history, retained,documentCaches);
         }));
         historyUsage = usage.history;
-        summary.Text = $"工作区缓存：{Size(usage.caches.StoredBytes)}\n历史占用：{Size(usage.history.StoredBytes)} · 完整文件内容：{Size(usage.history.LogicalBytes)}\n当前可清理：{Size(usage.caches.ReclaimableBytes + usage.history.ReclaimableBytes)}（不包含选中历史）";
+        documentUsage=usage.documentCaches;
+        summary.Text = $"工作区缓存：{Size(usage.caches.StoredBytes)}\n独立文件缓存：{Size(documentUsage?.StoredBytes ?? 0)}\n历史占用：{Size(usage.history.StoredBytes)} · 完整文件内容：{Size(usage.history.LogicalBytes)}\n预计可释放：{Size(usage.caches.ReclaimableBytes + usage.history.ReclaimableBytes+(documentUsage?.ReclaimableBytes ?? 0))}（不包含选中历史）";
         histories.ItemsSource = usage.history.Entries;
         delete.IsEnabled = false;
         optimize.IsEnabled = usage.history.Entries.Any(entry => !entry.Shared) || usage.history.Entries.Any(entry => Directory.Exists(Path.Combine(dataRoot, ".nephren-revisions", entry.Key, "before")));
-        protectedItems.Text = string.Join("\n", usage.caches.Entries.Select(entry => entry.Name + "：" + entry.Status).Concat(usage.history.Protected).Concat(usage.retained));
+        protectedItems.Text = string.Join("\n", usage.caches.Entries.Select(entry => entry.Name + "：" + entry.Status)
+            .Concat(documentUsage?.Entries.Select(entry=>"独立文件 · "+entry.Name+" · "+Size(entry.StoredBytes)+" · "+entry.Status) ?? []).Concat(usage.history.Protected).Concat(usage.retained));
         if (protectedItems.Text.Length == 0) protectedItems.Text = "没有额外的恢复数据。";
     });
     // Measure without traversing links. The core storage operations perform the same checks before deletion.
@@ -124,11 +132,13 @@ internal sealed class StorageWindow : EditorDialog
     }
     private void CleanStorage()
     {
+        if(documents is not null && documentUsage is null) { RefreshStorage();status.Text="已更新清理预览，核对上方预计释放空间后再次点击清理。";return; }
         var result = OperationWindow.Run(this, "清理无用缓存", progress => Task.Run(() =>
         {
             var cache = LordWorkspaceSession.CleanCaches(cacheRoot, workspace, progress, openSessions: openSessions);
             var history = storage.CleanHistoryBlocks(dataRoot);
-            return new StorageCleanupResult(cache.ReclaimedBytes + history.ReclaimedBytes, cache.RemovedFiles + history.RemovedFiles, cache.Protected.Concat(history.Protected).ToArray());
+            var document=documents is not null && documentUsage is not null ? documents.Clean(documentUsage,progress) : new StorageCleanupResult(0,0,[]);
+            return new StorageCleanupResult(cache.ReclaimedBytes + history.ReclaimedBytes+document.ReclaimedBytes, cache.RemovedFiles + history.RemovedFiles+document.RemovedFiles, cache.Protected.Concat(history.Protected).Concat(document.Protected).ToArray());
         }));
         RefreshStorage();
         status.Text = $"已释放 {Size(result.ReclaimedBytes)}。" + (result.Protected.Count == 0 ? "" : $" {result.Protected.Count} 项因正在使用、未知内容或损坏而保留。\n" + string.Join("\n", result.Protected.Take(3)));

@@ -1,0 +1,140 @@
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Markup;
+using Nephren.Core;
+using Nephren.Desktop;
+using Nephren.Desktop.Workspaces;
+
+internal static partial class DesktopRegression
+{
+    private sealed record PhaseSample(string Phase,double Milliseconds,long AllocatedBytes,long ManagedBytes,long PrivateBytes,long WorkingSetBytes,long CacheBytes);
+    private static void MeasureWorkbench(string output)
+    {
+        output=Path.GetFullPath(output);
+        if(Directory.Exists(output) || File.Exists(output)) throw new IOException("Choose a new measurement directory.");
+        Directory.CreateDirectory(output);var runs=new List<JsonElement>();
+        foreach(int files in new[]{1,5,10})
+            for(int iteration=1;iteration<=3;iteration++)
+            {
+                string result=Path.Combine(output,$"files-{files}-run-{iteration}.json");
+                var start=new ProcessStartInfo("dotnet") { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true };
+                start.ArgumentList.Add(typeof(DesktopRegression).Assembly.Location);start.ArgumentList.Add("--measure-workbench-case");start.ArgumentList.Add(result);start.ArgumentList.Add(files.ToString());
+                using var process=Process.Start(start)!;Task<string> stdout=process.StandardOutput.ReadToEndAsync(),stderr=process.StandardError.ReadToEndAsync();
+                if(!process.WaitForExit(120_000)) { process.Kill(true);throw new TimeoutException("Workbench measurement child did not complete."); }
+                if(process.ExitCode!=0) throw new IOException(stdout.GetAwaiter().GetResult()+stderr.GetAwaiter().GetResult());
+                using var json=JsonDocument.Parse(File.ReadAllText(result));runs.Add(json.RootElement.Clone());
+                Console.WriteLine($"MEASURE fresh process, independent files={files}, run={iteration}: {result}");
+            }
+        var summaries=runs.GroupBy(run=>run.GetProperty("independentFiles").GetInt32()).Select(group=>new
+        {
+            independentFiles=group.Key,totalTabs=group.First().GetProperty("totalTabs").GetInt32(),
+            phases=group.SelectMany(run=>run.GetProperty("samples").EnumerateArray()).GroupBy(sample=>sample.GetProperty("phase").GetString()).Select(phase=>new
+            {
+                phase=phase.Key,samples=phase.Count(),medianMs=Percentile(phase.Select(sample=>sample.GetProperty("milliseconds").GetDouble()),.5),
+                p95Ms=Percentile(phase.Select(sample=>sample.GetProperty("milliseconds").GetDouble()),.95),
+                medianAllocatedBytes=Percentile(phase.Select(sample=>(double)sample.GetProperty("allocatedBytes").GetInt64()),.5),
+                maximumManagedBytes=phase.Max(sample=>sample.GetProperty("managedBytes").GetInt64()),
+                maximumPrivateBytes=phase.Max(sample=>sample.GetProperty("privateBytes").GetInt64()),
+                maximumWorkingSetBytes=phase.Max(sample=>sample.GetProperty("workingSetBytes").GetInt64())
+            }).ToArray()
+        }).ToArray();
+        File.WriteAllText(Path.Combine(output,"workbench-performance.json"),JsonSerializer.Serialize(new
+        {
+            schemaVersion=1,createdUtc=DateTime.UtcNow,version=typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
+            runtime=Environment.Version.ToString(),os=Environment.OSVersion.ToString(),processors=Environment.ProcessorCount,processArchitecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
+            scope="Offline synthetic fixtures; each case runs in a fresh process. OS file cache is not purged. Startup excludes process launch/runtime initialization. No native artwork, cross-screen or full-game performance claim.",
+            allocation="Process-wide GC.GetTotalAllocatedBytes, includes background work during each phase; working set/private memory are observations, not leak criteria.",
+            releaseChecks=runs.All(run=>run.GetProperty("releasedObjects").GetInt32()==run.GetProperty("trackedObjects").GetInt32() && run.GetProperty("cacheDirectoriesAfterLoops").GetInt32()==run.GetProperty("cacheDirectoriesBeforeLoops").GetInt32()),
+            summaries,runs
+        },new JsonSerializerOptions { WriteIndented=true }));
+        Console.WriteLine("PASS Multi-tab measurements include fresh startup mixed opening activation recovery batch save and bounded release");
+    }
+    private static double Percentile(IEnumerable<double> values,double percentile) { var sorted=values.Order().ToArray();return sorted[Math.Clamp((int)Math.Ceiling(sorted.Length*percentile)-1,0,sorted.Length-1)]; }
+    private static void MeasureWorkbenchCase(string output,int count)
+    {
+        if(count is <1 or >20 || File.Exists(output)) throw new ArgumentException("Invalid measurement case.");
+        string root=Directory.CreateTempSubdirectory("nephren-workbench-measure-").FullName;
+        var app=(Application)XamlReader.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"TestTheme.xaml")).Replace("x:Class=\"Nephren.Desktop.App\"",""));
+        app.ShutdownMode=ShutdownMode.OnExplicitShutdown;MainWindow? window=null;
+        var samples=new List<PhaseSample>();
+        try
+        {
+            var deployment=new LordDeployment(Path.Combine(root,"data"));
+            var source=LordDocument.Load(Path.Combine(AppContext.BaseDirectory,"Sample.lordjson"));var castle=CastleDocument.New();
+            castle.InsertSteps(1,Enumerable.Range(0,400).Select(index=>new CastleStep(25,[2020+index],false)).ToArray());
+            foreach(string name in new[]{"Alpha","Beta"}) deployment.CreateCustom(name,source,castle);
+            string settings=Path.Combine(root,"settings.json");File.WriteAllText(settings,JsonSerializer.Serialize(new{deployment.DataDirectory,WorkOffline=true,CheckForUpdates=false}));
+            string[] paths=Enumerable.Range(0,count).Select(index=>
+            {
+                string path=Path.Combine(root,index%2==0 ? $"Loose-{index}.lordjson" : $"Loose-{index}.aivjson");
+                File.WriteAllText(path,index%2==0 ? source.ToJson() : castle.ToJson());return path;
+            }).ToArray();
+            void Phase(string name,Action action)
+            {
+                long allocated=GC.GetTotalAllocatedBytes(false);var clock=Stopwatch.StartNew();action();if(window is { IsLoaded:true }) ReviewLayout(window);clock.Stop();
+                using var process=Process.GetCurrentProcess();process.Refresh();
+                samples.Add(new(name,clock.Elapsed.TotalMilliseconds,GC.GetTotalAllocatedBytes(false)-allocated,GC.GetTotalMemory(false),process.PrivateMemorySize64,process.WorkingSet64,CacheBytes(root)));
+            }
+            Phase("fresh-window-startup",()=>{window=ConfiguredWindow(settings);UiTask(()=>(Task)Call(window,"RestoreWorkbench")!);window.Show();});
+            Phase("open-mixed-tabs",()=>
+            {
+                Call(window!,"RefreshLibrary");OpenLord(window!,"Alpha");OpenLord(window!,"Beta");OpenLoose(window!,paths);
+                UseTemplateFixture(window!,root);Preview(window!,new OriginalLordResource(Baldwin),WorkspacePage.Castle);
+            });
+            int totalTabs=Manager(window!).Sessions.Count+Manager(window!).Documents.Count+1;
+            for(int repeat=0;repeat<3;repeat++)
+            {
+                Phase("activate-all-tabs",()=>
+                {
+                    foreach(var project in Manager(window!).Sessions) Call(window!,"ActivateProject",project,null);
+                    foreach(var document in Manager(window!).Documents) Call(window!,"ActivateDocument",document);
+                    Preview(window!,new OriginalLordResource(Baldwin),WorkspacePage.Castle);
+                });
+            }
+            var hp=LordSchema.Fields.Single(field=>field.Id=="lord_hps_percent");
+            foreach(var project in Manager(window!).Sessions)
+            {
+                var file=project.Workspace.Snapshot.Files.First(file=>file.Path.EndsWith(".lordjson"));((LordDocument)project.Workspace.OpenDocument(project.Workspace.Resolve(file.Path))).Set(hp,151);
+            }
+            foreach(var document in Manager(window!).Documents.Where(document=>document.Document is LordDocument)) ((LordDocument)document.Document).Set(hp,152);
+            Phase("save-all",()=>Assert((bool)Call(window!,"SaveAllProjects")!,"Measured save-all failed."));
+            Phase("checkpoint-and-close",()=>{Call(window!,"CheckpointBeforeOperation");window!.Close();});
+            window=null;
+            Phase("resume-mixed-tabs",()=>{window=ConfiguredWindow(settings);UseTemplateFixture(window,root);UiTask(()=>(Task)Call(window,"RestoreWorkbench")!);window.Show();});
+            Assert(Manager(window!).Sessions.Count==2 && Manager(window!).Documents.Count==count,"Measured restart lost mixed sessions.");
+            int before=DocumentDirectories(root);var tracked=new List<WeakReference>();
+            for(int repeat=0;repeat<12;repeat++)
+            {
+                Phase("open-close-cycle",()=>tracked.AddRange(OpenCloseMeasuredDocument(window!,LooseLord(root,"Cycle "+repeat))));
+            }
+            Phase("after-release-gc",()=>{ReviewLayout(window!);GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();});
+            int released=tracked.Count(reference=>!reference.IsAlive),after=DocumentDirectories(root);
+            Assert(before==after && released==tracked.Count,$"Closed document retention: objects {released}/{tracked.Count}, cache directories {before}/{after}.");
+            File.WriteAllText(output,JsonSerializer.Serialize(new
+            {
+                independentFiles=count,totalTabs,trackedObjects=tracked.Count,releasedObjects=released,cacheDirectoriesBeforeLoops=before,cacheDirectoriesAfterLoops=after,samples,
+                sourceBytes=paths.Sum(path=>new FileInfo(path).Length),castleSteps=castle.Steps.Count,isolatedUserData=true
+            },new JsonSerializerOptions { WriteIndented=true,PropertyNamingPolicy=JsonNamingPolicy.CamelCase }));
+        }
+        finally
+        {
+            if(window is not null) { Call(window,"ReleaseAllWorkspaces");window.Close(); }
+            app.Shutdown();
+            if(!root.StartsWith(Path.GetFullPath(Path.GetTempPath()),StringComparison.OrdinalIgnoreCase) || !Path.GetFileName(root).StartsWith("nephren-workbench-measure-")) throw new IOException("Unsafe measurement fixture cleanup.");
+            Directory.Delete(root,true);
+        }
+        static int DocumentDirectories(string directory)=>Directory.Exists(Path.Combine(directory,"documents")) ? Directory.GetDirectories(Path.Combine(directory,"documents")).Length : 0;
+        static long CacheBytes(string directory)=>new[]{"documents","workspaces"}.Select(name=>Path.Combine(directory,name)).Where(Directory.Exists).Sum(path=>Directory.GetFiles(path,"*",SearchOption.AllDirectories).Sum(file=>new FileInfo(file).Length));
+    }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference[] OpenCloseMeasuredDocument(MainWindow window,string path)
+    {
+        OpenLoose(window,path);var session=Manager(window).ActiveDocument!;var references=new[]{new WeakReference(session),new WeakReference(session.Document)};
+        Assert((bool)Call(window,"CloseDocument",session,new Func<string,WorkspaceLeaveChoice>(_=>WorkspaceLeaveChoice.Discard))!,"Measured document close was canceled.");
+        return references;
+    }
+}

@@ -78,28 +78,13 @@ public partial class MainWindow
     }
     private async Task CreateLordDraft(LordCreationRequest request)
     {
-        if (!string.Equals(Path.GetFullPath(request.DataDirectory),Path.GetFullPath(deployment.DataDirectory),StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("保存位置已在设置中变化，请重新打开创建页后确认。");
-        string target = deployment.Destination(request.Name,true);
-        if (workbench.Find(target) is not null || Directory.Exists(target) || File.Exists(target) || Directory.Exists(deployment.MediaDirectory(request.Name)))
-            throw new IOException("此名称已经存在或已在工作区打开。");
         if (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))) return;
         if (loading || OperationWindow.IsBusy) throw new InvalidOperationException("请等待当前操作完成后再创建。");
         loading = true; blueprintWindow?.SetBusy(true);
         try
         {
-            string cacheRoot = WorkspaceCacheRoot;
-            var session = await Task.Run(() =>
-            {
-                var work = LordWorkspaceSession.Create(request.DataDirectory,request.Name,request.Behavior,request.Castle,cacheRoot:cacheRoot);
-                try
-                {
-                    if (request.Avatar is { } image) { work.WorkingDeployment.SaveAvatar(work.Name,image,overwrite:false); work.CaptureFiles(["lord/Avatar.png"]); }
-                    return work;
-                }
-                catch { work.Discard(); work.Dispose(); throw; }
-            });
-            CloseCreation(restore:false,force:true); AdoptWorkspace(session);
+            var project=await lifecycle.CreateAsync(request,WorkbenchEnvironment);
+            CloseCreation(restore:false,force:true); ActivateProject(project,WorkspacePage.Overview);
             Status.Text = "已创建“" + request.Name + "”的工作副本，保存作品后写入目标目录。";
         }
         finally { loading = false; blueprintWindow?.SetBusy(false); }

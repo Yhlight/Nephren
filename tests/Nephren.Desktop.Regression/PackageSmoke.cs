@@ -20,7 +20,7 @@ internal static partial class PackageSmoke
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard", "creation", "multi-recovery", "document-resume"];
+        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard", "creation", "multi-recovery", "document-resume","document-storage"];
         if (repeat is < 1 or > 100 || scenarioFilter is not null && !scenarios.Any(value => (value ?? "startup") == scenarioFilter)) throw new ArgumentException("Invalid package scenario or repeat count.");
         if (failStage is not null and not ("window-ready" or "library-ready" or "input" or "blueprint-open")) throw new ArgumentException("Invalid evidence self-test stage.");
         evidenceDirectory ??= Path.Combine(Path.GetTempPath(), "nephren-smoke-evidence-" + Guid.NewGuid().ToString("N"));
@@ -29,7 +29,7 @@ internal static partial class PackageSmoke
             using var evidence = new SmokeEvidence(evidenceDirectory, scenario ?? "startup", iteration, failStage);
             activeEvidence = evidence;
             evidence.Stage("fixture", new { previousDpiAwareness = dpiContext.PreviousAwareness, dpiAwareness = GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) });
-            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" or "creation" or "multi-recovery" or "document-resume" ? null : scenario;
+            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" or "creation" or "multi-recovery" or "document-resume" or "document-storage" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -42,7 +42,8 @@ internal static partial class PackageSmoke
                 string? firstLibraryBlueprint=null;
                 Dictionary<string,string>? libraryData=null;
                 Dictionary<string,string>? externalData=null;
-                if(scenario=="document-resume")
+                string? expiredCache=null,futureCache=null;string? futureMetadata=null;
+                if(scenario is "document-resume" or "document-storage")
                 {
                     string loose=Directory.CreateDirectory(Path.Combine(root,"loose")).FullName;
                     string a=Path.Combine(loose,"Resume A.lordjson"),b=Path.Combine(loose,"Resume B.aivjson");
@@ -54,6 +55,15 @@ internal static partial class PackageSmoke
                         new(first.Id,"document",first.CacheDirectory,a,Page:Nephren.Desktop.Workspaces.WorkspacePage.Behavior),
                         new(second.Id,"document",second.CacheDirectory,b,Page:Nephren.Desktop.Workspaces.WorkspacePage.Castle)],second.Id));
                     externalData=new(){[a]=Hash(a),[b]=Hash(b)};
+                    if(scenario=="document-storage")
+                    {
+                        expiredCache=Path.Combine(root,"documents",Guid.NewGuid().ToString("N"));
+                        futureCache=Path.Combine(root,"documents",Guid.NewGuid().ToString("N"));
+                        using(var clean=new DocumentSessionStore(expiredCache)) clean.Write(LordDocument.Load(a));
+                        using(var future=new DocumentSessionStore(futureCache)) future.Write(LordDocument.Load(a));
+                        File.SetLastWriteTimeUtc(Path.Combine(expiredCache,"document.json"),DateTime.UtcNow.AddDays(-10));
+                        string recordPath=Path.Combine(futureCache,"document.json");var record=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(recordPath))!;record["Version"]=999;File.WriteAllText(recordPath,record.ToJsonString());futureMetadata=Hash(recordPath);
+                    }
                 }
                 if(scenario is "library" or "library-keyboard" or "creation")
                 {
@@ -94,6 +104,7 @@ internal static partial class PackageSmoke
                 if(scenario is "library" or "library-keyboard") CheckLibrary(process,window,firstLibraryBlueprint!, scenario == "library-keyboard");
                 if(scenario == "creation") CheckCreation(process,window);
                 if(scenario=="document-resume") CheckResumedDocuments(process,window);
+                if(scenario=="document-storage") { CheckResumedDocuments(process,window);CheckDocumentStorage(process,window,expiredCache!,futureCache!,futureMetadata!); }
                 if(scenario == "multi-recovery") CheckMultipleRecovery(process,window);
                 if (scenario is "support" or "recovery" or "configuration")
                 {
@@ -213,6 +224,34 @@ internal static partial class PackageSmoke
         activeEvidence?.Stage("multiple-workspaces-recovered",new { opened=2,implicitPublication=false });
     }
 
+    private static void CheckDocumentStorage(Process process,nint window,string expired,string future,string original)
+    {
+        static AutomationElement? Named(nint handle,string name)=>AutomationElement.FromHandle(handle).FindFirst(TreeScope.Descendants,
+            new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),new PropertyCondition(AutomationElement.NameProperty,name)));
+        ((InvokePattern)(Named(window,"设置") ?? throw new IOException("Packaged settings entry missing.")).GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        nint settings=WaitForNamedWindow(process,"Nephren 设置");
+        var timer=Stopwatch.StartNew();AutomationElement? open=null;
+        while(timer.Elapsed<TimeSpan.FromSeconds(15))
+        { open=Named(settings,"存储空间…");if(open?.Current.IsEnabled==true) break;Thread.Sleep(100); }
+        ((InvokePattern)(open ?? throw new IOException("Packaged storage entry missing.")).GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        nint storage=WaitForNamedWindow(process,"存储空间");timer.Restart();bool ready=false;
+        while(timer.Elapsed<TimeSpan.FromSeconds(15))
+        {
+            var root=AutomationElement.FromHandle(storage);
+            ready=root.Current.IsEnabled && root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text)).Cast<AutomationElement>()
+                .Any(element=>element.Current.Name.Contains("独立文件缓存：") && element.Current.Name.Contains("预计可释放："));
+            if(ready) break;Thread.Sleep(100);
+        }
+        if(!ready) throw new IOException("Packaged independent cache preview did not become ready.");
+        ((InvokePattern)(Named(storage,"清理无用缓存") ?? throw new IOException("Packaged cleanup command missing.")).GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        timer.Restart();
+        while(timer.Elapsed<TimeSpan.FromSeconds(15) && (Directory.Exists(expired) || !AutomationElement.FromHandle(storage).Current.IsEnabled)) Thread.Sleep(100);
+        if(Directory.Exists(expired) || !Directory.Exists(future) || Hash(Path.Combine(future,"document.json"))!=original) throw new IOException("Packaged cache maintenance deleted protected evidence or retained its verified candidate.");
+        if(!PostMessage(storage,0x0010,0,0)) throw new IOException("Cannot close packaged storage.");
+        timer.Restart();while(timer.Elapsed<TimeSpan.FromSeconds(10) && !AutomationElement.FromHandle(settings).Current.IsEnabled) Thread.Sleep(100);
+        if(!PostMessage(settings,0x0010,0,0)) throw new IOException("Cannot close packaged settings.");
+        activeEvidence?.Stage("document-cache-preview-clean-retain-future",new { expiredRemoved=true,futureUnchanged=true });
+    }
     private static void CheckCreation(Process process,nint window)
     {
         AutomationElement? Find(string id) => AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,id));

@@ -79,6 +79,12 @@ public sealed class DocumentEditSession : IDisposable
         Editors.Drafts.Clear(); Editors.CastleSessions.Clear(); Editors.LordViews.Clear(); Editors.CastleViews.Clear();
         Editors.Diagnostics.Clear(); Editors.Comparisons.Clear(); disposed=true;
     }
+    // Rejected recovery must release its lease without rewriting evidence it cannot interpret.
+    internal void ReleaseUnchanged()
+    {
+        if(disposed) return;
+        Document.Changed-=DocumentChanged;store.Dispose();disposed=true;
+    }
     internal void ForgetCache()
     {
         try { store.Forget(); }

@@ -11,7 +11,6 @@ namespace Nephren.Desktop;
 
 internal sealed record CreationBehavior(string Name, LordIdentity? Identity = null, LocalLord? Local = null, string? Path = null);
 internal sealed record CreationCastle(string Name, CastleTemplate? Template = null, string? Path = null, bool FromFile = false);
-internal sealed record LordCreationRequest(string Name, string DataDirectory, LordDocument Behavior, CastleDocument Castle, byte[]? Avatar);
 
 public partial class LordCreationPage : UserControl
 {

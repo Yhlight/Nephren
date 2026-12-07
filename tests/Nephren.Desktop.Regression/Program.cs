@@ -26,6 +26,8 @@ internal static partial class DesktopRegression
     [STAThread]
     public static void Main(string[] args)
     {
+        if(args is ["--measure-workbench",string performanceOutput]) { MeasureWorkbench(performanceOutput);return; }
+        if(args is ["--measure-workbench-case",string caseOutput,string fileCount]) { MeasureWorkbenchCase(caseOutput,int.Parse(fileCount));return; }
         if (args is ["--workbench-crash", string crashRoot]) { Recovery04CrashWriter(crashRoot); return; }
         if(args is ["--documents-resume-crash",string resumeRoot]) { Documents06ResumeWriter(resumeRoot); return; }
         if (args is ["--package", string directory, string commit, string version, .. var packageOptions])
@@ -64,6 +66,10 @@ internal static partial class DesktopRegression
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
                  { ("Documents06 standalone tabs isolate invalid buffers saves duplicates and closing",Documents06Isolation),
+                   ("Lifecycle08 creation failure and racing target retain leases and unrelated drafts",Lifecycle08Creation),
+                   ("Lifecycle08 recovery decisions preserve unreadable evidence without installing or activating",Lifecycle08Recovery),
+                   ("Lifecycle08 partial resume isolates rejected raw input and releases its lease unchanged",Lifecycle08Resume),
+                   ("Lifecycle08 storage previews independent caches and protects active raw drafts",Lifecycle08Storage),
                    ("Preview07 popup reuse return cancel and staging preserve forms and sources",Preview07Lifecycle),
                    ("Preview07 late failure and retry follow only the current creation castle",Preview07Async),
                    ("Preview07 fullscreen modal compact layout and exit retain the owning form",Preview07Presentation),

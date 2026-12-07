@@ -26,6 +26,7 @@ internal static partial class DesktopRegression
         }));
         if (keyboard)
         {
+            Console.WriteLine("INFO Preset help F1 modifiers="+System.Windows.Input.Keyboard.Modifiers+", enabled="+owner.IsEnabled+", active="+owner.IsActive);
             var key = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(owner), 0, System.Windows.Input.Key.F1) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
             owner.RaiseEvent(key); Assert(key.Handled, "F1 did not open contextual preset help.");
         }
