@@ -26,6 +26,7 @@ internal static partial class DesktopRegression
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args is ["--workbench-crash", string crashRoot]) { Recovery04CrashWriter(crashRoot); return; }
         if (args is ["--package", string directory, string commit, string version, .. var packageOptions])
         {
             string? scenario = null, evidence = null, failStage = null; int repeat = 1;
@@ -77,6 +78,10 @@ internal static partial class DesktopRegression
                    ("Templates04 cancelling standalone replacement retains independent file drafts", Templates04Standalone),
                    ("Templates04 original and editable works share pages with complete readonly boundaries", Templates04SharedPages),
                    ("Templates04 readonly layouts and workspace information preferences remain usable", Templates04Layout),
+                   ("Recovery04 killed process restores two independent works with raw inputs and undo redo", Recovery04Crash),
+                   ("Recovery04 inventory backup and storage include every open work", Recovery04OpenInventory),
+                   ("Recovery04 inactive external conflicts preserve drafts and independent peer saving", Recovery04External),
+                   ("Recovery04 failed close repeated reopening and renamed recovery retain ownership", Recovery04Lifecycle),
                    ("Workspace04 manager separates activation ownership duplicate paths and closing", Workspace04Manager),
                    ("Workspace04 switching preserves invalid fields brush drafts views and independent saves", Workspace04Switching),
                    ("Workspace04 initial opening honors both requested pages", Workspace04Navigation),

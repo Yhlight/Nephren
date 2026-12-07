@@ -7,6 +7,9 @@ public sealed record WorkspaceCacheUsage(long StoredBytes, long ReclaimableBytes
 
 public sealed partial class LordWorkspaceSession
 {
+    private static Dictionary<string, LordWorkspaceSession> OpenCaches(LordWorkspaceSession? active,
+        IReadOnlyList<LordWorkspaceSession>? openSessions) => (openSessions ?? []).Concat(active is null ? [] : [active])
+        .Distinct().ToDictionary(session => System.IO.Path.GetFullPath(session.CacheDirectory), StringComparer.OrdinalIgnoreCase);
     private readonly List<WeakReference<LordWorkspaceSnapshot>> issuedSnapshots = [];
     private int backgroundWrites;
     private static bool CacheError(Exception error) => error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or NullReferenceException;
@@ -97,8 +100,10 @@ public sealed partial class LordWorkspaceSession
         var live = ValidateCache(CacheDirectory, checkpoint, roots);
         return WorkspaceStorageService.CollectBlocks(BlobDirectory, live);
     }
-    public static WorkspaceCacheUsage InspectCaches(string cacheRoot, LordWorkspaceSession? active = null)
+    public static WorkspaceCacheUsage InspectCaches(string cacheRoot, LordWorkspaceSession? active = null,
+        IReadOnlyList<LordWorkspaceSession>? openSessions = null)
     {
+        var opened = OpenCaches(active, openSessions);
         var entries = new List<WorkspaceCacheEntry>();
         if (!Directory.Exists(cacheRoot)) return new(0, 0, entries);
         WorkspaceStorageService.CheckNoLinks(cacheRoot);
@@ -111,13 +116,13 @@ public sealed partial class LordWorkspaceSession
                 WorkspaceStorageService.CheckNoLinks(directory);
                 size = SafeFiles(directory).Where(file => System.IO.Path.GetFileName(file) != "session.lock").Sum(file => new FileInfo(file).Length);
                 if (!Guid.TryParseExact(name, "N", out _)) throw new IOException("未知缓存目录，保留");
-                bool current = string.Equals(System.IO.Path.GetFullPath(directory), active?.CacheDirectory, StringComparison.OrdinalIgnoreCase);
+                bool current = opened.TryGetValue(System.IO.Path.GetFullPath(directory), out var owner);
                 using var cacheLease = current ? null : new FileStream(System.IO.Path.Combine(directory, "session.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.Delete);
                 var checkpoint = ReadStorageCheckpoint(directory);
-                var live = ValidateCache(directory, checkpoint, current ? active!.MaintenanceRoots() : null);
+                var live = ValidateCache(directory, checkpoint, owner?.MaintenanceRoots());
                 bool canDelete = !current && CanDeleteCache(directory, checkpoint);
                 long reclaimable = canDelete ? size : UnusedBytes(System.IO.Path.Combine(directory, "blobs"), live);
-                entries.Add(new(directory, checkpoint.Name, size, reclaimable, canDelete, current ? "当前作品：保留草稿、基准与撤销记录" : canDelete ? "已保存超过 7 天，可清理" : "保留工作副本及恢复数据"));
+                entries.Add(new(directory, checkpoint.Name, size, reclaimable, canDelete, current ? "已打开作品：保留草稿、基准、撤销记录与持有快照" : canDelete ? "已保存超过 7 天，可清理" : "保留工作副本及恢复数据"));
             }
             catch (Exception error) when (CacheError(error)) { entries.Add(new(directory, name, size, 0, false, "已保护：" + error.Message)); }
         }
@@ -130,8 +135,10 @@ public sealed partial class LordWorkspaceSession
             WorkspaceStorageService.HashFile(file) == System.IO.Path.GetFileName(file)).Sum(file => new FileInfo(file).Length);
     }
     public static StorageCleanupResult CleanCaches(string cacheRoot, LordWorkspaceSession? active = null,
-        IProgress<WorkspaceOperationProgress>? progress = null, bool savedCachesOnly = false)
+        IProgress<WorkspaceOperationProgress>? progress = null, bool savedCachesOnly = false,
+        IReadOnlyList<LordWorkspaceSession>? openSessions = null)
     {
+        var opened = OpenCaches(active, openSessions);
         if (!Directory.Exists(cacheRoot)) return new(0, 0, []);
         WorkspaceStorageService.CheckNoLinks(cacheRoot);
         long reclaimed = 0;
@@ -143,10 +150,10 @@ public sealed partial class LordWorkspaceSession
             try
             {
                 progress?.Report(new("检查并清理缓存", count));
-                if (string.Equals(System.IO.Path.GetFullPath(directory), active?.CacheDirectory, StringComparison.OrdinalIgnoreCase))
+                if (opened.TryGetValue(System.IO.Path.GetFullPath(directory), out var owner))
                 {
                     if (savedCachesOnly) continue;
-                    var collected = active!.CollectUnusedBlobs();
+                    var collected = owner.CollectUnusedBlobs();
                     reclaimed += collected.ReclaimedBytes;
                     count += collected.RemovedFiles;
                     protectedItems.AddRange(collected.Protected);

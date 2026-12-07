@@ -15,6 +15,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
     private readonly string dataRoot;
     private readonly string cacheRoot;
     private readonly LordWorkspaceSession? active;
+    private readonly IReadOnlyList<LordWorkspaceSession> openSessions;
     private readonly ListBox records;
     private readonly ListBox histories;
     private readonly ListBox historyFiles;
@@ -36,10 +37,13 @@ internal sealed partial class RecoveryWindow : EditorDialog
     private WorkspaceBackupInfo? backup;
     internal RecoveryRequest? Request { get; private set; }
 
-    internal RecoveryWindow(string dataRoot,string cacheRoot,LordWorkspaceSession? active) : base("Nephren 恢复中心",820)
+    internal RecoveryWindow(string dataRoot,string cacheRoot,LordWorkspaceSession? active) : this(dataRoot,cacheRoot,active,null) { }
+    internal RecoveryWindow(string dataRoot,string cacheRoot,LordWorkspaceSession? active,
+        IReadOnlyList<LordWorkspaceSession>? openSessions) : base("Nephren 恢复中心",820)
     {
         ShortcutReference.BindHelp(this, "recovery");
         this.dataRoot = dataRoot; this.cacheRoot = cacheRoot; this.active = active;
+        this.openSessions = openSessions ?? (active is null ? [] : [active]);
         ((Border)Content).Background = (System.Windows.Media.Brush)FindResource("Background");
         AddTitle("恢复中心");
         AddNote().Text = "选择记录恢复，或多选整理备份和启动提醒。";
@@ -151,7 +155,7 @@ internal sealed partial class RecoveryWindow : EditorDialog
         var inventory = OperationWindow.Run(this,"检查恢复资料",progress=>Task.Run(()=>
         {
             progress.Report(new("核对工作区记录与内容"));
-            var caches = LordWorkspaceSession.InspectRecoveries(cacheRoot,active);
+            var caches = LordWorkspaceSession.InspectRecoveries(cacheRoot,active,openSessions);
             progress.Report(new("核对历史和删除归档"));
             var versions = WorkspaceStorageService.InspectHistory(dataRoot);
             var trash = new LordDeployment(dataRoot).ArchivedCustomLords();
@@ -233,9 +237,11 @@ internal sealed partial class RecoveryWindow : EditorDialog
     {
         var selected=SelectedRecords();
         if (selected.Length != 1 || selected[0] is not { CanBackup: true } entry) throw new InvalidOperationException("请选择一份可备份的工作区；多选时请使用批量备份。");
-        if (entry.Active) active?.RetryStaging();
+        var owner = openSessions.FirstOrDefault(session => string.Equals(session.CacheDirectory,entry.Directory,StringComparison.OrdinalIgnoreCase));
+        if (entry.Active && owner is null) throw new IOException("活动工作区已变化，请刷新后重试。");
+        owner?.RetryStaging();
         OperationWindow.Run(this,"备份完整工作区",progress=>Task.Run(()=>
-        { if (entry.Active && active is not null) active.ExportBackup(path,progress); else LordWorkspaceSession.ExportRecoveryBackup(entry,path,progress); }));
+        { if (owner is not null) owner.ExportBackup(path,progress); else LordWorkspaceSession.ExportRecoveryBackup(entry,path,progress); }));
         status.Text = "备份已保存到 "+path;
     }
     private void RemoveSelected()

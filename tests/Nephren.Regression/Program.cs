@@ -30,6 +30,9 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Recovery04 all open owners protect snapshots and support complete backup and cleanup", Recovery04Checks.OpenOwners),
+    ("Recovery04 legacy formats migrate without source changes and roundtrip companion files", Recovery04Checks.LegacyFormats),
+    ("Recovery04 external new and renamed target occupation blocks overwrite", Recovery04Checks.TargetConflicts),
     ("Creation siege choices exclude tower engines and preserve legacy IDs", Creation04Checks.Siege),
     ("Creation editable copies preserve blueprint metadata and isolate source documents", Creation04Checks.Copies),
     ("Readonly sources reject edits and saving while explicit copies remain editable", ReadOnlyDocumentChecks.Sources),

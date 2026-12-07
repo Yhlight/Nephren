@@ -12,8 +12,8 @@ public partial class MainWindow
     private void UpdateProjectTabs()
     {
         var tabs = workbench.Sessions.Select(project => new ProjectTab(project.Id,
-            ProjectDisplayName(project) + (project.IsDirty ? " ●" : "") + (project.IsBusy ? " · 保存中" : "") + (project.CheckpointError is null ? "" : " · 草稿未备份"),
-            project.Workspace.Name + "\n" + project.Workspace.TargetDirectory + (project.CheckpointError is null ? "" : "\n草稿检查点未完成：" + project.CheckpointError),
+            ProjectDisplayName(project) + (project.IsDirty ? " ●" : "") + (project.IsBusy ? " · 保存中" : "") + (project.SourceChanged ? " · 外部已更改" : "") + (project.CheckpointError is null ? "" : " · 草稿未备份"),
+            project.Workspace.Name + "\n" + project.Workspace.TargetDirectory + (project.SourceChanged ? "\n原作品已在外部更改；当前草稿保留，可重新载入或克隆为新领主。" : "") + (project.CheckpointError is null ? "" : "\n草稿检查点未完成：" + project.CheckpointError),
             !creationActive && activePreview is null && ReferenceEquals(project, workbench.Active)))
             .Concat(templatePreviews.Select(preview => new ProjectTab(preview.Id, preview.Label + "〔只读〕", preview.Catalog.SourceKey, ReferenceEquals(preview, activePreview))))
             .Concat(creationOpen ? [new ProjectTab(creationId,"新建领主","创建工作副本",creationActive)] : Array.Empty<ProjectTab>()).ToArray();

@@ -80,7 +80,11 @@ internal static partial class DesktopRegression
         using var clipboard = new BlueprintClipboardScope { Text = CopyWall() };
         Call(editor, "BeginPaste"); var draft = Field(editor, "pasteDraft");
         MovePalette(editor, category, BlueprintToolDock.Floating); ReviewLayout(window);
-        Assert(ReferenceEquals(draft, Field(editor, "pasteDraft")), "Toolbar layout change resolved a pending paste draft.");
+        var movedDraft = Field(editor, "pasteDraft");
+        // Resizing the canvas may move the cell under the real pointer and update Target.
+        Assert(draft is not null && movedDraft is not null && Equals(Field(draft,"Fragment"),Field(movedDraft,"Fragment")) &&
+            Equals(Field(draft,"InsertIndex"),Field(movedDraft,"InsertIndex")) && doc.ToJson() == content,
+            "Toolbar layout change lost, applied or replaced the pending paste content.");
         var frame = PalettePart<Border>(editor, category, "Frame");
         Assert(frame.Parent == Field(editor, "FloatingToolPalettes"), "Floating panel is outside the canvas workspace.");
         var resize = PalettePart<Thumb>(editor, category, "Resize");
@@ -181,7 +185,10 @@ internal static partial class DesktopRegression
         const string category = "编辑";
         void Check(Window host, double dpi)
         {
-            VisualTreeHelper.SetRootDpi(host, new(dpi, dpi)); ReviewLayout(host);
+            VisualTreeHelper.SetRootDpi(host, new(dpi, dpi));
+            // SetRootDpi simulates scale without a native WM_DPICHANGED layout pass.
+            foreach (var element in ReviewVisuals(host).OfType<FrameworkElement>()) element.InvalidateMeasure();
+            ReviewLayout(host);
             Call(editor, "SetToolPalettePlacement", new BlueprintToolPalettePlacement(category, BlueprintToolDock.Floating, .2, .2, 160, 120));
             ReviewLayout(host);
             var frame = PalettePart<Border>(editor, category, "Frame");
@@ -201,7 +208,7 @@ internal static partial class DesktopRegression
             var position = frame.TranslatePoint(new(), workspace);
             Assert(position.X + frame.ActualWidth <= workspace.ActualWidth && position.Y + frame.ActualHeight <= workspace.ActualHeight - 33, "Resize escaped the canvas bounds.");
             Call(editor, "UpdateToolPaletteResize", pointer + new Vector(15, 10)); ReviewLayout(host);
-            Assert(PalettePreferences(editor).ToolPalettes!.Single().Width == 175, "Reversing the pointer after reaching a boundary leaves a stuck or oversized toolbar.");
+            Assert(PalettePreferences(editor).ToolPalettes!.Single().Width == 175, "Reversing the pointer after reaching a boundary leaves a stuck or oversized toolbar: " + PalettePreferences(editor).ToolPalettes!.Single().Width.ToString("R") + " DPI=" + dpi);
             corner.RaiseEvent(new DragCompletedEventArgs(15, 10, true));
             Assert(PalettePreferences(editor).ToolPalettes!.Single() == original, "Canceled corner resize did not restore size and position.");
             bottom.RaiseEvent(new DragStartedEventArgs(0, 0)); pointer = (Point)Field(editor, "paletteResizePointer")!;

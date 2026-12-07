@@ -6,7 +6,7 @@ namespace Nephren.Core;
 
 public sealed record WorkspaceRecoveryEntry(string Directory,string Name,DateTime UpdatedUtc,int Format,string Writer,
     string DataDirectory,int FileCount,int UndoCount,int RedoCount,bool HasDraft,bool Active,bool CanRestore,bool CanContinue,bool CanBackup,bool CanRemove,
-    string Status,string Fingerprint,IReadOnlyList<WorkspaceChange> Changes,bool Ignored = false)
+    string Status,string Fingerprint,IReadOnlyList<WorkspaceChange> Changes,bool Ignored = false,string? OriginalName = null,bool IsCustom = true)
 {
     public override string ToString() => $"{Name} · {UpdatedUtc.ToLocalTime():yyyy-MM-dd HH:mm} · {(Ignored ? "已忽略提醒 · " : "")}{Status}";
 }
@@ -92,8 +92,10 @@ public sealed partial class LordWorkspaceSession
             ? [new(original,value.Baseline),new(value.Name,value.Files)] : [new(value.Name,value.Files)];
     }
     private static bool RecoveryError(Exception error) => error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException or NullReferenceException;
-    public static IReadOnlyList<WorkspaceRecoveryEntry> InspectRecoveries(string cacheRoot,LordWorkspaceSession? active = null)
+    public static IReadOnlyList<WorkspaceRecoveryEntry> InspectRecoveries(string cacheRoot,LordWorkspaceSession? active = null,
+        IReadOnlyList<LordWorkspaceSession>? openSessions = null)
     {
+        var opened = OpenCaches(active, openSessions);
         if (!Directory.Exists(cacheRoot)) return [];
         WorkspaceStorageService.CheckNoLinks(cacheRoot);
         var result = new List<WorkspaceRecoveryEntry>();
@@ -101,7 +103,7 @@ public sealed partial class LordWorkspaceSession
         {
             string name = System.IO.Path.GetFileName(directory), fingerprint = "";
             int format = 0;
-            bool current = string.Equals(System.IO.Path.GetFullPath(directory),active?.CacheDirectory,StringComparison.OrdinalIgnoreCase);
+            bool current = opened.ContainsKey(System.IO.Path.GetFullPath(directory));
             try
             {
                 if (!Guid.TryParseExact(name,"N",out _)) throw new InvalidDataException("来源不明的目录，已保护。");
@@ -119,7 +121,7 @@ public sealed partial class LordWorkspaceSession
                 VerifyRecoveryBlocks(directory,checkpoint);
                 _ = SafeFiles(directory).ToArray();
                 bool consistent = true;
-                string status = current ? "当前作品" : checkpoint.Version < RecoveryFormatVersion ? "旧格式，可迁移（保留源记录）" : "可恢复";
+                string status = current ? "已打开作品" : checkpoint.Version < RecoveryFormatVersion ? "旧格式，可迁移（保留源记录）" : "可恢复";
                 try { _ = ValidateCache(directory,checkpoint); }
                 catch (Exception error) when (RecoveryError(error)) { consistent = false; status = "可恢复副本；原始资料需核对："+error.Message; }
                 var before = checkpoint.Baseline.ToDictionary(file=>file.Id);
@@ -134,7 +136,7 @@ public sealed partial class LordWorkspaceSession
                 int index = checkpoint.Version == RecoveryFormatVersion ? checkpoint.Revision : states.Length - 1;
                 result.Add(new(directory,checkpoint.Name,File.GetLastWriteTimeUtc(System.IO.Path.Combine(directory,"workspace.json")),checkpoint.Version,
                     checkpoint.WriterVersion ?? "旧版（未记录版本）",checkpoint.DataDirectory,checkpoint.Files.Length,index,states.Length-index-1,checkpoint.PendingState.Length>0,current,
-                    !current,consistent && !current,true,consistent && !current,status,fingerprint,changes));
+                    !current,consistent && !current,true,consistent && !current,status,fingerprint,changes,OriginalName:checkpoint.OriginalName,IsCustom:checkpoint.IsCustom));
             }
             catch (Exception error) when (RecoveryError(error))
             { result.Add(new(directory,name,Directory.GetLastWriteTimeUtc(directory),format,"未知","",0,0,0,false,current,false,false,false,false,"已保护："+error.Message,fingerprint,[])); }

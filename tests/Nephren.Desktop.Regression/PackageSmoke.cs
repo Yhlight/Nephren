@@ -20,7 +20,7 @@ internal static partial class PackageSmoke
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard", "creation"];
+        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard", "creation", "multi-recovery"];
         if (repeat is < 1 or > 100 || scenarioFilter is not null && !scenarios.Any(value => (value ?? "startup") == scenarioFilter)) throw new ArgumentException("Invalid package scenario or repeat count.");
         if (failStage is not null and not ("window-ready" or "library-ready" or "input" or "blueprint-open")) throw new ArgumentException("Invalid evidence self-test stage.");
         evidenceDirectory ??= Path.Combine(Path.GetTempPath(), "nephren-smoke-evidence-" + Guid.NewGuid().ToString("N"));
@@ -29,7 +29,7 @@ internal static partial class PackageSmoke
             using var evidence = new SmokeEvidence(evidenceDirectory, scenario ?? "startup", iteration, failStage);
             activeEvidence = evidence;
             evidence.Stage("fixture", new { previousDpiAwareness = dpiContext.PreviousAwareness, dpiAwareness = GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) });
-            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" or "creation" ? null : scenario;
+            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" or "creation" or "multi-recovery" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -50,13 +50,14 @@ internal static partial class PackageSmoke
                     libraryData=Directory.GetFiles(data,"*",SearchOption.AllDirectories).ToDictionary(path=>path,Hash);
                     File.WriteAllText(settings,JsonSerializer.Serialize(new { WorkOffline=true,DataDirectory=data,LibraryOrders=new Dictionary<string,string[]> { [data]=["custom:Beta","custom:Alpha"] } }));
                 }
-                if(scenario == "ignored-recovery")
+                if(scenario is "ignored-recovery" or "multi-recovery")
                 {
                     string cache=Path.Combine(root,"workspaces");
                     for(int index=0;index<2;index++)
                     {
                         using var draft=LordWorkspaceSession.Create(data,"Ignored "+index,LordDocument.Load(Path.Combine(directory,"samples","IndustryDemo.lordjson")),CastleDocument.New(),cacheRoot:cache);
-                        draft.SetPendingState("unsubmitted input");
+                        if(scenario == "ignored-recovery") draft.SetPendingState("unsubmitted input");
+                        else draft.PutFile("lord/notes.txt",System.Text.Encoding.UTF8.GetBytes("draft "+index));
                     }
                     var ignored=LordWorkspaceSession.SetRecoveryReminders(LordWorkspaceSession.InspectRecoveries(cache),cache,true);
                     if(ignored.Succeeded != 2) throw new IOException("Cannot prepare ignored recovery startup fixture.");
@@ -78,6 +79,7 @@ internal static partial class PackageSmoke
                 evidence.Stage("window-ready");
                 if(scenario is "library" or "library-keyboard") CheckLibrary(process,window,firstLibraryBlueprint!, scenario == "library-keyboard");
                 if(scenario == "creation") CheckCreation(process,window);
+                if(scenario == "multi-recovery") CheckMultipleRecovery(process,window);
                 if (scenario is "support" or "recovery" or "configuration")
                 {
                     var rootElement = AutomationElement.FromHandle(window);
@@ -89,6 +91,11 @@ internal static partial class PackageSmoke
                     if (!PostMessage(help,0x0010,0,0)) throw new IOException("Cannot close packaged help.");
                 }
                 if (!PostMessage(window, 0x0010, 0, 0)) throw new IOException("Cannot close packaged Nephren.");
+                if(scenario == "multi-recovery")
+                {
+                    nint confirm=WaitForNamedWindow(process,"未保存的作品");
+                    if(!PostMessage(confirm,0x0111,7,0)) throw new IOException("Cannot discard packaged recovery fixture copies.");
+                }
                 if (!process.WaitForExit(10_000)) throw new TimeoutException("Packaged Nephren did not close cleanly.");
                 if (process.ExitCode != 0) throw new IOException($"Packaged Nephren exited with code {process.ExitCode}.");
                 if (samplePath is not null && Hash(samplePath) != originalHash)
@@ -122,6 +129,71 @@ internal static partial class PackageSmoke
                     Directory.Delete(root, recursive: true);
             }
         }
+    }
+
+    private static nint WaitForNamedWindow(Process process,string name)
+    {
+        var timer=Stopwatch.StartNew();
+        while(timer.Elapsed<TimeSpan.FromSeconds(15))
+        {
+            nint found=0;
+            EnumWindows((handle,_)=>
+            {
+                GetWindowThreadProcessId(handle,out uint owner);
+                if(owner==process.Id)
+                {
+                    var title=new StringBuilder(512); GetWindowText(handle,title,title.Capacity);
+                    if(title.ToString()==name) found=handle;
+                }
+                return found==0;
+            },0);
+            if(found!=0) return found;
+            if(process.HasExited) throw new IOException("Packaged process exited while waiting for "+name);
+            Thread.Sleep(100);
+        }
+        throw new TimeoutException("Packaged dialog did not open: "+name);
+    }
+    private static void CheckMultipleRecovery(Process process,nint window)
+    {
+        for(int index=0;index<2;index++)
+        {
+            var main=AutomationElement.FromHandle(window);
+            var open=main.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"RecoveryCenterButton"))!;
+            ((InvokePattern)open.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            nint handle=WaitForPublicDialog(process,"Nephren 恢复中心","导入备份");
+            var timer=Stopwatch.StartNew(); bool restored=false;
+            while(timer.Elapsed<TimeSpan.FromSeconds(15))
+            {
+                var center=AutomationElement.FromHandle(handle);
+                var list=center.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"工作区恢复记录"));
+                var item=list?.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem))
+                    .Cast<AutomationElement>().FirstOrDefault(row=>row.Current.Name.StartsWith("Ignored "+index+" ·"));
+                if(item is not null)
+                {
+                    ((SelectionItemPattern)item.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+                    var name=center.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"恢复副本名称"))!;
+                    ((ValuePattern)name.GetCurrentPattern(ValuePattern.Pattern)).SetValue("Restored "+index);
+                    var restore=center.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),new PropertyCondition(AutomationElement.NameProperty,"恢复所选记录")))!;
+                    if(restore.Current.IsEnabled) { ((InvokePattern)restore.GetCurrentPattern(InvokePattern.Pattern)).Invoke(); restored=true; break; }
+                }
+                Thread.Sleep(100);
+            }
+            if(!restored) throw new TimeoutException("Packaged recovery record was not selectable.");
+            timer.Restart(); bool ready=false;
+            while(timer.Elapsed<TimeSpan.FromSeconds(20))
+            {
+                main=AutomationElement.FromHandle(window);
+                if(main.Current.IsEnabled)
+                {
+                    var titles=main.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)).Cast<AutomationElement>().Select(button=>button.Current.Name).ToArray();
+                    if(Enumerable.Range(0,index+1).All(number=>titles.Any(title=>title.StartsWith("Restored "+number)))) { ready=true; break; }
+                }
+                if(process.HasExited) throw new IOException("Packaged process exited during multi-work recovery.");
+                Thread.Sleep(100);
+            }
+            if(!ready) throw new TimeoutException("Packaged multi-work recovery did not retain all prior tabs.");
+        }
+        activeEvidence?.Stage("multiple-workspaces-recovered",new { opened=2,implicitPublication=false });
     }
 
     private static void CheckCreation(Process process,nint window)

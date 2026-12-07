@@ -72,8 +72,10 @@ public sealed partial class LordWorkspaceSession
         }
         return new(succeeded,skipped,errors,[]);
     }
-    public static RecoveryBatchResult BackupRecoveries(IReadOnlyList<WorkspaceRecoveryEntry> entries,string outputDirectory,LordWorkspaceSession? active=null,IProgress<WorkspaceOperationProgress>? progress=null)
+    public static RecoveryBatchResult BackupRecoveries(IReadOnlyList<WorkspaceRecoveryEntry> entries,string outputDirectory,LordWorkspaceSession? active=null,IProgress<WorkspaceOperationProgress>? progress=null,
+        IReadOnlyList<LordWorkspaceSession>? openSessions=null)
     {
+        var opened=OpenCaches(active,openSessions);
         string parent=System.IO.Path.GetFullPath(outputDirectory);
         WorkspaceStorageService.CheckNoLinks(parent);
         foreach(var entry in entries)
@@ -91,8 +93,8 @@ public sealed partial class LordWorkspaceSession
                 if(File.Exists(path)) throw new IOException("备份文件已存在，停止覆盖。");
                 if(entry.Active)
                 {
-                    if(active is null || !string.Equals(active.CacheDirectory,entry.Directory,StringComparison.OrdinalIgnoreCase)) throw new IOException("活动工作区已变化。");
-                    active.ExportBackup(path,progress);
+                    if(!opened.TryGetValue(System.IO.Path.GetFullPath(entry.Directory),out var owner)) throw new IOException("活动工作区已变化。");
+                    owner.ExportBackup(path,progress);
                 }
                 else ExportRecoveryBackup(entry,path,progress);
                 outputs.Add(path);

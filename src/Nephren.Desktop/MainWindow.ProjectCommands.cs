@@ -51,12 +51,18 @@ public partial class MainWindow
                 if (ReferenceEquals(workbench.Active, project)) { RebindWorkspace(); RestoreProjectView(); RememberWorkspaceSelection(); }
                 SaveSettings(configuredGamePath, deployment.DataDirectory, artworkBindings, ffmpegPath, workOffline);
                 RefreshLibrary();
+                project.SourceChanged = false;
+                UpdateProjectTabs();
                 Status.Text = "已保存作品 · " + project.Workspace.Name;
                 Status.ToolTip = project.Workspace.TargetDirectory;
             });
             return true;
         }
-        catch (Exception error) { log.Fail(error); throw; }
+        catch (Exception error)
+        {
+            project.SourceChanged = WorkspaceCommitService.HasExternalChanges(project.Workspace);
+            log.Fail(error); throw;
+        }
         finally
         {
             await Dispatcher.InvokeAsync(() => { project.IsBusy = false; UpdateState(); });

@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Nephren.Core;
 
 public sealed record WorkspaceBackupInfo(string Name,string DataDirectory,DateTime CreatedUtc,string Writer,int SourceFormat,
-    int FileCount,int UndoCount,int RedoCount,bool HasDraft,int ExtraCount,long ContentBytes,string Fingerprint);
+    int FileCount,int UndoCount,int RedoCount,bool HasDraft,int ExtraCount,long ContentBytes,string Fingerprint,string? OriginalName = null,bool IsCustom = true);
 
 public sealed partial class LordWorkspaceSession
 {
@@ -162,7 +162,7 @@ public sealed partial class LordWorkspaceSession
         }
         var record = manifest.Workspace;
         return new(record.Name,record.DataDirectory,manifest.CreatedUtc,manifest.Writer,manifest.SourceFormat,record.Files.Length,record.Revision,
-            record.History!.Length-record.Revision-1,record.PendingState.Length>0,record.Extras?.Length ?? 0,manifest.Blocks.Sum(block=>block.Length),fingerprint);
+            record.History!.Length-record.Revision-1,record.PendingState.Length>0,record.Extras?.Length ?? 0,manifest.Blocks.Sum(block=>block.Length),fingerprint,record.OriginalName,record.IsCustom);
     }
     public static LordWorkspaceSession RestoreBackup(string path,string expectedFingerprint,string dataDirectory,string name,bool continueOriginal = false,
         string? cacheRoot = null,IProgress<WorkspaceOperationProgress>? progress = null)

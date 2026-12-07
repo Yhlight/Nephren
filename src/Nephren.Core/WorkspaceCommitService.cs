@@ -161,7 +161,17 @@ public sealed class WorkspaceCommitService
 
     public static bool HasExternalChanges(LordWorkspaceSession session)
     {
-        try { CheckBaseline(session); return false; }
+        try
+        {
+            CheckBaseline(session);
+            if (session.OriginalName is null || !session.Name.Equals(session.OriginalName,StringComparison.OrdinalIgnoreCase))
+            {
+                string media = new LordDeployment(session.DataDirectory).MediaDirectory(session.Name);
+                return Directory.Exists(session.TargetDirectory) || File.Exists(session.TargetDirectory) ||
+                    session.IsCustom && (Directory.Exists(media) || File.Exists(media));
+            }
+            return false;
+        }
         catch (IOException) { return true; }
     }
 

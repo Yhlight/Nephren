@@ -5,7 +5,7 @@ using Nephren.Core;
 namespace Nephren.Desktop.Workspaces;
 
 public enum WorkspacePage { Overview, Behavior, Castle, Assets }
-public sealed record WorkspaceDraft(Dictionary<string, string> Editors, Guid? Lord, Guid? Castle);
+public sealed record WorkspaceDraft(Dictionary<string, string> Editors, Guid? Lord, Guid? Castle, WorkspacePage? Page = null);
 public sealed record WorkspaceRelated(string Label, string Path, Guid? FileId);
 public sealed record WorkspaceDiagnostic(string Message, string Location, string Path, Guid? FileId, string? FilePath,
     DocumentSeverity Severity, IReadOnlyList<WorkspaceRelated>? Related = null);
@@ -33,13 +33,14 @@ public sealed class ProjectEditorState
 
 public sealed class ProjectEditSession : IDisposable
 {
-    // Keep the existing version-3 desktop checkpoint shape. Layout is not game content.
+    // Optional UI fields stay inside PendingState; the outer recovery format remains version 3.
     public LordWorkspaceSession Workspace { get; }
     public WorkspaceWorkflow Workflow { get; }
     public ProjectEditorState Editors { get; } = new();
     public Guid Id => Workspace.Id;
     public bool IsBusy { get; internal set; }
     public string? CheckpointError { get; internal set; }
+    public bool SourceChanged { get; internal set; }
     public bool IsDirty => Workspace.IsDirty || Editors.Drafts.Count > 0 || Editors.HasPendingInput;
 
     public ProjectEditSession(LordWorkspaceSession workspace, WorkspaceCommitService? commitService = null)
@@ -51,6 +52,7 @@ public sealed class ProjectEditSession : IDisposable
             foreach (var pair in draft.Editors) Editors.Drafts[pair.Key] = pair.Value;
             Editors.Lord = draft.Lord;
             Editors.Castle = draft.Castle;
+            if (draft.Page is { } page && Enum.IsDefined(page)) Editors.Page = page;
         }
     }
 
@@ -60,7 +62,7 @@ public sealed class ProjectEditSession : IDisposable
         {
             if (CheckpointError is not null) Workspace.RetryStaging();
             Workspace.SetPendingState(Editors.Drafts.Count == 0 ? "" :
-                JsonSerializer.Serialize(new WorkspaceDraft(Editors.Drafts, Editors.Lord, Editors.Castle)));
+                JsonSerializer.Serialize(new WorkspaceDraft(Editors.Drafts, Editors.Lord, Editors.Castle, Editors.Page)));
             CheckpointError = null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -68,14 +70,23 @@ public sealed class ProjectEditSession : IDisposable
     }
 
     public bool Matches(string directory) => SameDirectory(directory, Workspace.Owner.Directory) ||
-        SameDirectory(directory, Workspace.TargetDirectory) ||
-        Workspace.OriginalName is { } original && SameDirectory(directory,
-            new LordDeployment(Workspace.DataDirectory).Destination(original, Workspace.IsCustom));
+        SaveDirectories.Any(path => SameDirectory(directory, path));
+    internal IEnumerable<string> SaveDirectories => new[] { Workspace.TargetDirectory }.Concat(Workspace.OriginalName is { } original
+        ? [new LordDeployment(Workspace.DataDirectory).Destination(original, Workspace.IsCustom)] : []);
 
     internal static bool SameDirectory(string first, string second) => string.Equals(
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(first)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(second)),
         StringComparison.OrdinalIgnoreCase);
-    public void Dispose() => Workspace.Dispose();
+    public void Dispose()
+    {
+        // A staging failure must leave the entire session available for retry.
+        try { Workspace.Dispose(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        { CheckpointError = error.Message; throw; }
+        Editors.Drafts.Clear(); Editors.CastleSessions.Clear(); Editors.Comparisons.Clear();
+        Editors.LordViews.Clear(); Editors.CastleViews.Clear(); Editors.Diagnostics.Clear();
+        Editors.OwnerView = null; Editors.Industry = null; Editors.HasPendingInput = false;
+    }
 }
 
 /// <summary>Opening, activation and closing have separate lifetimes. Activation never disposes a work.</summary>
@@ -94,8 +105,9 @@ public sealed class WorkbenchSessionManager(WorkspaceCommitService? commitServic
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (sessions.FirstOrDefault(item => ReferenceEquals(item.Workspace, workspace)) is { } same) return same;
-        if (Find(workspace.TargetDirectory) is not null) throw new InvalidOperationException("此保存目标已在另一个作品中打开，请切换到已有作品。");
         var project = new ProjectEditSession(workspace, commitService);
+        if (project.SaveDirectories.Any(path => Find(path) is not null))
+            throw new InvalidOperationException("此保存目标或原始目录已在另一个作品中打开，请切换到已有作品，或恢复为新作品。");
         sessions.Add(project);
         return project;
     }
@@ -107,9 +119,10 @@ public sealed class WorkbenchSessionManager(WorkspaceCommitService? commitServic
     public void Close(ProjectEditSession project)
     {
         if (project.IsBusy) throw new InvalidOperationException("请等待此作品保存完成。");
-        if (!sessions.Remove(project)) return;
-        if (ReferenceEquals(Active, project)) Active = null;
+        if (!sessions.Contains(project)) return;
         project.Dispose();
+        sessions.Remove(project);
+        if (ReferenceEquals(Active, project)) Active = null;
     }
     public string? RenameProblem(ProjectEditSession project, string name)
     {
@@ -125,8 +138,7 @@ public sealed class WorkbenchSessionManager(WorkspaceCommitService? commitServic
     public void Clear()
     {
         if (sessions.Any(project => project.IsBusy)) throw new InvalidOperationException("请等待作品保存完成。");
-        foreach (var project in sessions) project.Dispose();
-        sessions.Clear(); Active = null;
+        foreach (var project in sessions.ToArray()) Close(project);
     }
     public void Dispose()
     {

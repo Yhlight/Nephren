@@ -10,6 +10,7 @@ internal sealed class StorageWindow : EditorDialog
     private readonly string dataRoot;
     private readonly string cacheRoot;
     private readonly LordWorkspaceSession? workspace;
+    private readonly IReadOnlyList<LordWorkspaceSession> openSessions;
     private readonly WorkspaceStorageService storage = new();
     private readonly TextBlock summary;
     private readonly TextBlock status;
@@ -19,11 +20,14 @@ internal sealed class StorageWindow : EditorDialog
     private readonly Button optimize;
     private WorkspaceHistoryUsage? historyUsage;
 
-    internal StorageWindow(string dataRoot, string cacheRoot, LordWorkspaceSession? workspace) : base("存储空间", 740)
+    internal StorageWindow(string dataRoot, string cacheRoot, LordWorkspaceSession? workspace) : this(dataRoot,cacheRoot,workspace,null) { }
+    internal StorageWindow(string dataRoot, string cacheRoot, LordWorkspaceSession? workspace,
+        IReadOnlyList<LordWorkspaceSession>? openSessions) : base("存储空间", 740)
     {
         this.dataRoot = dataRoot;
         this.cacheRoot = cacheRoot;
         this.workspace = workspace;
+        this.openSessions = openSessions ?? (workspace is null ? [] : [workspace]);
         AddTitle("存储空间");
         AddNote().Text = "查看空间占用，清理缓存或管理历史版本。";
         summary = AddNote();
@@ -81,7 +85,7 @@ internal sealed class StorageWindow : EditorDialog
         var usage = OperationWindow.Run(this, "统计存储空间", progress => Task.Run(() =>
         {
             progress.Report(new("核对缓存与历史引用"));
-            var caches = LordWorkspaceSession.InspectCaches(cacheRoot, workspace);
+            var caches = LordWorkspaceSession.InspectCaches(cacheRoot, workspace, openSessions);
             var history = WorkspaceStorageService.InspectHistory(dataRoot);
             var retained = new List<string>();
             foreach (string name in new[] { ".nephren-trash", ".nephren-backups", ".nephren-pending", ".nephren-workspace-pending" })
@@ -122,7 +126,7 @@ internal sealed class StorageWindow : EditorDialog
     {
         var result = OperationWindow.Run(this, "清理无用缓存", progress => Task.Run(() =>
         {
-            var cache = LordWorkspaceSession.CleanCaches(cacheRoot, workspace, progress);
+            var cache = LordWorkspaceSession.CleanCaches(cacheRoot, workspace, progress, openSessions: openSessions);
             var history = storage.CleanHistoryBlocks(dataRoot);
             return new StorageCleanupResult(cache.ReclaimedBytes + history.ReclaimedBytes, cache.RemovedFiles + history.RemovedFiles, cache.Protected.Concat(history.Protected).ToArray());
         }));

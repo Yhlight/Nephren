@@ -78,6 +78,8 @@ public partial class MainWindow
     {
         draftTimer?.Stop();
         StoreEditorDrafts();
+        foreach (var project in workbench.Sessions.Where(project => !ReferenceEquals(project, workbench.Active)))
+            CaptureProjectDrafts(project);
     }
 
     private bool ConfirmWorkspaceLeave()
@@ -107,6 +109,7 @@ public partial class MainWindow
 
     private void ActivateProject(ProjectEditSession project, WorkspacePage? requestedPage = null)
     {
+        CheckProjectSource(project);
         HideCreation();
         ExitTemplatePreview();
         if (ReferenceEquals(workbench.Active, project))
@@ -142,8 +145,11 @@ public partial class MainWindow
     private void CaptureActiveProject()
     {
         if (workbench.Active is not { } project) return;
-        editorState.Page = CurrentPage;
-        CaptureProjectView();
+        if (activePreview is null && !creationActive)
+        {
+            editorState.Page = CurrentPage;
+            CaptureProjectView();
+        }
         try { StoreEditorDrafts(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         { project.CheckpointError = error.Message; DiagnosticLog.Error("保存作品草稿检查点", error); }
@@ -273,7 +279,8 @@ public partial class MainWindow
 
     private void RefreshWorkspaceLibrary()
     {
-        if (workspace is { IsNew: false, OriginalName: { } original } && WorkspaceCommitService.HasExternalChanges(workspace))
+        foreach (var project in workbench.Sessions.Where(project => !project.IsBusy)) CheckProjectSource(project);
+        if (workspace is { IsNew: false, OriginalName: { } original } && workbench.Active!.SourceChanged)
         {
             StoreEditorDrafts();
             if (workspace.IsDirty)
@@ -286,7 +293,18 @@ public partial class MainWindow
             var source = new LordDeployment(workspace.DataDirectory);
             ReplaceActiveWorkspace(LordWorkspaceSession.Open(workspace.DataDirectory, new(original, workspace.IsCustom, source.Destination(original, workspace.IsCustom)), WorkspaceCacheRoot));
         }
-        else RefreshLibrary();
+        else
+        {
+            RefreshLibrary();
+            var changed = workbench.Sessions.Where(project => project.SourceChanged).Select(project => project.Workspace.Name).ToArray();
+            if (changed.Length > 0) Status.Text = "原作品已在外部更改，工作副本保留：" + string.Join("、", changed);
+        }
+    }
+
+    private void CheckProjectSource(ProjectEditSession project)
+    {
+        if (project.IsBusy) return;
+        project.SourceChanged = WorkspaceCommitService.HasExternalChanges(project.Workspace);
     }
 
     private bool PrepareWorkspaceSnapshot() => workspace is null || Workflow.Prepare(WorkspaceEditors);
@@ -323,10 +341,12 @@ public partial class MainWindow
     private void ReleaseWorkspace()
     {
         if (workspace is null) return;
-        if (ReferenceEquals(detachedProject, workbench.Active)) blueprintWindow?.Close();
-        workspace.Changed -= WorkspaceChanged;
-        workspace.Reloaded -= WorkspaceReloaded;
-        workbench.Close(workbench.Active!);
+        var previous = workspace;
+        var project = workbench.Active!;
+        if (ReferenceEquals(detachedProject, project)) blueprintWindow?.Close();
+        workbench.Close(project);
+        previous.Changed -= WorkspaceChanged;
+        previous.Reloaded -= WorkspaceReloaded;
         bindingWorkspace = true;
         try { SetLord(null, null, activate: false); SetCastle(null, activate: false); LordPane.ResetProfile(); }
         finally { bindingWorkspace = false; }
