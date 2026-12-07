@@ -171,7 +171,7 @@ internal static partial class PackageSmoke
                 if(item is not null)
                 {
                     ((SelectionItemPattern)item.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-                    var name=center.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"恢复副本名称"))!;
+                    var name=center.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.NameProperty,"恢复副本名称")))!;
                     ((ValuePattern)name.GetCurrentPattern(ValuePattern.Pattern)).SetValue("Restored "+index);
                     var restore=center.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),new PropertyCondition(AutomationElement.NameProperty,"恢复所选记录")))!;
                     if(restore.Current.IsEnabled) { ((InvokePattern)restore.GetCurrentPattern(InvokePattern.Pattern)).Invoke(); restored=true; break; }
