@@ -140,6 +140,7 @@ public sealed class ConfigurationStore
     }
     public ConfigurationState Save(ConfigurationState state,JsonObject updates)
     {
+        using var timing=WorkflowTrace.Step("configuration-save");
         if(!state.CanWrite || state.Values is null) throw new IOException("配置处于保护状态，请先从配置备份与恢复中处理。" );
         var values=state.Values.DeepClone().AsObject();
         foreach(var (key,value) in updates) values[key]=value?.DeepClone();

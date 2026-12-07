@@ -17,7 +17,7 @@ internal static class LordOptionGroups
         {
             "lord_hps_percent" or "lord_power_display_level" => "实力与生命值",
             "use_improved_sieging" => "攻城行为",
-            "opponent_type_for_speech" => "语音来源",
+            "opponent_type_for_speech" => "行为语音身份",
             _ => Profile
         },
         "经济与市场" => field.Id switch

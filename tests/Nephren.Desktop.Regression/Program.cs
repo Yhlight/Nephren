@@ -66,6 +66,10 @@ internal static partial class DesktopRegression
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
                  { ("Documents06 standalone tabs isolate invalid buffers saves duplicates and closing",Documents06Isolation),
+                   ("Media09 originals audition without copying and reuse one or missing events with one undo and explicit save",Media09Reuse),
+                   ("Media09 voice source view and staged writes stay with the owning work",Media09Ownership),
+                   ("Media09 failed original decoding stays atomic and retry restores availability",Media09Failure),
+                   ("Media09 speech cards and original controls fit wide compact and scaled workspaces",Media09Layout),
                    ("Lifecycle08 creation failure and racing target retain leases and unrelated drafts",Lifecycle08Creation),
                    ("Lifecycle08 recovery decisions preserve unreadable evidence without installing or activating",Lifecycle08Recovery),
                    ("Lifecycle08 partial resume isolates rejected raw input and releases its lease unchanged",Lifecycle08Resume),

@@ -9,7 +9,7 @@ public sealed record WorkspaceDraft(Dictionary<string, string> Editors, Guid? Lo
 public sealed record WorkspaceRelated(string Label, string Path, Guid? FileId);
 public sealed record WorkspaceDiagnostic(string Message, string Location, string Path, Guid? FileId, string? FilePath,
     DocumentSeverity Severity, IReadOnlyList<WorkspaceRelated>? Related = null);
-public sealed record LordViewState(string? Category, string Search, bool OnlyChanged, bool ShowHelp, double Scroll);
+public sealed record LordViewState(string? Category, string Search, bool OnlyChanged, bool ShowHelp, double Scroll,int? VoiceLord=null);
 public sealed record CastleViewState(int Step, int Preview, int Insertion, int[] Steps, int[] Markers,
     Dictionary<int, int[]> PartialCells, double Zoom, double CenterX, double CenterY, bool Future, bool ShowMarkers);
 

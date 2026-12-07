@@ -49,6 +49,7 @@ public sealed class DocumentSessionStore : IDisposable
     }
     public void Write(GameDocument document,string pending="")
     {
+        using var timing=WorkflowTrace.Step("document-checkpoint");
         ObjectDisposedException.ThrowIf(disposed,this);
         if(document.IsReadOnly) throw new InvalidDataException("只读资料不建立独立编辑缓存。");
         live=[];

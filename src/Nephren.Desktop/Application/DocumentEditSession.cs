@@ -103,6 +103,7 @@ public sealed class DocumentWorkflow(DocumentEditSession session)
 {
     public bool Prepare(IDocumentEditors editors)
     {
+        using var timing=WorkflowTrace.Step("prepare-document",session.Id);
         editors.Capture();
         session.Preparing=true;
         try
@@ -115,6 +116,7 @@ public sealed class DocumentWorkflow(DocumentEditSession session)
     }
     public async Task SavePreparedAsync(string path,Func<GameDocument,string,Task> save)
     {
+        using var timing=WorkflowTrace.Step("write-document",session.Id);
         await save(session.Document,path);
         session.SourceChanged=false; session.Checkpoint();
     }

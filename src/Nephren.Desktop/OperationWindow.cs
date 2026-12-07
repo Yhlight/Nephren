@@ -20,6 +20,7 @@ internal sealed class OperationWindow : EditorDialog
 
     internal static T Run<T>(Window? owner, string title, Func<IProgress<WorkspaceOperationProgress>, Task<T>> action)
     {
+        using var timing=WorkflowTrace.Step("operation-window");
         if (IsBusy) throw new InvalidOperationException("请等待当前操作完成。");
         foreach (var main in Application.Current.Windows.OfType<MainWindow>()) main.CheckpointBeforeOperation();
         using var log = new DiagnosticLog.Scope(title);

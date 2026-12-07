@@ -78,6 +78,7 @@ public partial class LordEditor : UserControl
     }
 
     internal void ConfigureVoiceConverter(string? path) => MediaPane.SetConverter(path);
+    internal void ConfigureOriginalSpeech(OriginalSpeechLibrary? library)=>MediaPane.SetOriginalLibrary(library);
 
     internal void SetDefaultTemplateAvailable(bool available) =>
         EmptyDefault.Visibility = EditorDefault.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
@@ -150,10 +151,13 @@ public partial class LordEditor : UserControl
 
     internal void SetLordProfile(LordProfile? value)
     {
+        bool newMediaOwner=profile?.Media?.Workspace?.Id!=value?.Media?.Workspace?.Id;
         if (profile?.Media != value?.Media || titles?.ReadError is not null)
             titles = value?.Media is { } media ? new LordTitles(media) : null;
         profile = value;
         MediaPane.SetSource(value?.Media);
+        if(newMediaOwner && value?.Media is not null)
+            MediaPane.SelectOriginal(document?.Value("opponent_type_for_speech") ?? document?.Value("opponent_type"));
         if (titles is not null)
             foreach (var slot in titles.Slots)
             {
@@ -319,6 +323,9 @@ public partial class LordEditor : UserControl
             var input = CreateInput(field, null, field.Label);
             AddValueRow(region, label, input, field, null);
             AddFieldDescription(region, field);
+            if(field.Id=="opponent_type_for_speech")
+                region.Children.Add(new TextBlock { Text=profile?.IsCustom==true ? "复用录音请使用下方的“复用游戏原版语音”。此字段只保留行为文件中的身份值。" : "此字段只保留行为文件中的身份值；复用原版录音需打开自定义领主作品。",
+                    Style=(Style)FindResource("MutedLabel"),Margin=new Thickness(0,5,0,0) });
             return region;
         }
 

@@ -23,11 +23,13 @@ public partial class MainWindow
     }
     private async Task<bool> SaveProjectAsync(ProjectEditSession project)
     {
+        using var timing=WorkflowTrace.Step("save-project",project.Id);
         Dispatcher.VerifyAccess();
         if (!workbench.Sessions.Contains(project)) throw new InvalidOperationException("作品已经关闭。");
         if (project.IsBusy || OperationWindow.IsBusy) throw new InvalidOperationException("请等待当前保存完成。");
         if (ReferenceEquals(workbench.Active, project)) CaptureActiveProject();
-        if (!project.Workflow.Prepare(new EditorBridge(this, project))) return false;
+        using(WorkflowTrace.Step("prepare-project",project.Id))
+            if (!project.Workflow.Prepare(new EditorBridge(this, project))) return false;
         project.IsBusy = true;
         if (ReferenceEquals(workbench.Active, project)) LordPane.StopMediaPreview();
         string previousLibraryKey = LibraryKey(project.Workspace);
@@ -39,11 +41,13 @@ public partial class MainWindow
             try
             {
                 // Enter Core on the owning Dispatcher so its completion events also return there.
-                await Dispatcher.InvokeAsync(() => project.Workflow.SavePreparedAsync(new ProjectProgress(this, project))).Task.Unwrap();
+                using(WorkflowTrace.Step("commit-project",project.Id))
+                    await Dispatcher.InvokeAsync(() => project.Workflow.SavePreparedAsync(new ProjectProgress(this, project))).Task.Unwrap();
             }
             finally { workbench.WriteGate.Release(); }
             await Dispatcher.InvokeAsync(() =>
             {
+                using var refreshTiming=WorkflowTrace.Step("saved-project-refresh",project.Id);
                 RenameLibraryOrder(previousLibraryKey, LibraryKey(project.Workspace));
                 foreach (var file in project.Workspace.Snapshot.Files.Where(file => file.Path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase)))
                     if (!project.Editors.Comparisons.TryGetValue(file.Id, out var state) || !state.Custom)

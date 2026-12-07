@@ -150,6 +150,7 @@ public partial class MainWindow : Window
         castleArtwork = gamePath is null ? null : new CastleArtwork(gamePath);
         SetCastleArtwork(castleArtwork);
         AssetsPane.SetCatalog(gameAssets);
+        LordPane.ConfigureOriginalSpeech(gamePath is null ? null : new OriginalSpeechLibrary(gamePath));
         AssetsPane.SetBindings(artworkBindings);
     }
 
@@ -200,6 +201,7 @@ public partial class MainWindow : Window
 
     private void RefreshLibrary()
     {
+        using var timing=WorkflowTrace.Step("library-refresh");
         var locals = deployment.Installed();
         var extensions = locals.Where(local => !local.IsCustom).ToLookup(local => local.Name, StringComparer.OrdinalIgnoreCase);
         library = GameLibrary.LordsInSelectionOrder

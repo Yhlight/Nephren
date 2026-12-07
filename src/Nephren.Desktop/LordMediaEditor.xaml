@@ -6,12 +6,18 @@
             <Border Padding="9,7" Margin="0,0,0,6" CornerRadius="5"
                     BorderBrush="{StaticResource Border}" BorderThickness="1">
                 <StackPanel>
-                    <DockPanel>
-                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" MaxWidth="280">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource CodeLabel}" ToolTip="{Binding Path}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Help}" Style="{StaticResource MutedLabel}" Margin="0,4,0,0" />
+                    <WrapPanel Margin="-5,7,0,1">
                             <Button Content="{Binding AssignLabel}" Click="AssignClick" Margin="5,0,0,3"
                                     AutomationProperties.Name="{Binding AssignHelp}" ToolTip="{Binding AssignHelp}" />
+                            <Button Content="复用原版" Click="ReuseOriginalClick" Margin="5,0,0,3" Visibility="{Binding AudioVisibility}"
+                                    IsEnabled="{Binding HasOriginal}" ToolTip="{Binding OriginalHelp}"/>
                             <Button Content="{Binding PreviewLabel}" Click="PreviewClick" Margin="5,0,0,3"
-                                    IsEnabled="{Binding Installed}" ToolTip="{Binding PreviewHelp}"
+                                    IsEnabled="{Binding CanPreview}" ToolTip="{Binding PreviewHelp}"
                                     AutomationProperties.Name="{Binding PreviewHelp}" />
                             <Button Content="停止" Click="StopClick" Margin="5,0,0,3" Visibility="{Binding StopVisibility}"
                                     AutomationProperties.Name="停止试听" ToolTip="停止当前语音的试听。" />
@@ -19,13 +25,7 @@
                             <Button Content="恢复" Click="RestoreClick" Margin="5,0,0,3" ToolTip="恢复此槽位上次保存的素材，保存全部后生效。" />
                             <Button Content="规范化" Click="NormalizeClick" Margin="5,0,0,3" IsEnabled="{Binding Installed}"
                                     Visibility="{Binding AudioVisibility}" ToolTip="转为 44.1 kHz、16 位、单声道 PCM，先暂存，可撤销。" />
-                        </WrapPanel>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Status}" Style="{StaticResource CodeLabel}" ToolTip="{Binding Path}" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock Text="{Binding Help}" Style="{StaticResource MutedLabel}" Margin="0,4,0,0" />
+                    </WrapPanel>
                     <TextBlock Text="{Binding FormatWarning}" Style="{StaticResource MutedLabel}" Margin="0,4,0,0"
                                Visibility="{Binding FormatWarningVisibility}" />
                     <DockPanel Margin="0,5,0,0">
@@ -53,11 +53,20 @@
         <TextBlock x:Name="Unavailable" Text="打开自定义领主工作区即可管理媒体，无需先选择行为配置。"
                    Style="{StaticResource MutedLabel}" Margin="7,3,7,8" />
         <StackPanel x:Name="MediaContent" Visibility="Collapsed">
-            <DockPanel Margin="0,0,0,7">
-                <Button Content="转码设置…" DockPanel.Dock="Right" Click="ConverterSettingsClick"
-                        Style="{StaticResource QuietButton}" Margin="6,0,0,0" />
-                <TextBlock x:Name="ConverterStatus" Style="{StaticResource MutedLabel}" VerticalAlignment="Center" />
-            </DockPanel>
+            <Border BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="5" Padding="9" Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="复用游戏原版语音" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                    <ComboBox x:Name="OriginalLord" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="OriginalLordChanged"
+                              AutomationProperties.Name="原版语音领主" MaxDropDownHeight="320"/>
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button x:Name="FillOriginal" Content="补齐未设置语音" Click="FillOriginalClick" Margin="0,0,6,4"
+                                ToolTip="复制所选领主可用的原版语音，保留已有自定义语音；先暂存，可整批撤销。"/>
+                        <Button x:Name="RetryOriginal" Content="重新读取" Click="RetryOriginalClick" Margin="0,0,0,4"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="OriginalStatus" Style="{StaticResource MutedLabel}"/>
+                    <TextBlock Text="可先试听，再复用单条或补齐空位。复用后成为本作品的自定义语音，保存作品后生效；原版未提供的事件保持原状。" Style="{StaticResource MutedLabel}" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
             <WrapPanel Margin="0,0,0,5">
                 <Button Content="批量导入语音…" Click="ImportClick" Margin="0,0,6,4"
                         ToolTip="按游戏事件文件名导入缺少的 WAV，保留已有语音。" />
@@ -65,6 +74,10 @@
                         ToolTip="打开已保存作品的 CustomMedia 目录；尚未创建时提示先保存。" />
                 <TextBlock x:Name="Availability" Style="{StaticResource MutedLabel}" Margin="0,6,0,4" />
             </WrapPanel>
+            <DockPanel Margin="0,0,0,7">
+                <Button Content="转码设置…" DockPanel.Dock="Right" Click="ConverterSettingsClick" Style="{StaticResource QuietButton}" Margin="6,0,0,0"/>
+                <TextBlock x:Name="ConverterStatus" Style="{StaticResource MutedLabel}" VerticalAlignment="Center"/>
+            </DockPanel>
             <DockPanel Margin="0,0,0,7">
                 <CheckBox x:Name="OnlyMissing" DockPanel.Dock="Right" Content="仅看未设置" Margin="8,0,0,0"
                           VerticalAlignment="Center" Checked="FilterChanged" Unchecked="FilterChanged" />

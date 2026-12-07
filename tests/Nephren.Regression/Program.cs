@@ -30,6 +30,10 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Original speech mappings preserve internal identities classic names and explicit missing events",OriginalSpeechChecks.Mapping),
+    ("Original speech reuse stages only selected missing slots and preserves custom media with one undo",OriginalSpeechChecks.Staging),
+    ("Original speech read failures and forged sources leave the work unchanged",OriginalSpeechChecks.Failure),
+    ("Opt-in workflow tracing preserves async owners nested collectors and failed operation timings",OriginalSpeechChecks.Tracing),
     ("Document cache maintenance retains resume raw history and saved roots while collecting verified orphans",DocumentCacheChecks.Retention),
     ("Document cache inspection protects future damaged unknown evidence and unreadable resume state",DocumentCacheChecks.Protection),
     ("Document cache cleanup rechecks new leases references and changed inventories",DocumentCacheChecks.Revalidation),

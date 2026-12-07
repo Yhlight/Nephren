@@ -20,16 +20,18 @@ internal static partial class PackageSmoke
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard", "creation", "multi-recovery", "document-resume","document-storage"];
+        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard", "creation", "multi-recovery", "document-resume","document-storage","original-speech"];
         if (repeat is < 1 or > 100 || scenarioFilter is not null && !scenarios.Any(value => (value ?? "startup") == scenarioFilter)) throw new ArgumentException("Invalid package scenario or repeat count.");
         if (failStage is not null and not ("window-ready" or "library-ready" or "input" or "blueprint-open")) throw new ArgumentException("Invalid evidence self-test stage.");
         evidenceDirectory ??= Path.Combine(Path.GetTempPath(), "nephren-smoke-evidence-" + Guid.NewGuid().ToString("N"));
         foreach (var (iteration, scenario) in Enumerable.Range(1, repeat).SelectMany(iteration => scenarios.Where(value => scenarioFilter is null || (value ?? "startup") == scenarioFilter).Select(scenario => (iteration, scenario))))
         {
+            string? originalGame=scenario=="original-speech" ? GameLibrary.FindInstallation(null) : null;
+            if(scenario=="original-speech" && originalGame is null) { Console.WriteLine("INFO Original speech package scenario not executed: no local game installation.");continue; }
             using var evidence = new SmokeEvidence(evidenceDirectory, scenario ?? "startup", iteration, failStage);
             activeEvidence = evidence;
             evidence.Stage("fixture", new { previousDpiAwareness = dpiContext.PreviousAwareness, dpiAwareness = GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) });
-            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" or "creation" or "multi-recovery" or "document-resume" or "document-storage" ? null : scenario;
+            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" or "creation" or "multi-recovery" or "document-resume" or "document-storage" or "original-speech" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -43,6 +45,16 @@ internal static partial class PackageSmoke
                 Dictionary<string,string>? libraryData=null;
                 Dictionary<string,string>? externalData=null;
                 string? expiredCache=null,futureCache=null;string? futureMetadata=null;
+                if(scenario=="original-speech")
+                {
+                    var deployment=new LordDeployment(data);deployment.CreateCustom("Speech fixture",LordDocument.Load(Path.Combine(directory,"samples","IndustryDemo.lordjson")),CastleDocument.New());
+                    using var workspace=LordWorkspaceSession.Open(data,deployment.Installed().Single(),Path.Combine(root,"workspaces"));
+                    var behavior=workspace.Snapshot.Files.Single(file=>file.Path.EndsWith(".lordjson"));var castle=workspace.Snapshot.Files.Single(file=>file.Path.EndsWith(".aivjson"));
+                    workspace.SetPendingState(JsonSerializer.Serialize(new Nephren.Desktop.Workspaces.WorkspaceDraft([],behavior.Id,castle.Id,Nephren.Desktop.Workspaces.WorkspacePage.Behavior)));
+                    new Nephren.Desktop.Workspaces.WorkbenchResumeStore(Path.Combine(root,"workbench-v1.json")).Save(new([new(workspace.Id,"project",Cache:workspace.CacheDirectory,Data:data,Name:workspace.Name,Page:Nephren.Desktop.Workspaces.WorkspacePage.Behavior)],workspace.Id));
+                    libraryData=Directory.GetFiles(data,"*",SearchOption.AllDirectories).ToDictionary(path=>path,Hash);
+                    File.WriteAllText(settings,JsonSerializer.Serialize(new{GamePath=originalGame,WorkOffline=false,DataDirectory=data,CheckForUpdates=false}));
+                }
                 if(scenario is "document-resume" or "document-storage")
                 {
                     string loose=Directory.CreateDirectory(Path.Combine(root,"loose")).FullName;
@@ -105,6 +117,7 @@ internal static partial class PackageSmoke
                 if(scenario == "creation") CheckCreation(process,window);
                 if(scenario=="document-resume") CheckResumedDocuments(process,window);
                 if(scenario=="document-storage") { CheckResumedDocuments(process,window);CheckDocumentStorage(process,window,expiredCache!,futureCache!,futureMetadata!); }
+                if(scenario=="original-speech") CheckOriginalSpeech(process,window,root);
                 if(scenario == "multi-recovery") CheckMultipleRecovery(process,window);
                 if (scenario is "support" or "recovery" or "configuration")
                 {
@@ -117,7 +130,7 @@ internal static partial class PackageSmoke
                     if (!PostMessage(help,0x0010,0,0)) throw new IOException("Cannot close packaged help.");
                 }
                 if (!PostMessage(window, 0x0010, 0, 0)) throw new IOException("Cannot close packaged Nephren.");
-                if(scenario == "multi-recovery")
+                if(scenario is "multi-recovery" or "original-speech")
                 {
                     nint confirm=WaitForNamedWindow(process,"未保存的作品");
                     if(!PostMessage(confirm,0x0111,7,0)) throw new IOException("Cannot discard packaged recovery fixture copies.");
@@ -129,7 +142,7 @@ internal static partial class PackageSmoke
                 if(scenario == "protected-configuration" && Hash(settings) != originalSettings) throw new IOException("Packaged exit overwrote a corrupt protected configuration.");
                 if(scenario == "ignored-recovery" && (LordWorkspaceSession.Recoverable(Path.Combine(root,"workspaces")).Count != 2 || LordWorkspaceSession.PendingRecoveryReminders(Path.Combine(root,"workspaces")).Count != 0))
                     throw new IOException("Packaged startup/exit changed ignored drafts or their reminder state.");
-                if (scenario is not ("library" or "library-keyboard" or "creation") && Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
+                if (scenario is not ("library" or "library-keyboard" or "creation" or "original-speech") && Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
                     throw new IOException("Offline package smoke unexpectedly installed game data.");
                 if(libraryData is not null && (Directory.GetFiles(data,"*",SearchOption.AllDirectories).Length != libraryData.Count || libraryData.Any(pair=>!File.Exists(pair.Key) || Hash(pair.Key) != pair.Value)))
                     throw new IOException("Packaged library browsing modified installed data.");
@@ -137,7 +150,7 @@ internal static partial class PackageSmoke
                     throw new IOException("Packaged document resume changed source files or lost its reopened tabs on exit.");
                 evidence.Stage("verified-and-closed");
                 evidence.Complete();
-                Console.WriteLine("PASS Packaged offline " + (scenario ?? "first startup") + (repeat > 1 ? " #" + iteration : ""));
+                Console.WriteLine("PASS Packaged "+(scenario=="original-speech" ? "installed-game " : "offline ") + (scenario ?? "first startup") + (repeat > 1 ? " #" + iteration : ""));
             }
             catch (Exception error)
             {
@@ -224,6 +237,35 @@ internal static partial class PackageSmoke
         activeEvidence?.Stage("multiple-workspaces-recovered",new { opened=2,implicitPublication=false });
     }
 
+    private static void CheckOriginalSpeech(Process process,nint window,string fixture)
+    {
+        var timer=Stopwatch.StartNew();bool opened=false;
+        while(timer.Elapsed<TimeSpan.FromSeconds(20))
+        {
+            var categories=AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"CategoryList"))
+                .Cast<AutomationElement>().FirstOrDefault(element=>!element.Current.IsOffscreen);
+            var row=categories?.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem)).Cast<AutomationElement>().FirstOrDefault(element=>element.Current.Name.Contains("语音与媒体"));
+            if(row is not null) { ((SelectionItemPattern)row.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();opened=true;break; }Thread.Sleep(100);
+        }
+        if(!opened) throw new IOException("Packaged speech category could not be opened.");
+        timer.Restart();AutomationElement? fill=null;
+        while(timer.Elapsed<TimeSpan.FromSeconds(20))
+        {
+            fill=AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"FillOriginal"));
+            if(fill?.Current.IsEnabled==true && !fill.Current.IsOffscreen) break;Thread.Sleep(100);
+        }
+        if(fill?.Current.IsEnabled!=true) throw new IOException("Packaged original speech did not become available.");
+        ((InvokePattern)fill.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        timer.Restart();int staged=0;
+        while(timer.Elapsed<TimeSpan.FromSeconds(20))
+        {
+            staged=Directory.GetFiles(Path.Combine(fixture,"workspaces"),"TAUNT1.wav",SearchOption.AllDirectories).Length;
+            if(staged>0 && AutomationElement.FromHandle(window).Current.IsEnabled) break;Thread.Sleep(100);
+        }
+        string installedMedia=Path.Combine(fixture,"data","CustomMedia","Speech fixture");
+        if(staged!=1 || Directory.Exists(installedMedia) && Directory.EnumerateFiles(installedMedia,"*",SearchOption.AllDirectories).Any()) throw new IOException("Packaged original speech was not staged separately from installed files.");
+        activeEvidence?.Stage("original-speech-staged-from-local-install",new{staged=true,implicitSave=false});
+    }
     private static void CheckDocumentStorage(Process process,nint window,string expired,string future,string original)
     {
         static AutomationElement? Named(nint handle,string name)=>AutomationElement.FromHandle(handle).FindFirst(TreeScope.Descendants,

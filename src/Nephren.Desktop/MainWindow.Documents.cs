@@ -49,6 +49,7 @@ public partial class MainWindow
     }
     private void ActivateDocument(DocumentEditSession session)
     {
+        using var timing=WorkflowTrace.Step("activate-document",session.Id);
         if(LordPane.IsMediaBusy) throw new InvalidOperationException("请等待媒体导入完成。");
         CaptureActiveDocument(); CaptureActiveProject();
         HideCreation(); ExitTemplatePreview();
@@ -65,6 +66,7 @@ public partial class MainWindow
     }
     private void RebindDocument(DocumentEditSession session)
     {
+        using var timing=WorkflowTrace.Step("bind-document",session.Id);
         if(!ReferenceEquals(workbench.ActiveDocument,session)) return;
         bool before=bindingWorkspace; bindingWorkspace=true;
         try
@@ -109,6 +111,7 @@ public partial class MainWindow
     }
     private bool SaveDocumentSession(DocumentEditSession session,bool saveAs=false)
     {
+        using var timing=WorkflowTrace.Step("save-document",session.Id);
         if(!workbench.Documents.Contains(session)) throw new InvalidOperationException("文件已经关闭。");
         string? path=session.Document.FilePath;
         if(path is null || saveAs)

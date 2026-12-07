@@ -771,6 +771,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
 
     private void SaveCheckpoint(LordWorkspaceSnapshot? next = null)
     {
+        using var timing=WorkflowTrace.Step("project-checkpoint",Id);
         if (history.Count == 0) return;
         try
         {

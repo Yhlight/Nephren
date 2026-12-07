@@ -115,6 +115,7 @@ public partial class MainWindow
 
     private void ActivateProject(ProjectEditSession project, WorkspacePage? requestedPage = null)
     {
+        using var timing=WorkflowTrace.Step("activate-project",project.Id);
         CaptureActiveDocument();
         CheckProjectSource(project);
         HideCreation();
@@ -196,6 +197,7 @@ public partial class MainWindow
 
     private void RebindWorkspace()
     {
+        using var timing=WorkflowTrace.Step("bind-project",workbench.Active?.Id);
         if (workspace is null) return;
         bool before = bindingWorkspace;
         bindingWorkspace = true;

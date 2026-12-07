@@ -111,6 +111,18 @@ internal static partial class DesktopRegression
             Assert(manager.Active!.Workspace.Name=="Native Created" && manager.Active.Workspace.IsNew && fixtureBefore==TreeFingerprint(deployment.DataDirectory) &&
                 originalWork.Editors.Drafts.Values.Any(value=>value.Contains("native-invalid-input")),"Native creation installed early or lost the original invalid draft.");
             passed.Add("Actual-template creation stages an independent custom work without installing or changing other drafts");
+            var speechLibrary=new OriginalSpeechLibrary(install);var speechPlans=Enumerable.Range(1,29).Select(speechLibrary.Plan).ToArray();
+            Assert(speechPlans.All(plan=>plan.Available==(plan.Lord<=4 ? 15 : 32)),"Installed original speech event mapping differs from the verified identity catalog.");
+            var speech=speechLibrary.Plan(26);var speechHashes=speech.Clips.Where(clip=>clip.Available).ToDictionary(clip=>clip.Path!,clip=>FileHash(clip.Path!));
+            ((RadioButton)Field(window,"LordTab")!).IsChecked=true;Call(Field(window,"LordPane")!,"OpenMedia");
+            var media=Media09Pane(window);((ComboBox)Field(media,"OriginalLord")!).SelectedValue=26;Media09Await(media);
+            Call(media,"FillOriginalClick",media,new RoutedEventArgs());
+            var voiceWork=manager.Active!.Workspace;
+            Assert(voiceWork.Snapshot.Files.Count(file=>file.Path.StartsWith("media/") && file.Path.EndsWith(".wav"))==32 && fixtureBefore==TreeFingerprint(deployment.DataDirectory),
+                "Actual original speech copy did not remain staged or omitted expected events.");
+            Assert(speech.Clips.All(clip=>File.ReadAllBytes(voiceWork.Resolve("media/"+clip.Slot)).SequenceEqual(speechLibrary.Read(clip))) && speechHashes.All(pair=>FileHash(pair.Key)==pair.Value),
+                "Original speech copy changed source bytes or mismatched event files.");
+            passed.Add("All 29 installed English voice identities map explicitly, with 15 classic or 32 later events; 32 Baldwin clips stage byte-exact without source writes");
 
             foreach (var name in protectedFolders) Assert(originals[name] == TreeFingerprint(Path.Combine(userData, name)), "Actual game user content changed during readonly checks: " + name);
             Assert(nativeHash == FileHash(GameLibrary.NativeLibrary(install)) && managedHash == FileHash(GameLibrary.ManagedAssembly(install)), "Installed game binaries changed during template reads.");
@@ -118,7 +130,7 @@ internal static partial class DesktopRegression
             var result = new { schemaVersion = 1, status = "passed", createdUtc = DateTime.UtcNow, gameDirectory = install,
                 nativeSha256 = nativeHash, managedSha256 = managedHash, protectedUserData = originals,
                 sourceBehaviorSha256 = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw))), castleHashes, checks = passed,
-                syntheticUserData = true, actualGameUserDataWritten = false, gamePlayAcceptance = "not performed" };
+                originalSpeech=speechPlans.Select(plan=>new{plan.Lord,plan.Available}),speechHashes,syntheticUserData = true, actualGameUserDataWritten = false, gamePlayAcceptance = "not performed" };
             File.WriteAllText(Path.Combine(output, "native-templates.json"), JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
             foreach (string check in passed) Console.WriteLine("PASS " + check);
             Console.WriteLine("INFO Native template evidence " + output);

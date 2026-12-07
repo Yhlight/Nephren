@@ -1,6 +1,6 @@
 [
   {"id": "opponent_type", "label": "模板领主身份", "group": "领主属性", "description": "选择这份配置关联的内置领主。", "length": 0, "default": 0, "options": "lordIdentity", "nativeWord": 0, "aliases": "Template lord identity"},
-  {"id": "opponent_type_for_speech", "label": "语音领主身份", "group": "领主属性", "description": "选择引用的原版语音。扩展领主沿用原领主的语音。", "length": 0, "default": 0, "options": "lordIdentity", "nativeWord": 1, "aliases": "Speech lord identity", "optional": true},
+  {"id": "opponent_type_for_speech", "label": "语音领主身份", "group": "领主属性", "description": "保留行为文件中的语音身份。此参数不提供语音素材；自定义领主复用原版语音，请使用下方的原版语音入口。扩展领主的运行时语音身份可能由游戏重设。", "length": 0, "default": 0, "options": "lordIdentity", "nativeWord": 1, "aliases": "Speech lord identity", "optional": true},
   {"id": "lord_gfx_type", "label": "领主外观派系", "group": "领主属性", "description": "选择领主的派系与性别，蓝图的宗教建筑外观随派系变化。", "length": 0, "default": 0, "options": "factions", "nativeWord": 2, "aliases": "Faction"},
   {"id": "flag_type", "label": "旗帜大小", "group": "领主属性", "description": "选择主堡悬挂的旗帜。", "length": 0, "default": 0, "options": "flags", "nativeWord": 3, "aliases": "Flag size"},
   {"id": "lord_power_display_level", "label": "领主实力", "group": "领主属性", "description": "设置游戏界面显示的实力档位。", "length": 0, "default": 0, "options": "lordPower", "nativeWord": 274, "aliases": "Power / 领主实力显示"},

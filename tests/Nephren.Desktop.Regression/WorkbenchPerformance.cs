@@ -11,7 +11,7 @@ using Nephren.Desktop.Workspaces;
 
 internal static partial class DesktopRegression
 {
-    private sealed record PhaseSample(string Phase,double Milliseconds,long AllocatedBytes,long ManagedBytes,long PrivateBytes,long WorkingSetBytes,long CacheBytes);
+    private sealed record PhaseSample(string Phase,double Milliseconds,long AllocatedBytes,long ManagedBytes,long PrivateBytes,long WorkingSetBytes,long CacheBytes,IReadOnlyList<WorkflowTiming> Breakdown);
     private static void MeasureWorkbench(string output)
     {
         output=Path.GetFullPath(output);
@@ -39,7 +39,9 @@ internal static partial class DesktopRegression
                 medianAllocatedBytes=Percentile(phase.Select(sample=>(double)sample.GetProperty("allocatedBytes").GetInt64()),.5),
                 maximumManagedBytes=phase.Max(sample=>sample.GetProperty("managedBytes").GetInt64()),
                 maximumPrivateBytes=phase.Max(sample=>sample.GetProperty("privateBytes").GetInt64()),
-                maximumWorkingSetBytes=phase.Max(sample=>sample.GetProperty("workingSetBytes").GetInt64())
+                maximumWorkingSetBytes=phase.Max(sample=>sample.GetProperty("workingSetBytes").GetInt64()),
+                breakdown=phase.SelectMany(sample=>sample.GetProperty("breakdown").EnumerateArray()).GroupBy(step=>step.GetProperty("phase").GetString())
+                    .Select(steps=>new{phase=steps.Key,calls=steps.Count(),totalMs=steps.Sum(step=>step.GetProperty("milliseconds").GetDouble())}).ToArray()
             }).ToArray()
         }).ToArray();
         File.WriteAllText(Path.Combine(output,"workbench-performance.json"),JsonSerializer.Serialize(new
@@ -47,7 +49,7 @@ internal static partial class DesktopRegression
             schemaVersion=1,createdUtc=DateTime.UtcNow,version=typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
             runtime=Environment.Version.ToString(),os=Environment.OSVersion.ToString(),processors=Environment.ProcessorCount,processArchitecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
             scope="Offline synthetic fixtures; each case runs in a fresh process. OS file cache is not purged. Startup excludes process launch/runtime initialization. No native artwork, cross-screen or full-game performance claim.",
-            allocation="Process-wide GC.GetTotalAllocatedBytes, includes background work during each phase; working set/private memory are observations, not leak criteria.",
+            allocation="Process-wide allocation includes opt-in tracing and background work. Breakdown durations are inclusive and overlap; do not add parent and child timings. Working set/private memory are observations.",
             releaseChecks=runs.All(run=>run.GetProperty("releasedObjects").GetInt32()==run.GetProperty("trackedObjects").GetInt32() && run.GetProperty("cacheDirectoriesAfterLoops").GetInt32()==run.GetProperty("cacheDirectoriesBeforeLoops").GetInt32()),
             summaries,runs
         },new JsonSerializerOptions { WriteIndented=true }));
@@ -75,9 +77,10 @@ internal static partial class DesktopRegression
             }).ToArray();
             void Phase(string name,Action action)
             {
+                using var trace=WorkflowTrace.Capture();
                 long allocated=GC.GetTotalAllocatedBytes(false);var clock=Stopwatch.StartNew();action();if(window is { IsLoaded:true }) ReviewLayout(window);clock.Stop();
                 using var process=Process.GetCurrentProcess();process.Refresh();
-                samples.Add(new(name,clock.Elapsed.TotalMilliseconds,GC.GetTotalAllocatedBytes(false)-allocated,GC.GetTotalMemory(false),process.PrivateMemorySize64,process.WorkingSet64,CacheBytes(root)));
+                samples.Add(new(name,clock.Elapsed.TotalMilliseconds,GC.GetTotalAllocatedBytes(false)-allocated,GC.GetTotalMemory(false),process.PrivateMemorySize64,process.WorkingSet64,CacheBytes(root),trace.Records));
             }
             Phase("fresh-window-startup",()=>{window=ConfiguredWindow(settings);UiTask(()=>(Task)Call(window,"RestoreWorkbench")!);window.Show();});
             Phase("open-mixed-tabs",()=>
