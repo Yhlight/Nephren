@@ -227,6 +227,35 @@ internal static partial class PackageSmoke
             { ((ValuePattern)name.GetCurrentPattern(ValuePattern.Pattern)).SetValue("Smoke Created"); named=true; }
             if(named && create?.Current.IsEnabled==true && !create.Current.IsOffscreen)
             {
+                var fullscreen=Find("PreviewFullscreenButton") ?? throw new IOException("Packaged creation fullscreen entry is missing.");
+                ((InvokePattern)fullscreen.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                var popupTimer=Stopwatch.StartNew();nint popup=0;
+                while(popupTimer.Elapsed<TimeSpan.FromSeconds(10) && popup==0)
+                {
+                    EnumWindows((handle,_)=>
+                    {
+                        GetWindowThreadProcessId(handle,out uint owner);var title=new StringBuilder(512);GetWindowText(handle,title,title.Capacity);
+                        if(owner==process.Id && title.ToString().Contains("起始城堡预览 · Nephren")) popup=handle;
+                        return popup==0;
+                    },0);
+                    if(popup==0) Thread.Sleep(100);
+                }
+                if(popup==0) throw new IOException("Packaged creation preview did not open.");
+                AutomationElement? PreviewEntry(string id)=>AutomationElement.FromHandle(popup).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,id));
+                popupTimer.Restart();AutomationElement? exitFullscreen=null;
+                while(popupTimer.Elapsed<TimeSpan.FromSeconds(10))
+                {
+                    exitFullscreen=PreviewEntry("FullscreenButton");
+                    if(exitFullscreen?.Current.Name=="退出全屏 F11" && !exitFullscreen.Current.IsOffscreen) break;
+                    Thread.Sleep(100);
+                }
+                if(exitFullscreen?.Current.Name!="退出全屏 F11") throw new IOException("Packaged preview did not enter fullscreen.");
+                ((InvokePattern)exitFullscreen.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                var back=PreviewEntry("ReturnButton") ?? throw new IOException("Packaged preview return entry is missing.");
+                ((InvokePattern)back.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                if(Find("LordName")?.GetCurrentPattern(ValuePattern.Pattern) is not ValuePattern preserved || preserved.Current.Value!="Smoke Created")
+                    throw new IOException("Packaged preview lost the creation form.");
+                activeEvidence?.Stage("creation-independent-preview-fullscreen-return",new { name="Smoke Created",formPreserved=true });
                 var cancel=Find("Cancel") ?? throw new IOException("Packaged creation cancel entry is missing.");
                 ((InvokePattern)cancel.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
                 activeEvidence?.Stage("creation-preview-and-cancel",new { name="Smoke Created",ready=true });

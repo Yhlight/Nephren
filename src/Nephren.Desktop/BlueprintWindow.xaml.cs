@@ -9,15 +9,14 @@ internal enum BlueprintCommand { Undo, Redo, New, Open, Save, SaveCopy, Check, S
 public partial class BlueprintWindow : Window
 {
     internal IReadOnlyDictionary<string, string>? BlueprintShortcuts => (EditorHost.Content as CastleEditor)?.EditorPreferences.Shortcuts;
-    private WindowState stateBeforeFullscreen;
-    private WindowStyle styleBeforeFullscreen;
-    private ResizeMode resizeBeforeFullscreen;
-    internal bool IsFullscreen { get; private set; }
+    private readonly WindowPresentation presentation;
+    internal bool IsFullscreen => presentation.IsFullscreen;
     internal event EventHandler<BlueprintCommand>? Command;
 
     public BlueprintWindow()
     {
         InitializeComponent();
+        presentation=new(this);
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
     }
@@ -36,25 +35,7 @@ public partial class BlueprintWindow : Window
 
     internal void SetFullscreen(bool enabled)
     {
-        if (IsFullscreen == enabled) return;
-        if (enabled)
-        {
-            stateBeforeFullscreen = WindowState;
-            styleBeforeFullscreen = WindowStyle;
-            resizeBeforeFullscreen = ResizeMode;
-            WindowState = WindowState.Normal;
-            WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.NoResize;
-            WindowState = WindowState.Maximized;
-        }
-        else
-        {
-            WindowState = WindowState.Normal;
-            WindowStyle = styleBeforeFullscreen;
-            ResizeMode = resizeBeforeFullscreen;
-            WindowState = stateBeforeFullscreen;
-        }
-        IsFullscreen = enabled;
+        presentation.SetFullscreen(enabled);
         FullscreenButton.Content = enabled ? "退出全屏 F11" : "全屏 F11";
     }
 

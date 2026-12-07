@@ -64,6 +64,11 @@ internal static partial class DesktopRegression
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
                  { ("Documents06 standalone tabs isolate invalid buffers saves duplicates and closing",Documents06Isolation),
+                   ("Preview07 popup reuse return cancel and staging preserve forms and sources",Preview07Lifecycle),
+                   ("Preview07 late failure and retry follow only the current creation castle",Preview07Async),
+                   ("Preview07 fullscreen modal compact layout and exit retain the owning form",Preview07Presentation),
+                   ("Workbench07 typed navigation returns to the correct readonly or editable context",Workbench07Navigation),
+                   ("Workbench07 close decisions and mixed batch failures cancellation retain ownership",Workbench07Commands),
                    ("Documents06 save all and external conflicts stay bound to each document",Documents06SaveAll),
                    ("Documents06 detached windows retain independent file ownership",Documents06Detached),
                    ("Documents06 killed process resumes mixed projects documents brushes and history",Documents06Resume),

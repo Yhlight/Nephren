@@ -98,6 +98,14 @@ internal static partial class DesktopRegression
             ((TextBox)Field(creation,"LordName")!).Text="Native Created";
             UiTask(()=>(Task)Call(creation,"SetAvatarPath",CreationPng(root,"chosen-portrait.png",200),true)!);
             RenderNative(window,"creation",new(1280,860));
+            Call(creation,"OpenPreview",true);var popup=CreationPreview(window);ReviewLayout(popup);
+            Assert(ReferenceEquals(ShownCastle(popup),Field(creation,"readyCastle")) && ReferenceEquals(Field(Field(popup,"Map")!,"artwork"),Field(creation,"artwork")),"Native popup changed the snapshot or duplicated the artwork cache.");
+            var previewContent=(FrameworkElement)popup.Content;
+            SaveVisual(previewContent,(int)previewContent.ActualWidth,(int)previewContent.ActualHeight,Path.Combine(output,"creation-fullscreen.png"));
+            Call(popup,"HandleViewKey",System.Windows.Input.Key.Escape,System.Windows.Input.ModifierKeys.None);
+            popup.Close();
+            Assert(((TextBox)Field(creation,"LordName")!).Text=="Native Created","Native preview changed the form.");
+            passed.Add("Independent fullscreen creation preview shares the actual source and artwork, then returns without losing the form");
             passed.Add("Creation shows actual template portrait, exact behavior, distinct castles and chosen output portrait");
             UiTask(()=>(Task)Call(creation,"Submit")!);
             Assert(manager.Active!.Workspace.Name=="Native Created" && manager.Active.Workspace.IsNew && fixtureBefore==TreeFingerprint(deployment.DataDirectory) &&

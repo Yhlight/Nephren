@@ -55,7 +55,14 @@
                             </Border>
                         </StackPanel>
                     </WrapPanel>
-                    <DockPanel Margin="0,0,0,7"><Button Content="适应画布" Click="FitClick" DockPanel.Dock="Right"/><TextBlock Text="起始城堡预览" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
+                    <StackPanel Margin="0,0,0,7">
+                        <TextBlock Text="起始城堡预览" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <WrapPanel>
+                            <Button x:Name="PreviewWindowButton" Content="独立窗口" Click="PreviewWindowClick" Margin="0,0,6,4" ToolTip="在独立窗口查看所选起始城堡"/>
+                            <Button x:Name="PreviewFullscreenButton" Content="全屏" Click="PreviewFullscreenClick" Margin="0,0,6,4" ToolTip="全屏查看，Esc 退出全屏"/>
+                            <Button Content="适应画布" Click="FitClick" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                    </StackPanel>
                     <Border BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True"><local:CastleCanvas x:Name="Map" Height="310" AutomationProperties.Name="创建城堡预览"/></Border>
                     <TextBlock Text="滚轮缩放 · 中键平移" Style="{StaticResource MutedLabel}" Margin="0,6,0,0"/>
                 </StackPanel>

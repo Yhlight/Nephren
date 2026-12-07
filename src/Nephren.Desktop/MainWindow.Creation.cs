@@ -8,12 +8,11 @@ namespace Nephren.Desktop;
 
 public partial class MainWindow
 {
-    private bool creationOpen, creationActive;
-    private Guid creationId;
+    private bool creationOpen { get=>navigation.Creation.Open; set=>navigation.Creation.Open=value; }
+    private bool creationActive { get=>navigation.Creation.Active; set=>navigation.Creation.Active=value; }
+    private Guid creationId { get=>navigation.Creation.Id; set=>navigation.Creation.Id=value; }
     private bool? creationReviewOpen;
-    private TemplatePreviewSession? creationReturnPreview;
-    private Guid? creationReturnProject;
-    private Guid? creationReturnDocument;
+    private WorkbenchTarget? creationReturnTarget;
     private void NewLordClick(object? sender, EventArgs e) => Run(OpenCreation);
     private void OpenCreation()
     {
@@ -43,8 +42,7 @@ public partial class MainWindow
         if (!creationOpen) return;
         if (!creationActive)
         {
-            creationReturnPreview = activePreview; creationReturnProject = workbench.Active?.Id;
-            creationReturnDocument=workbench.ActiveDocument?.Id; CaptureActiveDocument();
+            creationReturnTarget=navigation.Current; CaptureActiveDocument();
             if (activePreview is not null) ExitTemplatePreview(); else CaptureActiveProject();
             creationReviewOpen = ReviewPane.Visibility == Visibility.Visible;
         }
@@ -67,11 +65,9 @@ public partial class MainWindow
         HideCreation(); creationOpen = false; CreationPane.Close();
         if (restore && wasActive)
         {
-            if (creationReturnPreview is { Closed:false } preview) ActivateTemplatePreview(preview);
-            else if (workbench.Sessions.FirstOrDefault(project => project.Id == creationReturnProject) is { } project) ActivateProject(project);
-            else if(workbench.Documents.FirstOrDefault(document=>document.Id==creationReturnDocument) is { } document) ActivateDocument(document);
+            if(creationReturnTarget is { } previous && navigation.Resolve(previous.Id) is { } target) ActivateWorkbenchTarget(target);
         }
-        creationReturnPreview = null; creationReturnProject = null; creationReturnDocument=null; UpdateState();
+        creationReturnTarget=null; UpdateState();
     }
     private void ApplyCreationPresentation()
     {

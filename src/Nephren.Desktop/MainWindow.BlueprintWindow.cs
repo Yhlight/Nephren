@@ -9,8 +9,9 @@ namespace Nephren.Desktop;
 public partial class MainWindow
 {
     private BlueprintWindow? blueprintWindow;
-    private ProjectEditSession? detachedProject;
-    private DocumentEditSession? detachedDocument;
+    private WorkbenchTarget? detachedTarget;
+    private ProjectEditSession? detachedProject => (detachedTarget as ProjectTarget)?.Session;
+    private DocumentEditSession? detachedDocument => (detachedTarget as DocumentTarget)?.Session;
     private Guid? detachedFile;
     private CastleEditor? detachedEditor;
     private CastleEditor? dockedEditor;
@@ -58,8 +59,7 @@ public partial class MainWindow
             ShowBlueprintWindow(); return;
         }
         var window = new BlueprintWindow();
-        detachedProject = workbench.Active;
-        detachedDocument = workbench.ActiveDocument;
+        detachedTarget = navigation.Editable;
         if(detachedDocument is { } documentOwner) documentOwner.Changed+=DetachedDocumentChanged;
         detachedFile = activeCastleFile;
         detachedEditor = CastlePane;
@@ -111,7 +111,7 @@ public partial class MainWindow
         window.Command -= BlueprintCommandRequested;
         window.ReleaseEditor();
         blueprintWindow = null;
-        detachedEditor = null; detachedProject = null; detachedDocument=null; detachedFile = null;
+        detachedEditor = null; detachedTarget=null; detachedFile = null;
         DetachedCastlePlaceholder.Visibility = Visibility.Collapsed;
         if (displayingDetachedFile)
         {

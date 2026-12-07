@@ -129,16 +129,9 @@ public partial class MainWindow
     }
     private bool CloseDocument(DocumentEditSession session,Func<string,WorkspaceLeaveChoice>? choose=null)
     {
-        CaptureDocumentDraft(session);
-        if(session.IsDirty)
-        {
-            var answer=choose?.Invoke(session.Document.Title) ?? (WorkspaceMessageBox.Show(DialogOwner,"“"+session.Document.Title+"”有未保存的修改。是否保存后关闭？","关闭文件",
+        if(!workbenchCommands.TryLeaveDocument(session,new DocumentEditorBridge(this,session),choose ?? (name=>(WorkspaceMessageBox.Show(DialogOwner,"“"+name+"”有未保存的修改。是否保存后关闭？","关闭文件",
                 MessageBoxButton.YesNoCancel,MessageBoxImage.Question,MessageBoxResult.Cancel) switch
-            { MessageBoxResult.Yes=>WorkspaceLeaveChoice.Save,MessageBoxResult.No=>WorkspaceLeaveChoice.Discard,_=>WorkspaceLeaveChoice.Cancel });
-            if(answer==WorkspaceLeaveChoice.Cancel) return false;
-            if(answer==WorkspaceLeaveChoice.Save && !SaveDocumentSession(session)) return false;
-            if(answer==WorkspaceLeaveChoice.Discard) session.Discard();
-        }
+            { MessageBoxResult.Yes=>WorkspaceLeaveChoice.Save,MessageBoxResult.No=>WorkspaceLeaveChoice.Discard,_=>WorkspaceLeaveChoice.Cancel })),()=>SaveDocumentSession(session))) return false;
         var preview=activePreview; bool creating=creationActive;
         bool active=ReferenceEquals(workbench.ActiveDocument,session);
         if(ReferenceEquals(detachedDocument,session)) blueprintWindow?.Close();

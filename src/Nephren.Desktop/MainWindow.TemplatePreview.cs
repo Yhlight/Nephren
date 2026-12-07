@@ -9,8 +9,8 @@ namespace Nephren.Desktop;
 
 public partial class MainWindow
 {
-    private readonly List<TemplatePreviewSession> templatePreviews = [];
-    private TemplatePreviewSession? activePreview;
+    private List<TemplatePreviewSession> templatePreviews => navigation.Previews;
+    private TemplatePreviewSession? activePreview { get=>navigation.ActivePreview; set=>navigation.ActivePreview=value; }
     private bool settingTemplatePage;
     private bool? previewReviewOpen;
     private bool WorkspaceReviewOpen => creationReviewOpen ?? previewReviewOpen ?? ReviewPane.Visibility == Visibility.Visible;
@@ -100,7 +100,7 @@ public partial class MainWindow
         WorkspaceFilesLabel.Text = session.Label;
         SaveButton.IsEnabled = SaveAsButton.IsEnabled = UndoButton.IsEnabled = RedoButton.IsEnabled = DeployButton.IsEnabled = ValidationButton.IsEnabled = false;
     }
-    private string ProjectDisplayName(ProjectEditSession project) => LordContextResolver.Resolve(project.Workspace.Owner, false, TemplatesAvailable).Name;
+    private string ProjectDisplayName(ProjectEditSession project) => WorkbenchNavigation.ProjectName(project);
     private BitmapSource? OriginalPortrait(LordIdentity identity) => castleArtwork?.LordPortrait(identity) ?? library.FirstOrDefault(entry => entry.Identity == identity)?.Portrait;
     private void ExitTemplatePreview(bool restorePage = true)
     {

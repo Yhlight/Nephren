@@ -18,6 +18,9 @@ public partial class LordCreationPage : UserControl
     internal event Func<LordCreationRequest, Task>? CreateRequested;
     internal event EventHandler? CancelRequested;
     internal event EventHandler<string>? ImportRequested;
+    internal event EventHandler? PreviewReturnRequested;
+    private CastlePreviewWindow? previewWindow;
+    private CastleArtwork? artwork;
     private LordDeployment? deployment;
     private Func<CreationBehavior, Task<LordDocument>> readBehavior = null!;
     private Func<CreationCastle, Task<CastleDocument>> readCastle = null!;
@@ -62,12 +65,13 @@ public partial class LordCreationPage : UserControl
         Behavior.ItemsSource = sources;
         Behavior.SelectedItem = sources.FirstOrDefault(source => local?.IsCustom == true && source.Local?.Directory == local.Directory)
             ?? sources.FirstOrDefault(source => source.Identity == selected) ?? sources.FirstOrDefault();
-        Map.SetArtwork(artwork); configuring = false;
+        this.artwork=artwork; Map.SetArtwork(artwork); configuring = false;
         pendingBehavior = UpdateBehavior(); UpdateAvailability();
     }
     internal void Close()
     {
         closed = true; behaviorRevision++; castleRevision++; avatarRevision++;
+        ClosePreview(); artwork=null;
         readyBehavior = null; readyCastle = null; avatarBytes = null;
         ReferencePortrait.Source = AvatarPreview.Source = null; Map.Show([],[],-1,false,false,new HashSet<int>(),null); Map.SetArtwork(null);
     }
@@ -119,7 +123,7 @@ public partial class LordCreationPage : UserControl
             _ = Dispatcher.BeginInvoke(() => { if (!closed && revision == castleRevision) Map.Fit(); },DispatcherPriority.ContextIdle);
         }
         catch (Exception error) when (PreviewError(error))
-        { if (!closed && revision == castleRevision) { castleError = error.Message; CastleStatus.Text = "城堡读取失败"; } }
+        { if (!closed && revision == castleRevision) { castleError = error.Message; CastleStatus.Text = "城堡读取失败"; SyncPreviewWindow(); } }
         finally { if (!closed && revision == castleRevision) UpdateAvailability(); }
     }
     private void DrawCastle()
@@ -127,7 +131,30 @@ public partial class LordCreationPage : UserControl
         var steps = readyCastle?.Steps ?? [];
         Map.SetLayers(true,true,true,false, readyBehavior?.Value("lord_gfx_type") is 1 or 2 or 6 or 7);
         Map.Show(steps, readyCastle?.Markers ?? [],steps.Count-1,true,false,new HashSet<int>(),null);
+        SyncPreviewWindow();
     }
+    private void SyncPreviewWindow() => previewWindow?.ShowPreview((Castle.SelectedItem as CreationCastle)?.Name ?? "起始城堡",
+        readyCastle,readyBehavior?.Value("lord_gfx_type"),artwork,castleError is null ? "正在读取城堡…" : "读取失败："+castleError);
+    internal void OpenPreview(bool fullscreen=false)
+    {
+        if(closed || creating || readyCastle is null || OperationWindow.IsBusy || WorkspaceMessageBox.IsShowing) return;
+        if(previewWindow is null)
+        {
+            var window=new CastlePreviewWindow(); previewWindow=window;
+            if(Window.GetWindow(this) is { IsVisible:true } owner) window.Owner=owner;
+            window.ReturnRequested+=(_,_)=>{ PreviewReturnRequested?.Invoke(this,EventArgs.Empty); window.Close(); };
+            window.Closing+=(_,e)=>{ if(WorkspaceMessageBox.IsShowing || OperationWindow.IsBusy) e.Cancel=true; };
+            window.Closed+=(_,_)=>{ if(ReferenceEquals(previewWindow,window)) previewWindow=null; };
+            SyncPreviewWindow();
+        }
+        if(previewWindow.WindowState==WindowState.Minimized) previewWindow.WindowState=WindowState.Normal;
+        if(!previewWindow.IsVisible) previewWindow.Show();
+        if(fullscreen) previewWindow.SetFullscreen(true);
+        previewWindow.Activate();
+    }
+    internal void ClosePreview() => previewWindow?.Close();
+    private void PreviewWindowClick(object sender,RoutedEventArgs e) => OpenPreview();
+    private void PreviewFullscreenClick(object sender,RoutedEventArgs e) => OpenPreview(fullscreen:true);
     private async Task SetAvatarPath(string? path, bool manual)
     {
         if (manual) manualAvatar = true;
@@ -170,6 +197,7 @@ public partial class LordCreationPage : UserControl
         Retry.Visibility = behaviorError is not null || castleError is not null || avatarError is not null || submitError is not null ? Visibility.Visible : Visibility.Collapsed;
         Create.IsEnabled = !creating && validName && readyBehavior is not null && readyCastle is not null && !avatarLoading && problem is null;
         Cancel.IsEnabled = !creating; Form.IsEnabled = !creating;
+        PreviewWindowButton.IsEnabled=PreviewFullscreenButton.IsEnabled=!creating && readyCastle is not null;
     }
     private static bool PreviewError(Exception error) => error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or System.Text.Json.JsonException;
     private async void CreateClick(object sender, RoutedEventArgs e) => await Submit();

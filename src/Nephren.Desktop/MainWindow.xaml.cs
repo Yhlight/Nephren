@@ -64,6 +64,7 @@ public partial class MainWindow : Window
         this.startupPath = startupPath;
         this.settingsPath = settingsPath;
         workbench = new(workspaceCommit);
+        navigation=new(workbench); workbenchCommands=new(workbench);
         configurationStore=new ConfigurationStore(settingsPath,legacySettingsPath,ValidateSettingsValues);
         DiagnosticLog.Initialize(settingsPath);
         var settings = LoadSettings();
@@ -84,6 +85,7 @@ public partial class MainWindow : Window
         CreationPane.CreateRequested += CreateLordDraft;
         CreationPane.CancelRequested += (_, _) => CloseCreation();
         CreationPane.ImportRequested += async (_, path) => await RunAsync(() => ImportLordBundle(path));
+        CreationPane.PreviewReturnRequested+=(_,_)=>{ if(creationOpen) { ActivateCreation(); ShowMainWindow(); } };
         CastlePane.SetDisplayOptions(settings.BlueprintDisplay ?? new());
         CastlePane.SetEditorPreferences(settings.BlueprintEditor ?? new());
         CastlePane.SetFragmentLibrary(new CastleFragmentLibrary(Path.Combine(Path.GetDirectoryName(settingsPath)!, "blueprint-fragments")));
@@ -943,6 +945,7 @@ public partial class MainWindow : Window
             }
             PersistWorkbench();
             closingMainWindow = true;
+            CreationPane.ClosePreview();
             blueprintWindow?.Close();
             draftTimer?.Stop();
             try { workbench.Dispose(); }
@@ -1069,6 +1072,8 @@ public partial class MainWindow : Window
             e.Handled = true;
             Run(() => { if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) Save(ActiveDocument, true); else SaveWorkspace(); });
         }
+        else if(e.Key==Key.W && modifiers==ModifierKeys.Control && navigation.Current is { } target)
+        { e.Handled=true; Run(()=>CloseWorkbenchTarget(target)); }
         else if (e.Key == Key.O && modifiers == ModifierKeys.Control)
         {
             e.Handled = true;

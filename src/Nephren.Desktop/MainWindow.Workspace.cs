@@ -13,6 +13,8 @@ namespace Nephren.Desktop;
 public partial class MainWindow
 {
     private readonly WorkbenchSessionManager workbench;
+    private readonly WorkbenchNavigation navigation;
+    private readonly WorkbenchCommands workbenchCommands;
     private readonly ProjectEditorState standaloneEditors = new();
     private ProjectEditorState editorState => workbench.ActiveDocument?.Editors ?? workbench.Active?.Editors ?? standaloneEditors;
     private LordWorkspaceSession? workspace => workbench.Active?.Workspace;
