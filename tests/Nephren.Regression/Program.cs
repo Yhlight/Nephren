@@ -30,6 +30,9 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Original lord media replaces complete slots and subtitles while preserving titles with apply and clear undo",OriginalMediaChecks.Apply),
+    ("Original lord media validation and pending failures leave all files and drafts unchanged",OriginalMediaChecks.Failure),
+    ("Unchanged document checkpoints avoid metadata writes while validating changed pending and corrupt blocks",OriginalMediaChecks.Checkpoint),
     ("Original speech mappings preserve internal identities classic names and explicit missing events",OriginalSpeechChecks.Mapping),
     ("Original speech reuse stages only selected missing slots and preserves custom media with one undo",OriginalSpeechChecks.Staging),
     ("Original speech read failures and forged sources leave the work unchanged",OriginalSpeechChecks.Failure),

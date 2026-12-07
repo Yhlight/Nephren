@@ -243,7 +243,12 @@ public partial class MainWindow
     private void WorkspaceReloaded(object? sender, WorkspaceReloadEventArgs e)
     {
         CaptureProjectView();
-        if (e.PreserveDrafts) StoreEditorDrafts();
+        if(e.ReloadPendingState)
+        {
+            var draft=JsonSerializer.Deserialize<WorkspaceDraft>(workspace!.PendingState.Length==0 ? "{\"Editors\":{}}" : workspace.PendingState)!;
+            editorDrafts.Clear();foreach(var pair in draft.Editors) editorDrafts[pair.Key]=pair.Value;
+        }
+        else if (e.PreserveDrafts) StoreEditorDrafts();
         else editorDrafts.Clear();
         ChooseWorkspaceFiles();
         RebindWorkspace();

@@ -32,9 +32,10 @@ public sealed record LordWorkspaceSnapshot(Guid Id, string Name, bool IsCustom, 
     }
 }
 public sealed record WorkspaceRecovery(string Directory, string Name, DateTime UpdatedUtc);
-public sealed class WorkspaceReloadEventArgs(bool preserveDrafts) : EventArgs
+public sealed class WorkspaceReloadEventArgs(bool preserveDrafts,bool reloadPendingState=false) : EventArgs
 {
     public bool PreserveDrafts { get; } = preserveDrafts;
+    public bool ReloadPendingState { get; } = reloadPendingState;
 }
 
 /// <summary>A lord's editable copy. Only WorkspaceCommitService writes back to the source library.</summary>
@@ -439,19 +440,21 @@ public sealed partial class LordWorkspaceSession : IDisposable
     public Task PutFilesAsync(IReadOnlyDictionary<string, byte[]> files, IProgress<WorkspaceOperationProgress>? progress = null) =>
         PutFileSetAsync(files.ToDictionary(pair => pair.Key, pair => (byte[]?)pair.Value, StringComparer.OrdinalIgnoreCase), progress);
 
-    public async Task PutFileSetAsync(IReadOnlyDictionary<string, byte[]?> files, IProgress<WorkspaceOperationProgress>? progress = null)
+    public async Task PutFileSetAsync(IReadOnlyDictionary<string, byte[]?> files, IProgress<WorkspaceOperationProgress>? progress = null,Func<string,string>? transformPending = null)
     {
         RetryStaging();
         foreach (var (path, bytes) in files)
             if (bytes is not null && (path.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase) || CastleDocument.IsCompanion(path))) GameDocument.CheckJsonSize(bytes.Length, path);
         if (files.Count == 0) return;
         Interlocked.Increment(ref backgroundWrites);
-        try { await PutFilesCoreAsync(files, progress); }
+        try { await PutFilesCoreAsync(files, progress,transformPending); }
         finally { Interlocked.Decrement(ref backgroundWrites); }
     }
 
-    private async Task PutFilesCoreAsync(IReadOnlyDictionary<string, byte[]?> files, IProgress<WorkspaceOperationProgress>? progress)
+    private async Task PutFilesCoreAsync(IReadOnlyDictionary<string, byte[]?> files, IProgress<WorkspaceOperationProgress>? progress,Func<string,string>? transformPending)
     {
+        string previousPending=pendingState;
+        string nextPending=transformPending?.Invoke(previousPending) ?? previousPending;
         var originalSnapshot = Current;
         var ids = files.Keys.ToDictionary(path => path, path => fileIds.TryGetValue(path, out var id) ? id : Guid.NewGuid());
         foreach (string path in files.Keys) _ = Resolve(path);
@@ -484,15 +487,17 @@ public sealed partial class LordWorkspaceSession : IDisposable
         try
         {
             foreach (var pair in ids) fileIds[pair.Key] = pair.Value;
+            pendingState=nextPending;
+            if(Equivalent(next.Files,Current.Files) && nextPending!=previousPending) SaveCheckpoint();
             Record(next);
         }
         catch (Exception error)
         {
-            if (!ReferenceEquals(Current, next)) await Task.Run(() => Rollback(error));
+            if (!ReferenceEquals(Current, next)) { pendingState=previousPending;await Task.Run(() => Rollback(error)); }
             throw;
         }
         ForgetReplacedDocuments(files.Keys);
-        Reloaded?.Invoke(this, new(true));
+        Reloaded?.Invoke(this, new(true,transformPending is not null));
 
         void Rollback(Exception original)
         {

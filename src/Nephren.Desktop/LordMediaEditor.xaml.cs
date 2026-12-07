@@ -61,6 +61,7 @@ public partial class LordMediaEditor : UserControl
     private readonly Dictionary<string, (long Length, DateTime Modified, WaveInspection Inspection)> audioInspections = [];
     private OriginalSpeechLibrary? originals;
     private OriginalSpeechPlan? originalPlan;
+    private OriginalLordMediaPlan? originalMediaPlan;
     private long originalRevision;
     private bool settingOriginal;
     private MemoryStream? originalStream;
@@ -105,49 +106,72 @@ public partial class LordMediaEditor : UserControl
     private async Task RefreshOriginal()
     {
         long revision=++originalRevision;var library=originals;var owner=source;int lord=OriginalLordId ?? 0;
-        originalPlan=null;StopAudio();
+        originalPlan=null;originalMediaPlan=null;StopAudio();
         foreach(var row in rows) row.SetOriginal(null,null);
-        FillOriginal.IsEnabled=false;RetryOriginal.IsEnabled=library is not null;
+        ApplyOriginalButton.IsEnabled=false;RetryOriginal.IsEnabled=library is not null;
         OriginalStatus.Text=library is null ? "连接游戏后可读取原版语音；本地语音导入仍可使用。" : "正在读取所选领主语音…";
         if(library is null || owner is null) return;
         try
         {
-            var plan=await Task.Run(()=>library.Plan(lord));
+            var mediaPlan=await Task.Run(()=>new OriginalLordMediaLibrary(library).Plan(lord));
+            var plan=mediaPlan.Speech;
             await Dispatcher.InvokeAsync(()=>
             {
                 if(revision!=originalRevision || source!=owner || originals!=library) return;
-                originalPlan=plan;string name=lord==0 ? "通用语音" : GameLibrary.Lords[lord-1].Name;
+                originalPlan=plan;originalMediaPlan=mediaPlan;string name=lord==0 ? "通用语音" : GameLibrary.Lords[lord-1].Name;
                 foreach(var row in rows) row.SetOriginal(plan.Clips.FirstOrDefault(clip=>clip.Slot==row.File),name);
-                OriginalStatus.Text=$"{name} · {library.Language} · 可复用 {plan.Available}/{CustomLordMedia.Audio.Count} 条"+
-                    (plan.Available<CustomLordMedia.Audio.Count ? "；其余事件未提供对应录音。" : "。");
-                OriginalStatus.ToolTip=string.Join("\n",plan.Clips.Where(clip=>!clip.Available).Select(clip=>clip.Slot+"：未提供"));
-                FillOriginal.IsEnabled=plan.Available>0 && !assigning;
+                OriginalStatus.Text=$"{name} · 语音 {library.Language} {plan.Available}/32 · 字幕 {mediaPlan.Locale} {mediaPlan.Subtitles.Count}/30 · 表情 {mediaPlan.Videos}/4。";
+                OriginalStatus.ToolTip=string.Join("\n",plan.Clips.Concat(mediaPlan.Expressions).Where(clip=>!clip.Available).Select(clip=>clip.Slot+"：未提供，应用时清除当前槽位"));
+                ApplyOriginalButton.IsEnabled=!assigning;
             });
         }
         catch(Exception error) when(IsMediaError(error))
-        { await Dispatcher.InvokeAsync(()=>{if(revision==originalRevision) OriginalStatus.Text="原版语音读取失败："+error.Message;}); }
+        { await Dispatcher.InvokeAsync(()=>{if(revision==originalRevision) OriginalStatus.Text="原版领主媒体读取失败："+error.Message;}); }
     }
-    private void FillOriginalClick(object sender,RoutedEventArgs e)=>Run(()=>ReuseOriginal(null));
+    private void ApplyOriginalClick(object sender,RoutedEventArgs e)=>Run(()=>ApplyOriginal(null));
+    internal void ApplyOriginal(Func<string,bool>? confirm)
+    {
+        if(assigning || source?.Workspace is not { } workspace || originals is not { } library || originalMediaPlan is not { } plan) return;
+        string name=plan.Speech.Lord==0 ? "通用领主" : GameLibrary.Lords[plan.Speech.Lord-1].Name;
+        string message=$"应用“{name}”的原版媒体？\n语音 {plan.Speech.Available}/32 · 字幕 {plan.Locale} {plan.Subtitles.Count}/30 · 表情 {plan.Videos}/4。\n将替换全部对应语音、字幕（含尚未保存的字幕输入）和表情；原版缺失项清空。称号及其他内容保留。可撤销回到应用前的已暂存媒体，保存当前作品后生效。";
+        if(!(confirm?.Invoke(message) ?? WorkspaceMessageBox.Show(Window.GetWindow(this),message,"应用原版领主",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)) return;
+        StopAudio();assigning=true;ApplyOriginalButton.IsEnabled=false;
+        try
+        {
+            OperationWindow.Run(Window.GetWindow(this),"应用原版领主",progress=>new OriginalLordMediaLibrary(library).ApplyAsync(workspace,plan,progress,LordEditor.WithoutSubtitleDrafts));
+            RefreshFiles();SetNote("已应用原版领主的语音、字幕和表情；缺失项已清空。可撤销，保存当前作品后生效。");PendingChanged?.Invoke(this,EventArgs.Empty);
+        }
+        finally { assigning=false;ApplyOriginalButton.IsEnabled=originalMediaPlan is not null; }
+    }
+    private void ClearSpeechClick(object sender,RoutedEventArgs e)=>Run(()=>ClearSpeech(null));
+    internal void ClearSpeech(Func<string,bool>? confirm)
+    {
+        if(assigning || source?.Workspace is not { } workspace || !rows.Any(row=>!row.IsVideo && row.Installed)) return;
+        const string message="清空当前作品的全部语音录音？字幕、表情和称号保留。可一次撤销，保存当前作品后生效。";
+        if(!(confirm?.Invoke(message) ?? WorkspaceMessageBox.Show(Window.GetWindow(this),message,"清空语音",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)) return;
+        StopAudio();assigning=true;
+        try { OperationWindow.Run(Window.GetWindow(this),"清空语音",progress=>OriginalLordMediaLibrary.ClearSpeechAsync(workspace,progress));RefreshFiles();SetNote("已暂存清空全部语音，字幕和表情保留。可撤销，保存当前作品后生效。");PendingChanged?.Invoke(this,EventArgs.Empty); }
+        finally { assigning=false; }
+    }
     private void ReuseOriginalClick(object sender,RoutedEventArgs e)
     { if(sender is FrameworkElement { DataContext:MediaSlot slot }) Run(()=>ReuseOriginal(slot),slot); }
-    private void ReuseOriginal(MediaSlot? slot)
+    private void ReuseOriginal(MediaSlot slot)
     {
         if(assigning || source?.Workspace is not { } workspace || originals is not { } library || originalPlan is not { } plan) return;
         var owner=source;
         if(slot is { Installed:true } && WorkspaceMessageBox.Show(Window.GetWindow(this),"用所选原版语音替换“"+slot.Label+"”的自定义录音？可撤销。","替换语音",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
-        StopAudio();assigning=true;FillOriginal.IsEnabled=false;
+        StopAudio();assigning=true;ApplyOriginalButton.IsEnabled=false;
         try
         {
-            string[] selected=slot is null ? CustomLordMedia.Audio.ToArray() : [slot.File];
-            int copied=OperationWindow.Run(Window.GetWindow(this),"复用原版语音",progress=>library.StageAsync(workspace,plan,selected,overwrite:slot is not null,progress));
+            int copied=OperationWindow.Run(Window.GetWindow(this),"复用原版语音",progress=>library.StageAsync(workspace,plan,[slot.File],overwrite:true,progress));
             if(source==owner)
             {
                 RefreshFiles();
-                SetNote(copied>0 ? $"已暂存 {copied} 条原版语音，可整批撤销。已有语音及未提供的事件保持原状；保存当前作品后生效。" : "没有需要补齐的可用语音；已有语音和未提供的事件保持原状。");
+                SetNote(copied>0 ? "已暂存此条原版语音，可撤销；保存当前作品后生效。" : "所选原版领主没有此事件的录音。");
                 if(copied>0) PendingChanged?.Invoke(this,EventArgs.Empty);
             }
         }
-        finally { assigning=false;FillOriginal.IsEnabled=originalPlan?.Available>0; }
+        finally { assigning=false;ApplyOriginalButton.IsEnabled=originalMediaPlan is not null; }
     }
 
     internal void SetConverter(string? path)
@@ -191,7 +215,7 @@ public partial class LordMediaEditor : UserControl
         StopAudio();
         source = value;
         audioInspections.Clear();
-        originalRevision++;originalPlan=null;
+        originalRevision++;originalPlan=null;originalMediaPlan=null;
         Unavailable.Visibility = source is null ? Visibility.Visible : Visibility.Collapsed;
         MediaContent.Visibility = source is null ? Visibility.Collapsed : Visibility.Visible;
         if (source is null)
@@ -230,6 +254,7 @@ public partial class LordMediaEditor : UserControl
             row.RefreshFile();
         Availability.Text = $"语音 {rows.Count(row => !row.IsVideo && row.Installed)} / {CustomLordMedia.Audio.Count}"
             + $" · 表情视频 {rows.Count(row => row.IsVideo && row.Installed)} / {CustomLordMedia.Video.Count}";
+        ClearSpeechButton.IsEnabled=rows.Any(row=>!row.IsVideo && row.Installed);
         ApplyFilters();
         InspectRows();
     }
@@ -528,7 +553,7 @@ public partial class LordMediaEditor : UserControl
     }
 
     private static bool IsMediaError(Exception error) => error is IOException or InvalidDataException or UnauthorizedAccessException or
-        InvalidOperationException or Win32Exception or DecoderFallbackException;
+        InvalidOperationException or Win32Exception or DecoderFallbackException or System.Text.Json.JsonException;
 
     private sealed record MediaSlot(string Directory, string File, string Label, string Help, bool IsVideo, LordMediaText? Subtitle, bool CanEditText)
         : INotifyPropertyChanged

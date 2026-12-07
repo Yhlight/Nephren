@@ -18,6 +18,12 @@ internal static partial class DesktopRegression
         foreach(int id in new[]{1,26})
             foreach(string slot in new[]{"TAUNT1.wav","TAUNT2.wav","ADD_PLAYER.wav"})
                 File.WriteAllBytes(Path.Combine(folder,OriginalSpeechLibrary.FileName(id,slot)),Media09Wave());
+        string text=Path.Combine(game,"Assets/Text/crusader.txt");Directory.CreateDirectory(Path.GetDirectoryName(text)!);
+        var lines=new List<string>{"zhCN",">>TEXTSTART"};
+        for(int section=1;section<=222;section++) { lines.Add(">>"+section+"-----");lines.AddRange(section==222 ? Enumerable.Range(0,1020).Select(index=>"字幕 "+index) : ["text"]); }
+        File.WriteAllLines(text,lines);
+        string videos=Path.Combine(GameLibrary.GameDataDirectory(game),"Assets/GUI/Video/Lords");Directory.CreateDirectory(videos);
+        foreach(string slot in CustomLordMedia.Video) File.WriteAllBytes(Path.Combine(videos,OriginalLordMediaLibrary.VideoName(26,slot)!),[0x1A,0x45,0xDF,0xA3,..new byte[28]]);
         var library=new OriginalSpeechLibrary(game);Call(Field(window,"LordPane")!,"ConfigureOriginalSpeech",library);
         ((RadioButton)Field(window,"LordTab")!).IsChecked=true;Call(Field(window,"LordPane")!,"OpenMedia");Media09Await(Media09Pane(window));return library;
     }
@@ -33,7 +39,7 @@ internal static partial class DesktopRegression
         Call(media,"StopPreview");
         Assert(TreeFingerprint(session.DataDirectory)==before && !File.Exists(session.Resolve("media/TAUNT1.wav")),"Audition copied or installed the reference.");
         HpInput(window).Text="raw input retained";
-        Call(media,"FillOriginalClick",media,new RoutedEventArgs());
+        Call(media,"ApplyOriginal",new Func<string,bool>(_=>true));
         Assert(session.Snapshot.Files.Count(file=>file.Path.StartsWith("media/") && file.Path.EndsWith(".wav"))==3 && TreeFingerprint(session.DataDirectory)==before && HpInput(window).Text=="raw input retained",
             "Speech reuse changed another raw field, failed to stage all selected available clips or installed early.");
         session.Undo();Media09Await(media);Assert(!File.Exists(session.Resolve("media/TAUNT1.wav")),"Speech batch did not undo in one step.");
@@ -58,7 +64,7 @@ internal static partial class DesktopRegression
         Call(window,"ActivateProject",a,null);Call(Field(window,"LordPane")!,"OpenMedia");Media09Await(media);
         Assert((int)Field(media,"OriginalLordId")! ==26,"Voice source view leaked across work tabs.");
         int? field=((LordDocument)Field(window,"lord")!).Value("opponent_type_for_speech");
-        Call(media,"FillOriginalClick",media,new RoutedEventArgs());
+        Call(media,"ApplyOriginal",new Func<string,bool>(_=>true));
         Assert(Manager(window).Active==a && a.Workspace.Snapshot.Files.Any(file=>file.Path=="media/TAUNT1.wav") &&
             Manager(window).Sessions.Single(project=>project!=a).Workspace.Snapshot.Files.All(file=>file.Path!="media/TAUNT1.wav") &&
             ((LordDocument)Field(window,"lord")!).Value("opponent_type_for_speech")==field,"Original audio reuse switched targets or silently rewrote the raw speech identity.");
@@ -67,10 +73,10 @@ internal static partial class DesktopRegression
     {
         var library=Media09Fixture(window,root);var media=Media09Pane(window);((ComboBox)Field(media,"OriginalLord")!).SelectedValue=1;Media09Await(media);
         string file=library.Plan(1).Clips.First(clip=>clip.Slot=="TAUNT2.wav").Path!;File.WriteAllBytes(file,[1,2,3]);
-        Call(media,"FillOriginalClick",media,new RoutedEventArgs());
-        Assert(((TextBlock)Field(media,"Note")!).Text.Length>0 && !File.Exists(session.Resolve("media/TAUNT1.wav")) && !(bool)Field(media,"assigning")!,"A failed import partially staged audio or left the editor busy.");
+        try { Call(media,"ApplyOriginal",new Func<string,bool>(_=>true));throw new InvalidOperationException("Bad original audio accepted."); } catch(InvalidDataException) { }
+        Assert( !File.Exists(session.Resolve("media/TAUNT1.wav")) && !(bool)Field(media,"assigning")!,"A failed import partially staged audio or left the editor busy.");
         File.WriteAllBytes(file,Media09Wave());Call(media,"RetryOriginalClick",media,new RoutedEventArgs());Media09Await(media);
-        Call(media,"FillOriginalClick",media,new RoutedEventArgs());Assert(File.Exists(session.Resolve("media/TAUNT1.wav")),"Retry did not recover original speech reuse.");
+        Call(media,"ApplyOriginal",new Func<string,bool>(_=>true));Assert(File.Exists(session.Resolve("media/TAUNT1.wav")),"Retry did not recover original speech reuse.");
     }
     private static void Media09Layout(MainWindow window,LordWorkspaceSession session,string root)
     {

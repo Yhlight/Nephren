@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -88,6 +89,24 @@ public partial class LordEditor
     {
         var draft = JsonSerializer.Deserialize<EditorDraft>(source);
         if (draft is not null) target.SetEdits(ParseDraftEdits(draft.Fields));
+    }
+
+    internal static string WithoutSubtitleDrafts(string pending)
+    {
+        if(pending.Length==0) return pending;
+        var root=System.Text.Json.Nodes.JsonNode.Parse(pending)!.AsObject();
+        if(root["Editors"] is not System.Text.Json.Nodes.JsonObject editors) throw new InvalidDataException("作品草稿无法识别，尚未应用。");
+        foreach(string key in editors.Select(pair=>pair.Key).ToArray())
+        {
+            if(!key.StartsWith("lord:",StringComparison.Ordinal) || editors[key]?.GetValue<string>() is not { Length:>0 } raw) continue;
+            var draft=System.Text.Json.Nodes.JsonNode.Parse(raw)!.AsObject();
+            if(draft["Media"] is not System.Text.Json.Nodes.JsonArray media) throw new InvalidDataException("媒体草稿无法识别，尚未应用。");
+            for(int i=media.Count-1;i>=0;i--)
+                if(media[i]?["Tag"]?.GetValue<string>() is { } tag && CustomLordMedia.Subtitles.Contains(tag,StringComparer.Ordinal)) media.RemoveAt(i);
+            if(draft["Fields"] is System.Text.Json.Nodes.JsonArray { Count:0 } && media.Count==0) editors.Remove(key);
+            else editors[key]=draft.ToJsonString();
+        }
+        return root.ToJsonString();
     }
 
     internal static void ApplyDraftMedia(LordWorkspaceSession workspace, IEnumerable<string> sources)

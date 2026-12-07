@@ -47,7 +47,8 @@ internal static partial class PackageSmoke
                 string? expiredCache=null,futureCache=null;string? futureMetadata=null;
                 if(scenario=="original-speech")
                 {
-                    var deployment=new LordDeployment(data);deployment.CreateCustom("Speech fixture",LordDocument.Load(Path.Combine(directory,"samples","IndustryDemo.lordjson")),CastleDocument.New());
+                    var deployment=new LordDeployment(data);var lord=LordDocument.Load(Path.Combine(directory,"samples","IndustryDemo.lordjson"));
+                    lord.Set(LordSchema.Fields.Single(field=>field.Id=="opponent_type"),26);lord.Set(LordSchema.Fields.Single(field=>field.Id=="opponent_type_for_speech"),26);deployment.CreateCustom("Speech fixture",lord,CastleDocument.New());
                     using var workspace=LordWorkspaceSession.Open(data,deployment.Installed().Single(),Path.Combine(root,"workspaces"));
                     var behavior=workspace.Snapshot.Files.Single(file=>file.Path.EndsWith(".lordjson"));var castle=workspace.Snapshot.Files.Single(file=>file.Path.EndsWith(".aivjson"));
                     workspace.SetPendingState(JsonSerializer.Serialize(new Nephren.Desktop.Workspaces.WorkspaceDraft([],behavior.Id,castle.Id,Nephren.Desktop.Workspaces.WorkspacePage.Behavior)));
@@ -252,11 +253,14 @@ internal static partial class PackageSmoke
         timer.Restart();AutomationElement? fill=null;
         while(timer.Elapsed<TimeSpan.FromSeconds(20))
         {
-            fill=AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"FillOriginal"));
+            fill=AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"ApplyOriginalButton"));
             if(fill?.Current.IsEnabled==true && !fill.Current.IsOffscreen) break;Thread.Sleep(100);
         }
         if(fill?.Current.IsEnabled!=true) throw new IOException("Packaged original speech did not become available.");
-        ((InvokePattern)fill.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        var apply=Task.Run(()=>((InvokePattern)fill.GetCurrentPattern(InvokePattern.Pattern)).Invoke());
+        nint confirm=WaitForNamedWindow(process,"应用原版领主");
+        if(!PostMessage(confirm,0x0111,6,0)) throw new IOException("Cannot confirm packaged media apply.");
+        apply.GetAwaiter().GetResult();
         timer.Restart();int staged=0;
         while(timer.Elapsed<TimeSpan.FromSeconds(20))
         {
@@ -264,8 +268,20 @@ internal static partial class PackageSmoke
             if(staged>0 && AutomationElement.FromHandle(window).Current.IsEnabled) break;Thread.Sleep(100);
         }
         string installedMedia=Path.Combine(fixture,"data","CustomMedia","Speech fixture");
-        if(staged!=1 || Directory.Exists(installedMedia) && Directory.EnumerateFiles(installedMedia,"*",SearchOption.AllDirectories).Any()) throw new IOException("Packaged original speech was not staged separately from installed files.");
+        if(staged!=1 || Directory.GetFiles(Path.Combine(fixture,"workspaces"),"angry.webm",SearchOption.AllDirectories).Length!=1 || Directory.GetFiles(Path.Combine(fixture,"workspaces"),"text.txt",SearchOption.AllDirectories).Length!=1 || Directory.Exists(installedMedia) && Directory.EnumerateFiles(installedMedia,"*",SearchOption.AllDirectories).Any()) throw new IOException("Packaged original speech was not staged separately from installed files.");
         activeEvidence?.Stage("original-speech-staged-from-local-install",new{staged=true,implicitSave=false});
+        var clear=AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"ClearSpeechButton"))!;
+        var clearing=Task.Run(()=>((InvokePattern)clear.GetCurrentPattern(InvokePattern.Pattern)).Invoke());
+        nint clearConfirm=WaitForNamedWindow(process,"清空语音");
+        if(!PostMessage(clearConfirm,0x0111,6,0)) throw new IOException("Cannot confirm packaged speech clear.");
+        clearing.GetAwaiter().GetResult();timer.Restart();
+        while(timer.Elapsed<TimeSpan.FromSeconds(20) && (Directory.GetFiles(Path.Combine(fixture,"workspaces"),"*.wav",SearchOption.AllDirectories).Length>0 || !AutomationElement.FromHandle(window).Current.IsEnabled)) Thread.Sleep(100);
+        if(Directory.GetFiles(Path.Combine(fixture,"workspaces"),"*.wav",SearchOption.AllDirectories).Length!=0 || Directory.GetFiles(Path.Combine(fixture,"workspaces"),"angry.webm",SearchOption.AllDirectories).Length!=1 || Directory.GetFiles(Path.Combine(fixture,"workspaces"),"text.txt",SearchOption.AllDirectories).Length!=1) throw new IOException("Packaged clear changed other media or retained speech.");
+        var undo=AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"UndoButton"))!;
+        ((InvokePattern)undo.GetCurrentPattern(InvokePattern.Pattern)).Invoke();timer.Restart();
+        while(timer.Elapsed<TimeSpan.FromSeconds(15) && Directory.GetFiles(Path.Combine(fixture,"workspaces"),"TAUNT1.wav",SearchOption.AllDirectories).Length!=1) Thread.Sleep(100);
+        if(Directory.GetFiles(Path.Combine(fixture,"workspaces"),"TAUNT1.wav",SearchOption.AllDirectories).Length!=1) throw new IOException("Packaged clear undo did not restore speech.");
+        activeEvidence?.Stage("whole-media-applied-speech-cleared-and-undone",new{expressions=true,subtitles=true,implicitSave=false});
     }
     private static void CheckDocumentStorage(Process process,nint window,string expired,string future,string original)
     {

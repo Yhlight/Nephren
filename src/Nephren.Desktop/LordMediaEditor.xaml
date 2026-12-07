@@ -55,21 +55,22 @@
         <StackPanel x:Name="MediaContent" Visibility="Collapsed">
             <Border BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="5" Padding="9" Margin="0,0,0,10">
                 <StackPanel>
-                    <TextBlock Text="复用游戏原版语音" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                    <TextBlock Text="复用原版领主" FontWeight="SemiBold" Margin="0,0,0,5"/>
                     <ComboBox x:Name="OriginalLord" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="OriginalLordChanged"
-                              AutomationProperties.Name="原版语音领主" MaxDropDownHeight="320"/>
+                              AutomationProperties.Name="原版领主" MaxDropDownHeight="320"/>
                     <WrapPanel Margin="0,6,0,0">
-                        <Button x:Name="FillOriginal" Content="补齐未设置语音" Click="FillOriginalClick" Margin="0,0,6,4"
-                                ToolTip="复制所选领主可用的原版语音，保留已有自定义语音；先暂存，可整批撤销。"/>
+                        <Button x:Name="ApplyOriginalButton" Content="应用原版领主" Click="ApplyOriginalClick" Margin="0,0,6,4"
+                                ToolTip="全部替换当前作品的语音、字幕及表情，缺失项清空；先暂存，可撤销。"/>
                         <Button x:Name="RetryOriginal" Content="重新读取" Click="RetryOriginalClick" Margin="0,0,0,4"/>
                     </WrapPanel>
                     <TextBlock x:Name="OriginalStatus" Style="{StaticResource MutedLabel}"/>
-                    <TextBlock Text="可先试听，再复用单条或补齐空位。复用后成为本作品的自定义语音，保存作品后生效；原版未提供的事件保持原状。" Style="{StaticResource MutedLabel}" Margin="0,4,0,0"/>
+                    <TextBlock Text="应用会替换全部语音、字幕和表情，原版缺失项清空。可撤销，保存当前作品后生效。语音来自英语录音，字幕使用当前游戏文本语言。" Style="{StaticResource MutedLabel}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
             <WrapPanel Margin="0,0,0,5">
                 <Button Content="批量导入语音…" Click="ImportClick" Margin="0,0,6,4"
                         ToolTip="按游戏事件文件名导入缺少的 WAV，保留已有语音。" />
+                <Button x:Name="ClearSpeechButton" Content="一键清空语音" Click="ClearSpeechClick" Margin="0,0,6,4" ToolTip="移除全部语音录音，保留字幕和表情；先暂存，可撤销。"/>
                 <Button Content="打开素材目录" Click="OpenDirectoryClick" Margin="0,0,8,4"
                         ToolTip="打开已保存作品的 CustomMedia 目录；尚未创建时提示先保存。" />
                 <TextBlock x:Name="Availability" Style="{StaticResource MutedLabel}" Margin="0,6,0,4" />

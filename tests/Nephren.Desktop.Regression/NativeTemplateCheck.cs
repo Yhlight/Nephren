@@ -113,15 +113,22 @@ internal static partial class DesktopRegression
             passed.Add("Actual-template creation stages an independent custom work without installing or changing other drafts");
             var speechLibrary=new OriginalSpeechLibrary(install);var speechPlans=Enumerable.Range(1,29).Select(speechLibrary.Plan).ToArray();
             Assert(speechPlans.All(plan=>plan.Available==(plan.Lord<=4 ? 15 : 32)),"Installed original speech event mapping differs from the verified identity catalog.");
+            var mediaPlans=Enumerable.Range(1,29).Select(id=>new OriginalLordMediaLibrary(speechLibrary).Plan(id)).ToArray();
+            Assert(mediaPlans.All(plan=>plan.Subtitles.Count==30 && plan.Videos==(plan.Speech.Lord<=4 ? 0 : 4)),"Actual media catalog is incomplete.");
             var speech=speechLibrary.Plan(26);var speechHashes=speech.Clips.Where(clip=>clip.Available).ToDictionary(clip=>clip.Path!,clip=>FileHash(clip.Path!));
+            var originalMediaHashes=mediaPlans[25].Expressions.Where(clip=>clip.Available).ToDictionary(clip=>clip.Path!,clip=>FileHash(clip.Path!));
+            string originalTextPath=Path.Combine(install,"Assets/Text/crusader.txt");originalMediaHashes[originalTextPath]=FileHash(originalTextPath);
             ((RadioButton)Field(window,"LordTab")!).IsChecked=true;Call(Field(window,"LordPane")!,"OpenMedia");
             var media=Media09Pane(window);((ComboBox)Field(media,"OriginalLord")!).SelectedValue=26;Media09Await(media);
-            Call(media,"FillOriginalClick",media,new RoutedEventArgs());
+            Call(media,"ApplyOriginal",new Func<string,bool>(_=>true));
             var voiceWork=manager.Active!.Workspace;
             Assert(voiceWork.Snapshot.Files.Count(file=>file.Path.StartsWith("media/") && file.Path.EndsWith(".wav"))==32 && fixtureBefore==TreeFingerprint(deployment.DataDirectory),
                 "Actual original speech copy did not remain staged or omitted expected events.");
             Assert(speech.Clips.All(clip=>File.ReadAllBytes(voiceWork.Resolve("media/"+clip.Slot)).SequenceEqual(speechLibrary.Read(clip))) && speechHashes.All(pair=>FileHash(pair.Key)==pair.Value),
                 "Original speech copy changed source bytes or mismatched event files.");
+            Assert(CustomLordMedia.Video.All(slot=>File.ReadAllBytes(voiceWork.Resolve("media/"+slot)).SequenceEqual(File.ReadAllBytes(mediaPlans[25].Expressions.Single(clip=>clip.Slot==slot).Path!))) && CustomLordMedia.Subtitles.All(tag=>CustomLordMedia.GetText(File.ReadAllText(voiceWork.Resolve("media/text.txt")),tag)==mediaPlans[25].Subtitles[tag]),"Actual expressions/subtitles did not match their original source.");
+            Assert(originalMediaHashes.All(pair=>FileHash(pair.Key)==pair.Value),"Original video or subtitle sources changed during apply.");
+            passed.Add("All 29 original media catalogs and byte-exact Baldwin expressions/subtitles apply without source writes");
             passed.Add("All 29 installed English voice identities map explicitly, with 15 classic or 32 later events; 32 Baldwin clips stage byte-exact without source writes");
 
             foreach (var name in protectedFolders) Assert(originals[name] == TreeFingerprint(Path.Combine(userData, name)), "Actual game user content changed during readonly checks: " + name);
@@ -130,7 +137,7 @@ internal static partial class DesktopRegression
             var result = new { schemaVersion = 1, status = "passed", createdUtc = DateTime.UtcNow, gameDirectory = install,
                 nativeSha256 = nativeHash, managedSha256 = managedHash, protectedUserData = originals,
                 sourceBehaviorSha256 = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw))), castleHashes, checks = passed,
-                originalSpeech=speechPlans.Select(plan=>new{plan.Lord,plan.Available}),speechHashes,syntheticUserData = true, actualGameUserDataWritten = false, gamePlayAcceptance = "not performed" };
+                originalMedia=mediaPlans.Select(plan=>new{plan.Speech.Lord,plan.Videos,plan.Locale,subtitles=plan.Subtitles.Count}),originalSpeech=speechPlans.Select(plan=>new{plan.Lord,plan.Available}),speechHashes,originalMediaHashes,syntheticUserData = true, actualGameUserDataWritten = false, gamePlayAcceptance = "not performed" };
             File.WriteAllText(Path.Combine(output, "native-templates.json"), JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
             foreach (string check in passed) Console.WriteLine("PASS " + check);
             Console.WriteLine("INFO Native template evidence " + output);

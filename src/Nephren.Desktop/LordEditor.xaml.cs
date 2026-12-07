@@ -324,7 +324,7 @@ public partial class LordEditor : UserControl
             AddValueRow(region, label, input, field, null);
             AddFieldDescription(region, field);
             if(field.Id=="opponent_type_for_speech")
-                region.Children.Add(new TextBlock { Text=profile?.IsCustom==true ? "复用录音请使用下方的“复用游戏原版语音”。此字段只保留行为文件中的身份值。" : "此字段只保留行为文件中的身份值；复用原版录音需打开自定义领主作品。",
+                region.Children.Add(new TextBlock { Text=profile?.IsCustom==true ? "复用录音请使用下方的“复用原版领主”。此字段只保留行为文件中的身份值。" : "此字段只保留行为文件中的身份值；复用原版录音需打开自定义领主作品。",
                     Style=(Style)FindResource("MutedLabel"),Margin=new Thickness(0,5,0,0) });
             return region;
         }

@@ -15,6 +15,7 @@ public sealed class DocumentSessionStore : IDisposable
     private readonly Dictionary<string,string> textBlocks = new(ReferenceEqualityComparer.Instance);
     private HashSet<string> live = [];
     private bool disposed;
+    private string? lastMetadata;
     public string DirectoryPath { get; }
     private string Blocks => Path.Combine(DirectoryPath,"blobs");
     private string Metadata => Path.Combine(DirectoryPath,"document.json");
@@ -54,7 +55,20 @@ public sealed class DocumentSessionStore : IDisposable
         if(document.IsReadOnly) throw new InvalidDataException("只读资料不建立独立编辑缓存。");
         live=[];
         var record=document.CaptureSession(Put) with { Pending=pending.Length==0 ? null : Put(pending) };
-        AtomicFile.WriteText(Metadata,JsonSerializer.Serialize(record),overwrite:true);
+        string metadata=JsonSerializer.Serialize(record);
+        if(metadata==lastMetadata && File.Exists(Metadata))
+        {
+            WorkspaceStorageService.CheckNoLinks(Metadata);
+            if(File.ReadAllText(Metadata)==metadata)
+            {
+                foreach(string hash in live)
+                    if(WorkspaceStorageService.HashFile(WorkspaceStorageService.Child(Blocks,hash))!=hash) throw new InvalidDataException("文档恢复内容块损坏，原缓存已保留。");
+                using var skipped=WorkflowTrace.Step("document-checkpoint-unchanged");return;
+            }
+        }
+        using var writeTiming=WorkflowTrace.Step("document-checkpoint-write");
+        AtomicFile.WriteText(Metadata,metadata,overwrite:true);
+        lastMetadata=metadata;
         foreach(var key in textBlocks.Keys.Where(key=>!live.Contains(textBlocks[key])).ToArray()) textBlocks.Remove(key);
         // Only verified hash-named orphan blocks in this leased cache can be collected.
         WorkspaceStorageService.CollectBlocks(Blocks,live);
