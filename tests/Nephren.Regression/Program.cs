@@ -30,6 +30,7 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Native extension templates stage separately and publish only by explicit commit", NativeExtensionChecks.Staging),
     ("Workspace blueprint Save As preserves paired metadata, opaque evidence and failure atomicity", BlueprintFileSetChecks.WorkspaceCopies),
     ("Standalone blueprint transactions recover interrupted processes and protect external edits", BlueprintFileSetChecks.InterruptionRecovery),
     ("Population capacity follows keep, distinct housing, progress, ranges and selections", PopulationChecks.Capacity),

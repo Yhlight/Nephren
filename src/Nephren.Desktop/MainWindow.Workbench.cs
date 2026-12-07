@@ -12,26 +12,44 @@ public partial class MainWindow
     private void UpdateProjectTabs()
     {
         var tabs = workbench.Sessions.Select(project => new ProjectTab(project.Id,
-            project.Workspace.Name + (project.IsDirty ? " ●" : "") + (project.IsBusy ? " · 保存中" : "") + (project.CheckpointError is null ? "" : " · 草稿未备份"),
+            ProjectDisplayName(project) + (project.IsDirty ? " ●" : "") + (project.IsBusy ? " · 保存中" : "") + (project.CheckpointError is null ? "" : " · 草稿未备份"),
             project.Workspace.Name + "\n" + project.Workspace.TargetDirectory + (project.CheckpointError is null ? "" : "\n草稿检查点未完成：" + project.CheckpointError),
-            ReferenceEquals(project, workbench.Active))).ToArray();
+            activePreview is null && ReferenceEquals(project, workbench.Active)))
+            .Concat(templatePreviews.Select(preview => new ProjectTab(preview.Id, preview.Label + "〔只读〕", preview.Catalog.SourceKey, ReferenceEquals(preview, activePreview)))).ToArray();
         string signature = string.Join('|', tabs.Select(item => $"{item.Id}:{item.Title}:{item.Location}:{item.Active}"));
-        if (signature != projectTabSignature) { ProjectTabs.ItemsSource = tabs; projectTabSignature = signature; }
+        if (signature != projectTabSignature)
+        {
+            ProjectTabs.ItemsSource = tabs; projectTabSignature = signature;
+            Dispatcher.BeginInvoke(BringActiveProjectTabIntoView, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
         ProjectTabsBar.Visibility = tabs.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SaveAllProjectsButton.IsEnabled = tabs.Length > 0 && !workbench.Sessions.Any(project => project.IsBusy);
+        SaveAllProjectsButton.IsEnabled = workbench.Sessions.Count > 0 && !workbench.Sessions.Any(project => project.IsBusy);
+        if (activePreview is not null) TemplatePane.UpdateTargets(TemplateTargets());
+    }
+    private void ProjectTabsViewportChanged(object sender, SizeChangedEventArgs e) =>
+        Dispatcher.BeginInvoke(BringActiveProjectTabIntoView, System.Windows.Threading.DispatcherPriority.Loaded);
+    private void BringActiveProjectTabIntoView()
+    {
+        if (ProjectTabs.Items.OfType<ProjectTab>().FirstOrDefault(tab => tab.Active) is { } active &&
+            ProjectTabs.ItemContainerGenerator.ContainerFromItem(active) is FrameworkElement element) element.BringIntoView();
     }
     private void ProjectTabClick(object sender, RoutedEventArgs e)
     {
+        if (sender is Button { Tag: Guid previewId } && templatePreviews.FirstOrDefault(item => item.Id == previewId) is { } preview)
+        { _ = RunPreviewAsync(() => { ActivateTemplatePreview(preview); return LoadTemplatePreview(preview); }); return; }
         if (sender is Button { Tag: Guid id } && workbench.Sessions.FirstOrDefault(project => project.Id == id) is { } project)
             Run(() => { if (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))) return; ActivateProject(project); });
     }
     private void ProjectCloseClick(object sender, RoutedEventArgs e)
     {
+        if (sender is Button { Tag: Guid previewId } && templatePreviews.FirstOrDefault(item => item.Id == previewId) is { } preview)
+        { CloseTemplatePreview(preview); return; }
         if (sender is Button { Tag: Guid id } && workbench.Sessions.FirstOrDefault(project => project.Id == id) is { } project)
             Run(() => CloseProject(project));
     }
     private bool CloseProject(ProjectEditSession project, Func<string, WorkspaceLeaveChoice>? choose = null)
     {
+        var browsing = activePreview;
         if (project.IsBusy) { Status.Text = "请等待“" + project.Workspace.Name + "”保存完成。"; return false; }
         var bridge = new EditorBridge(this, project);
         if (!project.Workflow.TryLeave(bridge, choose ?? (name => WorkspaceMessageBox.Show(DialogOwner,
@@ -49,6 +67,7 @@ public partial class MainWindow
             workbench.Close(project); RefreshLibrary();
         }
         UpdateState();
+        if (browsing is not null && !browsing.Closed) ActivateTemplatePreview(browsing);
         return true;
     }
     private CancellationTokenSource? saveAllCancellation;

@@ -27,7 +27,7 @@ internal static partial class DesktopRegression
         Call(editor,"SetLordProfile",Field(Field(window,"LordPane")!,"profile")); Call(editor,"OpenProfile");
         Rc3Layout((FrameworkElement)editor.Content,1000,760);
         var brush=VisualDescendants((DependencyObject)editor.Content).OfType<Button>().Single(button=>AutomationProperties.GetName(button) == "编辑头像");
-        var overview=new WorkspaceOverview(); Call(overview,"ShowWorkspace",session,false);
+        var overview=new WorkspaceOverview(); Call(overview,"ShowWorkspace",session,false,null,null);
         var other=(Button)Field(overview,"PortraitEdit")!;
         Assert(brush.Visibility == Visibility.Visible && other.Visibility == Visibility.Visible,"A custom portrait has no brush entry.");
         Assert(ReferenceEquals(((System.Windows.Shapes.Path)brush.Content).Data,((System.Windows.Shapes.Path)other.Content).Data),"Portrait entries use different artwork.");

@@ -51,8 +51,9 @@ public partial class App : Application
     internal static async Task<IReadOnlyList<string>> ReadGameLords(string path)
     {
         string temporary = Path.Combine(Path.GetTempPath(), $"nephren-lords-{Guid.NewGuid():N}.json");
-        var startInfo = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true };
-        if (Path.GetFileNameWithoutExtension(startInfo.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+        string appHost = Path.ChangeExtension(typeof(App).Assembly.Location, ".exe");
+        var startInfo = new ProcessStartInfo(File.Exists(appHost) ? appHost : "dotnet") { UseShellExecute = false, CreateNoWindow = true };
+        if (!File.Exists(appHost))
             startInfo.ArgumentList.Add(typeof(App).Assembly.Location);
         startInfo.ArgumentList.Add("--read-game-lords");
         startInfo.ArgumentList.Add(path);

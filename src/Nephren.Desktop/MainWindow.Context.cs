@@ -82,7 +82,7 @@ public partial class MainWindow
                 !IsLordPath(file.Path), Directory.Exists(Path.GetDirectoryName(savedPath)));
             return;
         }
-        ContextActions.Add(menu, "打开文件或模板", LibraryFileOpenClick);
+        ContextActions.Add(menu, "只读查看模板", LibraryFileOpenClick);
     }
 
     private async void DeleteLordClick(object sender, RoutedEventArgs e) => await RunAsync(async () =>

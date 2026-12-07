@@ -1,0 +1,122 @@
+using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Nephren.Core;
+using Nephren.Desktop;
+using Nephren.Desktop.Workspaces;
+
+internal static partial class DesktopRegression
+{
+    private static void NativeTemplateCheck(string outputDirectory)
+    {
+        string output = Path.GetFullPath(outputDirectory);
+        if (Directory.Exists(output) || File.Exists(output)) throw new IOException("Choose a new evidence directory.");
+        string install = GameLibrary.FindInstallation(null) ?? throw new DirectoryNotFoundException("No game installation discovered; native template checks were not run.");
+        Directory.CreateDirectory(output);
+        string root = Directory.CreateTempSubdirectory("nephren-native-templates-").FullName;
+        var app = (System.Windows.Application)XamlReader.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestTheme.xaml")).Replace("x:Class=\"Nephren.Desktop.App\"", ""));
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        MainWindow? window = null;
+        var passed = new List<string>();
+        string userData = GameLibrary.UserDataDirectory();
+        var protectedFolders = new[] { "CustomLords", "ExtendedLords", "CustomMedia" };
+        var originals = protectedFolders.ToDictionary(name => name, name => TreeFingerprint(Path.Combine(userData, name)));
+        string nativeHash = FileHash(GameLibrary.NativeLibrary(install)), managedHash = FileHash(GameLibrary.ManagedAssembly(install));
+        try
+        {
+            var deployment = new LordDeployment(Path.Combine(root, "data"));
+            deployment.CreateCustom("Native Draft", LordDocument.Load(Path.Combine(AppContext.BaseDirectory, "Sample.lordjson")), CastleDocument.New());
+            string extended = Directory.CreateDirectory(deployment.Destination("Baldwin", false)).FullName;
+            File.WriteAllText(Path.Combine(extended, "Existing.aivjson"), CastleDocument.New().ToJson());
+            string settings = Path.Combine(root, "settings.json");
+            File.WriteAllText(settings, JsonSerializer.Serialize(new { GamePath = install, deployment.DataDirectory, WorkOffline = false, CheckForUpdates = false }));
+            window = ConfiguredWindow(settings);
+            var session = LordWorkspaceSession.Open(deployment.DataDirectory, deployment.Installed().Single(item => item.Name == "Native Draft"), Path.Combine(root, "workspaces"));
+            Call(window, "AdoptWorkspace", session, true);
+            var manager = (WorkbenchSessionManager)Field(window, "workbench")!; var originalWork = manager.Active!;
+            HpInput(window).Text = "native-invalid-input";
+            string fixtureBefore = TreeFingerprint(deployment.DataDirectory);
+            OpenLord(window, "鲍德温"); var nativeWork = manager.Active!;
+            var overview = Field(window, "OverviewPane")!;
+            var libraryPortrait = LordEntry(window, "鲍德温").GetType().GetProperty("Portrait")!.GetValue(LordEntry(window, "鲍德温"));
+            Assert(libraryPortrait is BitmapSource && ReferenceEquals(libraryPortrait, ((Image)Field(overview, "Portrait")!).Source), "Installed portrait differs between library and overview or failed to load.");
+            Assert(((TextBlock)Field(overview, "NameLabel")!).Text == "鲍德温" && Label(Call(window, "OpenLordEntry")!) == "鲍德温", "Installed identity differs across views.");
+            passed.Add("Installed library, overview and profile share Baldwin identity and portrait");
+
+            Preview(window, new OriginalBehaviorResource(Baldwin)); var behavior = CurrentPreview(window);
+            Assert(behavior.Behavior is { State: TemplateLoadState.Ready, Json: not null }, "Native default behavior did not load: " + behavior.Behavior?.Error);
+            Assert(((DataGrid)Field(Field(window, "TemplatePane")!, "BehaviorFields")!).Items.Count > 100 &&
+                ReferenceEquals(libraryPortrait, ((Image)Field(Field(window, "TemplatePane")!, "Portrait")!).Source), "Native default fields or portrait unavailable in readonly viewer.");
+            passed.Add("Verified native default table loads real Baldwin parameters in readonly view");
+            RenderNative(window, "behavior", new(1280, 860));
+            var castleHashes = new Dictionary<int, string>();
+            for (int slot = 0; slot < 2; slot++)
+            {
+                Preview(window, new OriginalCastleResource(new(Baldwin.Id, slot))); var current = CurrentPreview(window);
+                Assert(current.Castle is { State: TemplateLoadState.Ready, Json: not null }, "Native castle did not load: " + current.Castle?.Error);
+                var document = CastleDocument.Parse(current.Castle!.Json!);
+                Assert(document.Steps.Count > 0, "Native castle view was empty.");
+                castleHashes[slot] = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(current.Castle.Json!)));
+            }
+            Assert(castleHashes[0] != castleHashes[1], "Two distinct native castle choices reused the same content.");
+            passed.Add("Two real Baldwin castle templates load distinctly without creating editable files");
+            RenderNative(window, "castle", new(1280, 860)); RenderNative(window, "castle-compact", new(760, 460));
+            Assert(nativeWork.Workspace.Snapshot.Files.Count == 1 && !nativeWork.IsDirty && fixtureBefore == TreeFingerprint(deployment.DataDirectory), "Native browsing staged or published implicit files.");
+            passed.Add("Behavior and castle browsing preserve fixture game files and clean native extension");
+
+            Call(window, "ActivateProject", originalWork, null);
+            Assert(HpInput(window).Text == "native-invalid-input", "Native browsing lost the prior invalid field.");
+            passed.Add("Original invalid custom-work input survives actual installed-template browsing");
+            string raw = behavior.Behavior!.Json!;
+            string copy = (string)Call(window, "CopyTemplateToProject", behavior, nativeWork, false)!;
+            Assert(nativeWork.IsDirty && fixtureBefore == TreeFingerprint(deployment.DataDirectory) &&
+                LordDocument.Load(copy).ToJson() == LordDocument.Parse(raw).ToJson(), "Explicit native copy changed content or published before saving.");
+            Assert(behavior.Behavior.Json == raw && originalWork.Editors.Drafts.Values.Any(value => value.Contains("native-invalid-input")), "Copy mutated the source or unrelated raw input.");
+            passed.Add("Explicit native behavior copy is exact, staged and preserves other work drafts");
+
+            foreach (var name in protectedFolders) Assert(originals[name] == TreeFingerprint(Path.Combine(userData, name)), "Actual game user content changed during readonly checks: " + name);
+            Assert(nativeHash == FileHash(GameLibrary.NativeLibrary(install)) && managedHash == FileHash(GameLibrary.ManagedAssembly(install)), "Installed game binaries changed during template reads.");
+            passed.Add("Actual CustomLords, ExtendedLords, CustomMedia and reader binaries retain exact hashes");
+            var result = new { schemaVersion = 1, status = "passed", createdUtc = DateTime.UtcNow, gameDirectory = install,
+                nativeSha256 = nativeHash, managedSha256 = managedHash, protectedUserData = originals,
+                sourceBehaviorSha256 = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw))), castleHashes, checks = passed,
+                syntheticUserData = true, actualGameUserDataWritten = false, gamePlayAcceptance = "not performed" };
+            File.WriteAllText(Path.Combine(output, "native-templates.json"), JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+            foreach (string check in passed) Console.WriteLine("PASS " + check);
+            Console.WriteLine("INFO Native template evidence " + output);
+        }
+        finally
+        {
+            if (window is not null) { Call(window, "ReleaseAllWorkspaces"); window.Close(); }
+            app.Shutdown();
+            string full = Path.GetFullPath(root), prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())) + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || !Path.GetFileName(full).StartsWith("nephren-native-templates-", StringComparison.Ordinal)) throw new IOException("Unsafe fixture cleanup.");
+            Directory.Delete(full, true);
+        }
+        static string FileHash(string path) { using var file = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(file)); }
+        void RenderNative(MainWindow main, string name, Size size)
+        {
+            main.Width = size.Width; main.Height = size.Height;
+            if (!main.IsVisible) main.Show();
+            main.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            var content = (FrameworkElement)main.Content;
+            content.SetValue(TextElement.ForegroundProperty, app.FindResource("Text"));
+            Call(main, "UpdateCompactLayout", size);
+            content.Measure(size); content.Arrange(new Rect(new Point(), size)); content.UpdateLayout();
+            main.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            content.UpdateLayout();
+            var viewer = Field(main, "TemplatePane")!;
+            var map = (FrameworkElement)Field(viewer, "Map")!;
+            Console.WriteLine("INFO Native preview layout " + name + " map=" + map.ActualWidth + "x" + map.ActualHeight + " columns=" + string.Join(',', ((DataGrid)Field(viewer, "BehaviorFields")!).Columns.Select(column => column.ActualWidth)));
+            var picture = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
+            picture.Render(content); var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(picture));
+            using var stream = File.Create(Path.Combine(output, name + ".png")); encoder.Save(stream);
+        }
+    }
+}

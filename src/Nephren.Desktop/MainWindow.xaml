@@ -276,7 +276,7 @@
                     <DockPanel x:Name="ProjectTabsBar" Visibility="Collapsed" Margin="12,4,12,0">
                         <Button x:Name="CancelSaveAllButton" DockPanel.Dock="Right" Content="取消剩余" Click="CancelSaveAllClick" Style="{StaticResource QuietButton}" Visibility="Collapsed" ToolTip="当前写入完成后停止后续作品"/>
                         <Button x:Name="SaveAllProjectsButton" DockPanel.Dock="Right" Content="保存所有" Click="SaveAllProjectsClick" Style="{StaticResource QuietButton}" ToolTip="保存所有已打开作品；每份作品独立保存"/>
-                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ScrollViewer x:Name="ProjectTabsViewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" SizeChanged="ProjectTabsViewportChanged">
                             <ItemsControl x:Name="ProjectTabs">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
@@ -328,6 +328,7 @@
                         </StackPanel>
                     </Grid>
                     <local:GameAssetsView x:Name="AssetsPane" Visibility="Collapsed" />
+                    <local:TemplatePreview x:Name="TemplatePane" Visibility="Collapsed" />
                 </Grid>
                 <Border Grid.Column="1" Grid.RowSpan="3" x:Name="ReviewPane" Visibility="Collapsed" Background="{StaticResource Surface}"
                         BorderBrush="{StaticResource Border}" BorderThickness="1,0,0,0" Padding="10">

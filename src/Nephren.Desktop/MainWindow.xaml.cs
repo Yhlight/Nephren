@@ -51,7 +51,10 @@ public partial class MainWindow : Window
     {
         public string Initial => StringInfo.GetNextTextElement(Label);
     }
-    private sealed record LibraryFile(string Label, string Note, string? Path = null, CastleTemplate? Template = null, LordIdentity? Behavior = null);
+    private sealed record LibraryFile(string Label, string Note, LibraryResource Resource)
+    {
+        public string? Path => (Resource as LocalDocumentResource)?.Path;
+    }
 
     public MainWindow(string? startupPath) : this(startupPath,DefaultConfigurationPath,LegacyConfigurationPath) { }
 
@@ -76,6 +79,7 @@ public partial class MainWindow : Window
         workspaceSelections = settings.LastFiles ?? [];
         libraryOrders = new(settings.LibraryOrders ?? [],StringComparer.OrdinalIgnoreCase);
         InitializeComponent();
+        TemplatePane.Command += TemplateCommand;
         CastlePane.SetDisplayOptions(settings.BlueprintDisplay ?? new());
         CastlePane.SetEditorPreferences(settings.BlueprintEditor ?? new());
         CastlePane.SetFragmentLibrary(new CastleFragmentLibrary(Path.Combine(Path.GetDirectoryName(settingsPath)!, "blueprint-fragments")));
@@ -132,6 +136,7 @@ public partial class MainWindow : Window
 
     private void ConfigureGameAssets()
     {
+        ClearTemplatePreviews();
         gameAssets = gamePath is null ? null : new GameAssetCatalog(gamePath);
         castleArtwork = gamePath is null ? null : new CastleArtwork(gamePath);
         SetCastleArtwork(castleArtwork);
@@ -189,7 +194,7 @@ public partial class MainWindow : Window
         var locals = deployment.Installed();
         var extensions = locals.Where(local => !local.IsCustom).ToLookup(local => local.Name, StringComparer.OrdinalIgnoreCase);
         library = GameLibrary.LordsInSelectionOrder
-            .Where(identity => gamePath is not null || extensions.Contains(identity.Directory))
+            .Where(identity => TemplatesAvailable || extensions.Contains(identity.Directory))
             .Select(identity => new LibraryEntry(identity.Name, identity.Directory, identity, extensions[identity.Directory].FirstOrDefault(),
                 castleArtwork?.LordPortrait(identity), castleArtwork?.LordPortraitBackground))
             .Concat(locals.Where(local => local.IsCustom).Select(local => new LibraryEntry(local.Name, "自定义", null, local,
@@ -270,13 +275,13 @@ public partial class MainWindow : Window
             List<LibraryFile> files = [];
             if (selected.Local is { } local)
             {
-                files.AddRange(local.Files(".lordjson").Select(path => new LibraryFile(Path.GetFileNameWithoutExtension(path), "行为", path)));
-                files.AddRange(local.Files(".aivjson").Select(path => new LibraryFile(Path.GetFileNameWithoutExtension(path), "蓝图", path)));
+                files.AddRange(local.Files(".lordjson").Select(path => new LibraryFile(Path.GetFileNameWithoutExtension(path), "行为", new LocalDocumentResource(path))));
+                files.AddRange(local.Files(".aivjson").Select(path => new LibraryFile(Path.GetFileNameWithoutExtension(path), "蓝图", new LocalDocumentResource(path))));
             }
-            if (gamePath is not null && selected.Identity is { } identity)
+            if (TemplatesAvailable && selected.Identity is { } identity)
             {
-                files.Add(new LibraryFile("游戏默认行为", "模板", Behavior: identity));
-                files.AddRange(GameLibrary.Templates(identity).Select(template => new LibraryFile(template.Name, "模板", Template: template)));
+                files.Add(new LibraryFile("游戏默认行为", "原版 · 只读", new OriginalBehaviorResource(identity)));
+                files.AddRange(GameLibrary.Templates(identity).Select(template => new LibraryFile(template.Name, "原版 · 只读", new OriginalCastleResource(template))));
             }
             LibraryFiles.ItemsSource = files;
             LibraryFileOwner.Text = selected.Label;
@@ -316,11 +321,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private Task OpenLibraryLord(LibraryEntry entry) => RunAsync(() => OpenLordFiles(entry));
+    private async Task OpenLibraryLord(LibraryEntry entry)
+    {
+        var page = CurrentPage;
+        if (entry.Local is null && entry.Identity is { } identity)
+        { await RunPreviewAsync(() => OpenTemplatePreview(new OriginalLordResource(identity), page)); return; }
+        await RunAsync(() => OpenLordFiles(entry));
+        if (page == WorkspacePage.Behavior && entry.Identity is { } original && workbench.Active is { } project &&
+            entry.Local is { } local && project.Matches(local.Directory) && project.Editors.Lord is null && TemplatesAvailable)
+            await RunPreviewAsync(() => OpenTemplatePreview(new OriginalBehaviorResource(original), WorkspacePage.Behavior, project.Id));
+    }
 
     private async Task OpenLordFiles(LibraryEntry entry, LibraryFile? behavior = null)
     {
         var requestedPage = CurrentPage;
+        if (behavior?.Resource is GameResource source)
+        { await OpenTemplatePreview(source); return; }
         if (entry.Local is { } local)
         {
             if (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))) return;
@@ -334,24 +350,11 @@ public partial class MainWindow : Window
             }
             if (behavior?.Path is { } path)
                 OpenWorkspaceFile(workspace!.Resolve("lord/" + Path.GetFileName(path)));
-            else if (behavior?.Behavior is { } identity)
-            {
-                var (template, _) = await ReadDefaultLord(identity);
-                OpenWorkspaceFile(workspace!.AddDocument(template, identity.Name + " 默认行为"));
-            }
-            Status.Text = "当前作品 · " + workspace!.Name;
+            Status.Text = "当前作品 · " + (CurrentLordContext()?.Name ?? workspace!.Name);
             return;
         }
         if (entry.Identity is not { } builtIn) return;
-        if (!ConfirmWorkspaceLeave() || (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle)))) return;
-        var (document, baseline) = await ReadDefaultLord(builtIn);
-        var templateCastle = GameLibrary.Templates(builtIn).First();
-        var blueprint = await ReadNamedCastle(templateCastle);
-        ReleaseWorkspace();
-        SetLord(document, baseline, identity: builtIn, activate: false);
-        SetCastle(blueprint, templateCastle, activate: false);
-        SelectPage(requestedPage);
-        Status.Text = "已打开原版模板副本，可另存或从此模板创建领主";
+        await OpenTemplatePreview(new OriginalLordResource(builtIn), requestedPage);
     }
 
     private static bool SamePath(string? first, string? second) => string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
@@ -382,25 +385,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private Task OpenLibraryFile() => RunAsync(async () =>
+    private Task OpenLibraryFile()
     {
-        if (LibraryFiles.SelectedItem is not LibraryFile file)
-            return;
-        if (SelectedEntry is { } entry && (file.Behavior is not null || file.Path is { } path && IsLordPath(path)))
-            await OpenLordFiles(entry, file);
-        else if (file.Path is not null)
-            await OpenFile(file.Path);
-        else if (file.Template is { } template)
+        if (LibraryFiles.SelectedItem is not LibraryFile file) return Task.CompletedTask;
+        if (file.Resource is GameResource source) return RunPreviewAsync(() => OpenTemplatePreview(source));
+        return RunAsync(async () =>
         {
-            if (workspace is not null)
-            {
-                if (!PrepareWorkspaceSnapshot()) return;
-                OpenWorkspaceFile(workspace.AddDocument(await ReadNamedCastle(template), template.Name));
-                RefreshLibrary();
-            }
-            else if (ConfirmDiscard(castle)) SetCastle(await ReadNamedCastle(template), template);
-        }
-    });
+            if (SelectedEntry is { } entry && file.Path is { } path && IsLordPath(path)) await OpenLordFiles(entry, file);
+            else if (file.Path is not null) await OpenFile(file.Path);
+        });
+    }
 
     private Task<CastleDocument> ReadCastle(CastleTemplate template)
     {
@@ -421,16 +415,7 @@ public partial class MainWindow : Window
 
     private async Task OpenDefaultLord(LordIdentity identity)
     {
-        var (document, baseline) = await ReadDefaultLord(identity);
-        if (workspace is not null)
-        {
-            if (!PrepareWorkspaceSnapshot()) return;
-            OpenWorkspaceFile(workspace.AddDocument(document, identity.Name + " 默认行为"));
-            RefreshLibrary();
-            return;
-        }
-        if (!ConfirmDiscard(lord)) return;
-        SetLord(document, baseline, identity: identity);
+        await OpenTemplatePreview(new OriginalBehaviorResource(identity), WorkspacePage.Behavior);
     }
 
     private async Task<(LordDocument Document, LordDocument Baseline)> ReadDefaultLord(LordIdentity identity)
@@ -541,7 +526,7 @@ public partial class MainWindow : Window
         await RunAsync(() => OpenPaths(paths));
     }
 
-    private async void DefaultLordClick(object? sender, EventArgs e) => await RunAsync(() => OpenDefaultLord(
+    private async void DefaultLordClick(object? sender, EventArgs e) => await RunPreviewAsync(() => OpenDefaultLord(
         (LibraryList.SelectedItem as LibraryEntry)?.Identity ?? GameLibrary.Lords[0]));
 
     private void NewCastleClick(object? sender, EventArgs e) => Run(() =>
@@ -618,11 +603,16 @@ public partial class MainWindow : Window
     {
         if (!initialized)
             return;
+        if (activePreview is { } preview && AssetsTab.IsChecked != true)
+        {
+            preview.Page = CurrentPage;
+            ApplyTemplatePresentation();
+            if (!settingTemplatePage) await RunPreviewAsync(() => LoadTemplatePreview(preview));
+            return;
+        }
+        if (activePreview is not null) { ExitTemplatePreview(false); UpdateProjectTabs(); }
         if (!bindingWorkspace) editorState.Page = CurrentPage;
-        LordPane.Visibility = LordTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        CastleDock.Visibility = CastleTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        AssetsPane.Visibility = AssetsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        OverviewPane.Visibility = OverviewTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ApplyWorkspacePageVisibility();
         UpdateState();
         if (AssetsTab.IsChecked == true)
             await AssetsPane.LoadAsync();
@@ -648,6 +638,7 @@ public partial class MainWindow : Window
         UpdateCastleComparisonBaseline();
         UpdateBlueprintWindowState();
         UpdateProjectAvailability();
+        ApplyTemplatePresentation();
     }
 
     private (string Label, string Destination) SaveLocation(GameDocument? document, LocalLord? draftOwner = null)
@@ -677,7 +668,7 @@ public partial class MainWindow : Window
         }
         AssetsTab.IsEnabled = installed;
         AssetsTab.ToolTip = installed ? "浏览从游戏安装读取的素材（Ctrl+3）" : "在设置中连接游戏安装后可浏览原版素材。";
-        LordPane.SetDefaultTemplateAvailable(installed);
+        LordPane.SetDefaultTemplateAvailable(TemplatesAvailable);
         DeployButton.Content = installed ? "部署到游戏" : "输出领主";
         GameStatus.Content = installed ? "游戏已连接" : "离线工作";
         GameStatus.ToolTip = gamePath ?? "可打开本地文件、制作头像或输出领主。设置游戏目录后可读取原版模板和素材。";
@@ -726,9 +717,10 @@ public partial class MainWindow : Window
 
     private LibraryEntry? OpenLordEntry()
     {
-        if (workspace is not null)
-            return new LibraryEntry(workspace.Name, workspace.IsCustom ? "自定义" : "扩展领主", GameLibrary.Lords.FirstOrDefault(identity => identity.Directory == workspace.Name),
-                workspace.Owner, CastleArtwork.CustomLordPortrait(workspace.Owner));
+        if (workspace is not null && CurrentLordContext() is { } context)
+            return new LibraryEntry(context.Name, context.SourceDescription, context.Identity, workspace.Owner,
+                context.IsCustom ? CastleArtwork.CustomLordPortrait(workspace.Owner) : context.Identity is { } originalIdentity ? OriginalPortrait(originalIdentity) : null,
+                context.IsCustom ? null : castleArtwork?.LordPortraitBackground);
         if (lord?.FilePath is { } path)
             return LocalEntryFor(path);
         return openedDefaultLord is { } identity ? library.FirstOrDefault(entry => entry.Identity == identity) : null;
@@ -1095,6 +1087,7 @@ public partial class MainWindow : Window
         if (loading || OperationWindow.IsBusy)
             return;
         ModifierKeys modifiers = Keyboard.Modifiers;
+        if (HandleTemplateKey(e.Key == Key.System ? e.SystemKey : e.Key, modifiers)) { e.Handled = true; return; }
         if (e.Key == Key.F1 && modifiers == ModifierKeys.Shift)
         {
             e.Handled = true; ShortcutReference.Show(this, CurrentShortcutPage); return;

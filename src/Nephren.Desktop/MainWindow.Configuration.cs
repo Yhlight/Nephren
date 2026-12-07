@@ -51,7 +51,7 @@ public partial class MainWindow
         var settings=new Settings(install,dataDirectory,bindings,converter,offline,
             RestoreBounds.Width > 0 ? RestoreBounds.Width : Width,RestoreBounds.Height > 0 ? RestoreBounds.Height : Height,
             LibraryColumn.ActualWidth >= 228 ? LibraryColumn.ActualWidth : null,LibraryFilesHeight.ActualHeight >= 100 ? LibraryFilesHeight.ActualHeight : null,
-            ReviewPane.Visibility == Visibility.Visible,workspaceSelections,WorkspaceInfo.Visibility == Visibility.Collapsed,libraryOrders,
+            ReviewPane.Visibility == Visibility.Visible,workspaceSelections,WorkspaceInformationCollapsed,libraryOrders,
             CastlePane.DisplayOptions,checkForUpdates,includePrereleaseUpdates,CastlePane.EditorPreferences);
         try { configurationState=configurationStore.Save(configurationState,JsonSerializer.SerializeToNode(settings)!.AsObject()); }
         catch(Exception error) when(error is IOException or InvalidDataException or UnauthorizedAccessException)

@@ -1,0 +1,63 @@
+<UserControl x:Class="Nephren.Desktop.TemplatePreview"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Nephren.Desktop">
+    <Grid Margin="16,12" Background="{StaticResource Background}">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border x:Name="PortraitFrame" Width="72" Height="72" Background="{StaticResource Raised}" CornerRadius="5" Margin="0,0,12,0"><Image x:Name="Portrait" Stretch="Uniform" AutomationProperties.Name="原版资料头像"/></Border>
+            <StackPanel Grid.Column="1">
+                <TextBlock x:Name="LordName" FontSize="23" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="原版资料 · 只读" Foreground="{StaticResource Accent}" Margin="0,3,0,0"/>
+                <TextBlock x:Name="Origin" Style="{StaticResource MutedLabel}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </Grid>
+        <WrapPanel Grid.Row="1" Margin="0,8,0,4">
+            <TextBlock Text="复制到作品" VerticalAlignment="Center" Margin="0,0,7,5"/>
+            <ComboBox x:Name="CopyTarget" DisplayMemberPath="Name" SelectedValuePath="Id" MinWidth="145" MaxWidth="240" Margin="0,0,7,5" SelectionChanged="TargetChanged" AutomationProperties.Name="模板复制目标" Background="{StaticResource Raised}" Foreground="{StaticResource Text}" BorderBrush="{StaticResource Border}"/>
+            <Button x:Name="CopyBehavior" Content="复制行为" Tag="copy-behavior" Click="Action" Margin="0,0,7,5" ToolTip="仅在所选作品中增加编辑副本，不写入游戏目录"/>
+            <Button x:Name="CopyCastle" Content="复制城堡" Tag="copy-castle" Click="Action" Margin="0,0,7,5" ToolTip="仅在所选作品中增加编辑副本，不写入游戏目录"/>
+            <Button x:Name="CreateExtension" Content="新建领主扩展并复制" Tag="create-extension" Click="Action" Margin="0,0,7,5"/>
+            <Button Content="重新读取" Tag="retry" Click="Action" Margin="0,0,7,5"/>
+        </WrapPanel>
+        <TextBlock Grid.Row="2" x:Name="ReadStatus" TextWrapping="Wrap" Style="{StaticResource MutedLabel}" Margin="0,0,0,7"/>
+        <Grid Grid.Row="3">
+            <ScrollViewer x:Name="Overview" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="查看默认行为与城堡，不会创建作品文件，也不要求提交其他作品的草稿。" Style="{StaticResource MutedLabel}" Margin="0,0,0,12"/>
+                    <Button Content="查看游戏默认行为" Tag="behavior" Click="Action" HorizontalAlignment="Left" Margin="0,0,0,9"/>
+                    <TextBlock Text="城堡模板" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ListBox x:Name="CastleChoices" DisplayMemberPath="Name" MaxHeight="360" MouseDoubleClick="CastleDoubleClick" AutomationProperties.Name="原版城堡模板列表"/>
+                    <Button Content="查看所选城堡" Tag="castle" Click="Action" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+            <Grid x:Name="BehaviorView" Visibility="Collapsed">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <TextBox x:Name="Search" TextChanged="SearchChanged" ToolTip="搜索分类、中文、字段名或原始值" AutomationProperties.Name="搜索只读行为" Margin="0,0,0,7" Background="{StaticResource Raised}" Foreground="{StaticResource Text}" BorderBrush="{StaticResource Border}"/>
+                <DataGrid x:Name="BehaviorFields" Grid.Row="1" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
+                          Background="{StaticResource Surface}" Foreground="{StaticResource Text}" BorderBrush="{StaticResource Border}" RowBackground="{StaticResource Surface}" AlternatingRowBackground="{StaticResource Raised}" GridLinesVisibility="None" HeadersVisibility="Column" SelectionMode="Single" ClipboardCopyMode="IncludeHeader" EnableRowVirtualization="True" AutomationProperties.Name="原版行为只读参数">
+                    <DataGrid.ColumnHeaderStyle><Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="Padding" Value="6"/></Style></DataGrid.ColumnHeaderStyle>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="分类" Binding="{Binding Group}" Width="100" MinWidth="90"/>
+                        <DataGridTextColumn Header="参数" Binding="{Binding Name}" Width="2*" MinWidth="160"/>
+                        <DataGridTextColumn Header="原始值" Binding="{Binding Value}" Width="80" MinWidth="70"/>
+                        <DataGridTextColumn Header="说明" Binding="{Binding Meaning}" Width="2*" MinWidth="180"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+            <Grid x:Name="CastleView" Visibility="Collapsed">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <WrapPanel Margin="0,0,0,6">
+                    <TextBlock x:Name="CastleName" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <Button Content="适合窗口" Click="FitClick" Margin="0,0,5,0"/>
+                    <Button Content="＋" Click="ZoomIn" Margin="0,0,5,0"/>
+                    <Button Content="－" Click="ZoomOut"/>
+                    <CheckBox x:Name="ShowMarkers" Content="驻军与标记" Checked="MarkersChanged" Unchecked="MarkersChanged" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    <TextBlock Text="滚轮缩放 · 中键拖动" Style="{StaticResource MutedLabel}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                </WrapPanel>
+                <Border Grid.Row="1" Background="{StaticResource Background}" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True"><local:CastleCanvas x:Name="Map"/></Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

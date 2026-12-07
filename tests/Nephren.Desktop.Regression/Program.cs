@@ -44,19 +44,34 @@ internal static partial class DesktopRegression
             PackageSmoke.Run(directory, commit, version, scenario, repeat, evidence, failStage);
             return;
         }
+        if (args is ["--native-templates", string nativeOutput])
+        {
+            NativeTemplateCheck(nativeOutput);
+            return;
+        }
         if (args is ["--workspace-baseline", string baselineReport])
         {
             RunWorkspaceBaseline(baselineReport);
             return;
         }
         string? filter=args is ["--filter",string query] ? query : null;
-        if (args.Length != 0 && filter is null) throw new ArgumentException("Use --package <directory> <commit> <version>, --workspace-baseline <report>, --filter <name>, or no arguments for all checks.");
+        if (args.Length != 0 && filter is null) throw new ArgumentException("Use --package <directory> <commit> <version>, --native-templates <output>, --workspace-baseline <report>, --filter <name>, or no arguments for all checks.");
         string theme = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestTheme.xaml")).Replace("x:Class=\"Nephren.Desktop.App\"", "");
         var app = (Application)XamlReader.Parse(theme);
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
-                 { ("Workspace04 manager separates activation ownership duplicate paths and closing", Workspace04Manager),
+                 { ("Templates04 browsing behavior and castles retains invalid work drafts without source writes", Templates04Browsing),
+                   ("Templates04 explicit copy targets a work and never mutates the original snapshot", Templates04Copy),
+                   ("Templates04 built-in identity and default availability agree across views", Templates04Identity),
+                   ("Templates04 failures are distinct from missing behavior and retry reads again", Templates04Failure),
+                   ("Templates04 late and closed reads cannot replace the current preview", Templates04LateResults),
+                   ("Templates04 source tabs navigate and close without saving unrelated work", Templates04Tabs),
+                   ("Templates04 inherited default behavior opens readonly without creating a document", Templates04Inherited),
+                   ("Templates04 native extension copies stay staged until explicit saving", Templates04Extension),
+                   ("Templates04 cancelling standalone replacement retains independent file drafts", Templates04Standalone),
+                   ("Templates04 readonly layouts and workspace information preferences remain usable", Templates04Layout),
+                   ("Workspace04 manager separates activation ownership duplicate paths and closing", Workspace04Manager),
                    ("Workspace04 switching preserves invalid fields brush drafts views and independent saves", Workspace04Switching),
                    ("Workspace04 initial opening honors both requested pages", Workspace04Navigation),
                    ("Workspace04 background saving stays bound to A while B remains editable", Workspace04Background),
@@ -208,7 +223,7 @@ internal static partial class DesktopRegression
                 deployment.CreateCustom("Test Lord", sample, CastleDocument.New());
                 deployment.SaveMediaText("Test Lord", "NICKNAME1 = \"Original\"\nTAUNT1 = \"Original subtitle\"\n");
                 string settings = Path.Combine(root, "settings.json");
-                File.WriteAllText(settings, JsonSerializer.Serialize(new { DataDirectory = deployment.DataDirectory, WorkOffline = true }));
+                File.WriteAllText(settings, JsonSerializer.Serialize(new { DataDirectory = deployment.DataDirectory, WorkOffline = true, CheckForUpdates = false }));
                 window = (MainWindow)Activator.CreateInstance(typeof(MainWindow), Hidden, null, new object?[] { null, settings }, null)!;
                 var session = LordWorkspaceSession.Open(deployment.DataDirectory, deployment.Installed().Single(), Path.Combine(root, "workspaces"));
                 Call(window, "AdoptWorkspace", session, true);
@@ -666,7 +681,7 @@ internal static partial class DesktopRegression
         capturedFileCommands = [];
         try
         {
-            Call(overview, "ShowWorkspace", session, false);
+            Call(overview, "ShowWorkspace", session, false, null, null);
             var files = (ListBox)Field(overview, "Files")!;
             foreach (object file in files.Items)
             {
@@ -685,7 +700,7 @@ internal static partial class DesktopRegression
             files.SelectedIndex = -1;
             Assert(!(bool)Call(overview, "BuildFileContextMenu")! && files.ContextMenu.Items.Count == 0, "Empty selection retained stale file actions.");
             using var draft = LordWorkspaceSession.Create(session.DataDirectory, "Unsaved Menu", LordDocument.Load(Path.Combine(AppContext.BaseDirectory, "Sample.lordjson")), CastleDocument.New(), cacheRoot: Path.Combine(root, "menu-cache"));
-            Call(overview, "ShowWorkspace", draft, false);
+            Call(overview, "ShowWorkspace", draft, false, null, null);
             Call(overview, "BuildFileContextMenu");
             Assert(!files.ContextMenu.Items.OfType<MenuItem>().Single(item => (string)item.Tag == "open-directory").IsEnabled, "A new draft offered to open a nonexistent save directory.");
         }

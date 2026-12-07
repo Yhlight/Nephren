@@ -168,7 +168,7 @@ internal static partial class DesktopRegression
         Assert(MenuLabels(library.ContextMenu).Contains("打开领主") && !MenuLabels(library.ContextMenu).Contains("新建领主…"), "Lord row menu includes library-wide creation commands.");
         Call(window, "LibraryContextOpening", library, MenuArgs(library, false));
         Assert(MenuLabels(library.ContextMenu).Contains("新建领主…") && !MenuLabels(library.ContextMenu).Contains("删除领主…"), "Library blank area reused an existing lord target.");
-        var overview = new WorkspaceOverview(); Call(overview, "ShowWorkspace", session, false);
+        var overview = new WorkspaceOverview(); Call(overview, "ShowWorkspace", session, false, null, null);
         var files = (ListBox)Field(overview, "Files")!; files.SelectedIndex = 0; Call(overview, "BuildFileContextMenu");
         var blank = MenuArgs(files, false); files.RaiseEvent(blank);
         Assert(blank.Handled && files.ContextMenu.Items.Count == 0, "Overview blank area exposed actions for the old selected file.");

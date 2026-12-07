@@ -133,11 +133,12 @@ public sealed partial class CastleCanvas : FrameworkElement
     public event EventHandler? ViewChanged;
 
     public double Zoom => cellSize;
+    internal double MinimumZoom { get; set; } = 2;
     internal (double Zoom, double X, double Y) CaptureViewport() => (cellSize, center.X, center.Y);
     internal void RestoreViewport(double zoom, double x, double y)
     {
         if (!double.IsFinite(zoom) || !double.IsFinite(x) || !double.IsFinite(y)) return;
-        cellSize = Math.Clamp(zoom, 2, 40);
+        cellSize = Math.Clamp(zoom, MinimumZoom, 40);
         center = new Point(Math.Clamp(x, -20, 120), Math.Clamp(y, -20, 120));
         RefreshView();
     }
@@ -204,7 +205,7 @@ public sealed partial class CastleCanvas : FrameworkElement
         if (entireGrid || cells.Count == 0)
         {
             center = new Point(CastleCell.GridSize / 2d, CastleCell.GridSize / 2d);
-            cellSize = Math.Clamp((Math.Min(ActualWidth, ActualHeight) - 30) / (CastleCell.Last - CastleCell.First + 1), 2, 40);
+            cellSize = Math.Clamp((Math.Min(ActualWidth, ActualHeight) - 30) / (CastleCell.Last - CastleCell.First + 1), MinimumZoom, 40);
         }
         else
         {
@@ -213,7 +214,7 @@ public sealed partial class CastleCanvas : FrameworkElement
             double width = Math.Max(24, maxX - minX + 9);
             double height = Math.Max(24, maxY - minY + 9);
             center = new Point((maxX + minX + 1) / 2d, (maxY + minY + 1) / 2d);
-            cellSize = Math.Clamp(Math.Min(ActualWidth / width, ActualHeight / height), 2, 40);
+            cellSize = Math.Clamp(Math.Min(ActualWidth / width, ActualHeight / height), MinimumZoom, 40);
         }
         RefreshView();
     }
@@ -619,7 +620,7 @@ public sealed partial class CastleCanvas : FrameworkElement
     {
         Vector relative = point - new Point(ActualWidth / 2, ActualHeight / 2);
         double old = cellSize;
-        cellSize = Math.Clamp(cellSize * factor, 2, 40);
+        cellSize = Math.Clamp(cellSize * factor, MinimumZoom, 40);
         double delta = 1 / old - 1 / cellSize;
         center = new Point(center.X + relative.X * delta, center.Y - relative.Y * delta);
         RefreshView();

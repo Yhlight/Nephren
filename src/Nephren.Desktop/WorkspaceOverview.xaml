@@ -46,6 +46,7 @@
                             <TextBlock x:Name="NameLabel" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap"/>
                             <TextBlock x:Name="Summary" Style="{StaticResource MutedLabel}" Margin="0,6,0,10"/>
                             <WrapPanel>
+                                <Button x:Name="ViewDefaultBehavior" Content="查看默认行为" Tag="view-default-behavior" Click="Action" Visibility="Collapsed" Margin="0,0,6,6"/>
                                 <Button Content="档案与称号" Tag="profile" Click="Action" Margin="0,0,6,6"/>
                                 <Button x:Name="MediaEdit" Content="语音与字幕" Tag="media" Click="Action" Margin="0,0,6,6"/>
                                 <Button x:Name="AvatarEdit" Content="编辑头像" Tag="avatar" Click="Action" Margin="0,0,6,6"/>

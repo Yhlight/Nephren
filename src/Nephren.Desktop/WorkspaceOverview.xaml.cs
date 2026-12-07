@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Nephren.Core;
+using Nephren.Desktop.Workspaces;
+using System.Windows.Media.Imaging;
 
 namespace Nephren.Desktop;
 
@@ -30,12 +32,15 @@ public partial class WorkspaceOverview : UserControl
         return true;
     }
 
-    internal void ShowWorkspace(LordWorkspaceSession? session, bool hasStandalone)
+    internal void ShowWorkspace(LordWorkspaceSession? session, bool hasStandalone, LordViewContext? context = null, BitmapSource? portrait = null)
     {
         Empty.Visibility = session is null ? Visibility.Visible : Visibility.Collapsed;
         ContentPane.Visibility = session is not null ? Visibility.Visible : Visibility.Collapsed;
         if (session is null) return;
-        NameLabel.Text = session.Name;
+        NameLabel.Text = context?.Name ?? session.Name;
+        ViewDefaultBehavior.Visibility = context?.Identity is not null ? Visibility.Visible : Visibility.Collapsed;
+        ViewDefaultBehavior.IsEnabled = context?.DefaultBehavior != TemplateLoadState.Unavailable;
+        ViewDefaultBehavior.ToolTip = context?.SourceDescription;
         PortraitEdit.Visibility = session.IsCustom ? Visibility.Visible : Visibility.Collapsed;
         foreach (var control in new[] { MediaEdit, AvatarEdit, AvatarRemove, AvatarRestore, RenameLord, ExportLord })
         {
@@ -50,10 +55,17 @@ public partial class WorkspaceOverview : UserControl
         int voices = snapshot.Files.Count(file => file.Path.StartsWith("media/", StringComparison.Ordinal) && file.Path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase));
         int videos = snapshot.Files.Count(file => file.Path.StartsWith("media/", StringComparison.Ordinal) && file.Path.EndsWith(".webm", StringComparison.OrdinalIgnoreCase));
         Summary.Text = $"{behaviors} 份行为 · {castles} 份蓝图 · 语音 {voices}/32 · 表情视频 {videos}/4";
+        if (context?.Identity is not null) Summary.Text = $"{behaviors} 份本地行为 · {castles} 份扩展蓝图 · 原版身份与媒体";
         Completeness.Text = behaviors == 0 && castles == 0 ? "尚无行为配置和蓝图" : behaviors == 0 ? "缺少行为配置" : castles == 0 ? "缺少城堡蓝图" : session.IsDirty ? "有未保存的修改" : "";
+        if (context?.Identity is not null)
+        {
+            Completeness.Text = context.SourceDescription + (session.IsDirty ? " · 有未保存的扩展修改" : "");
+            Completeness.SetResourceReference(TextBlock.ForegroundProperty, context.DefaultBehavior == TemplateLoadState.Failed ? "Warning" : "Muted");
+        }
+        else Completeness.SetResourceReference(TextBlock.ForegroundProperty, "Warning");
         Completeness.Visibility=Completeness.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         Destination.Text = "保存位置 · " + session.TargetDirectory;
-        Portrait.Source = CastleArtwork.CustomLordPortrait(session.Owner);
+        Portrait.Source = portrait ?? (session.IsCustom ? CastleArtwork.CustomLordPortrait(session.Owner) : null);
         string? selected = (Files.SelectedItem as OverviewFile)?.Path;
         var changes = session.Changes().ToLookup(change => change.Path, StringComparer.OrdinalIgnoreCase);
         var files = snapshot.Files.Where(file => file.Path.StartsWith("lord/", StringComparison.Ordinal) &&

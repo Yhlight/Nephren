@@ -107,6 +107,7 @@ public partial class MainWindow
 
     private void ActivateProject(ProjectEditSession project, WorkspacePage? requestedPage = null)
     {
+        ExitTemplatePreview();
         if (ReferenceEquals(workbench.Active, project))
         {
             if (requestedPage is { } requested) SelectPage(requested);
@@ -165,7 +166,8 @@ public partial class MainWindow
     private void SelectPage(WorkspacePage page)
     {
         (page switch { WorkspacePage.Behavior => LordTab, WorkspacePage.Castle => CastleTab, WorkspacePage.Assets => AssetsTab, _ => OverviewTab }).IsChecked = true;
-        editorState.Page = page;
+        if (activePreview is { } preview) preview.Page = page;
+        else editorState.Page = page;
     }
 
     private string SelectionKey => workspace is null ? "" : Workflow.SelectionKey;
@@ -234,6 +236,7 @@ public partial class MainWindow
 
     private void OpenWorkspaceFile(string path)
     {
+        ExitTemplatePreview();
         if (workspace is null || !workspace.Owns(path)) throw new InvalidOperationException("请先打开文件所属的领主工作区。");
         if (workbench.Active!.IsBusy) throw new InvalidOperationException("此作品正在保存，请稍后切换文件。");
         CaptureProjectView();
@@ -332,6 +335,7 @@ public partial class MainWindow
 
     private void ReleaseAllWorkspaces()
     {
+        ClearTemplatePreviews();
         blueprintWindow?.Close();
         ReleaseWorkspace();
         workbench.Clear();
@@ -351,10 +355,11 @@ public partial class MainWindow
         updatingWorkspace = true;
         try
         {
+            var context = CurrentLordContext();
             bool inputs = LordPane.HasPendingEdits || CastlePane.HasPendingEdits;
             bool dirty = workspace?.IsDirty == true || inputs || (workspace is null && (lord?.IsDirty == true || castle?.IsDirty == true));
             WorkspaceTitle.Text = workspace is null ? lord is not null || castle is not null ? "独立文件工作区" : "领主工作区"
-                : workspace.Name + (dirty ? "  ●" : "");
+                : (context?.Name ?? workspace.Name) + (dirty ? "  ●" : "");
             WorkspaceSubtitle.Text = workspace is null ? "打开或创建领主以统一管理属性、蓝图和媒体。" : "保存到 " + workspace.TargetDirectory;
             WorkspaceFilesLabel.Text = $"行为 · {lord?.Title ?? "未选择"}    蓝图 · {castle?.Title ?? "未选择"}";
             LordTab.Content = "属性与行为" + (LordPane.HasPendingEdits || FileDirty(activeLordFile) ? "  ●" : "");
@@ -369,7 +374,8 @@ public partial class MainWindow
             PendingSummary.Text = workspace?.HasUnstagedChanges == true ? "部分修改尚未暂存，仅保留在内存中；请解除文件占用或磁盘故障后重试保存。"
                 : dirty ? $"{changes.Count} 项未保存变更" : "全部修改已保存";
             ReviewToggle.Content = $"改动 {changes.Count} · 问题 {diagnostics.Count}";
-            OverviewPane.ShowWorkspace(workspace, lord is not null || castle is not null);
+            OverviewPane.ShowWorkspace(workspace, lord is not null || castle is not null, context,
+                context?.Identity is { } identity ? OriginalPortrait(identity) : workspace is null ? null : CastleArtwork.CustomLordPortrait(workspace.Owner));
             UpdateProjectTabs();
             if (workspace is not null)
             {
@@ -390,6 +396,8 @@ public partial class MainWindow
 
     private async Task OverviewCommand(string command)
     {
+        if (command == "view-default-behavior" && CurrentLordContext()?.Identity is { } identity)
+        { await RunPreviewAsync(() => OpenDefaultLord(identity)); return; }
         if (command == "open") { await RunAsync(OpenDialog); return; }
         if (command == "sample") { await RunAsync(OpenDemoWorkspace); return; }
         if (command == "support") { await ShowSupportAsync("start"); return; }

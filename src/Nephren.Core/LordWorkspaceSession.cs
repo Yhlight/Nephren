@@ -119,6 +119,20 @@ public sealed partial class LordWorkspaceSession : IDisposable
         return session;
     }
 
+    public static LordWorkspaceSession CreateExtension(string dataDirectory, LordIdentity identity, string? cacheRoot = null)
+    {
+        if (!GameLibrary.Lords.Any(lord => lord.Id == identity.Id && lord.Directory == identity.Directory)) throw new InvalidDataException("无法识别原版领主身份。");
+        var session = Make(dataDirectory, identity.Directory, false, cacheRoot);
+        try
+        {
+            Directory.CreateDirectory(session.Owner.Directory);
+            session.IsNew = true;
+            session.Initialize(); session.baseline = []; session.SaveCheckpoint();
+            return session;
+        }
+        catch { session.Dispose(); throw; }
+    }
+
     public static LordWorkspaceSession Import(string dataDirectory, string archive, string? cacheRoot = null)
     {
         string cache = NewCache(cacheRoot);
