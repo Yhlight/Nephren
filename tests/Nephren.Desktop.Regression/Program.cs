@@ -27,6 +27,7 @@ internal static partial class DesktopRegression
     public static void Main(string[] args)
     {
         if (args is ["--workbench-crash", string crashRoot]) { Recovery04CrashWriter(crashRoot); return; }
+        if(args is ["--documents-resume-crash",string resumeRoot]) { Documents06ResumeWriter(resumeRoot); return; }
         if (args is ["--package", string directory, string commit, string version, .. var packageOptions])
         {
             string? scenario = null, evidence = null, failStage = null; int repeat = 1;
@@ -62,7 +63,13 @@ internal static partial class DesktopRegression
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
-                 { ("Templates04 browsing behavior and castles retains invalid work drafts without source writes", Templates04Browsing),
+                 { ("Documents06 standalone tabs isolate invalid buffers saves duplicates and closing",Documents06Isolation),
+                   ("Documents06 save all and external conflicts stay bound to each document",Documents06SaveAll),
+                   ("Documents06 detached windows retain independent file ownership",Documents06Detached),
+                   ("Documents06 killed process resumes mixed projects documents brushes and history",Documents06Resume),
+                   ("Documents06 UI state protects future writers and partial file opening",Documents06StateProtection),
+                   ("Documents06 normal exit restores readonly context and external tabs without reinstalling",Documents06NormalResume),
+                   ("Templates04 browsing behavior and castles retains invalid work drafts without source writes", Templates04Browsing),
                    ("Creation04 draft tabs preserve form portraits existing input and cancel without installation",Creation04Cancel),
                    ("Creation04 creates independent staged work and preserves avatar and blueprint metadata",Creation04Staging),
                    ("Creation04 late and failed reads never replace current previews or install files",Creation04Late),

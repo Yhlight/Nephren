@@ -13,6 +13,7 @@ public partial class MainWindow
     private bool? creationReviewOpen;
     private TemplatePreviewSession? creationReturnPreview;
     private Guid? creationReturnProject;
+    private Guid? creationReturnDocument;
     private void NewLordClick(object? sender, EventArgs e) => Run(OpenCreation);
     private void OpenCreation()
     {
@@ -43,6 +44,7 @@ public partial class MainWindow
         if (!creationActive)
         {
             creationReturnPreview = activePreview; creationReturnProject = workbench.Active?.Id;
+            creationReturnDocument=workbench.ActiveDocument?.Id; CaptureActiveDocument();
             if (activePreview is not null) ExitTemplatePreview(); else CaptureActiveProject();
             creationReviewOpen = ReviewPane.Visibility == Visibility.Visible;
         }
@@ -67,8 +69,9 @@ public partial class MainWindow
         {
             if (creationReturnPreview is { Closed:false } preview) ActivateTemplatePreview(preview);
             else if (workbench.Sessions.FirstOrDefault(project => project.Id == creationReturnProject) is { } project) ActivateProject(project);
+            else if(workbench.Documents.FirstOrDefault(document=>document.Id==creationReturnDocument) is { } document) ActivateDocument(document);
         }
-        creationReturnPreview = null; creationReturnProject = null; UpdateState();
+        creationReturnPreview = null; creationReturnProject = null; creationReturnDocument=null; UpdateState();
     }
     private void ApplyCreationPresentation()
     {

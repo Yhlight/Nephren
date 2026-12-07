@@ -14,7 +14,7 @@ public partial class MainWindow
 {
     private readonly WorkbenchSessionManager workbench;
     private readonly ProjectEditorState standaloneEditors = new();
-    private ProjectEditorState editorState => workbench.Active?.Editors ?? standaloneEditors;
+    private ProjectEditorState editorState => workbench.ActiveDocument?.Editors ?? workbench.Active?.Editors ?? standaloneEditors;
     private LordWorkspaceSession? workspace => workbench.Active?.Workspace;
     private readonly WorkspaceCommitService workspaceCommit = new();
     private Dictionary<string, string> editorDrafts => editorState.Drafts;
@@ -31,7 +31,6 @@ public partial class MainWindow
 
     private void InitializeWorkspace()
     {
-        LordWorkspaceSession.CleanupSavedCaches(WorkspaceCacheRoot);
         OverviewPane.Command += async (_, command) => await OverviewCommand(command);
         OverviewPane.FileCommand += (_, command) => Run(() => WorkspaceFileCommand(command.Command, command.Path));
         LordPane.PendingChanged += (_, _) => EditorPendingChanged();
@@ -60,6 +59,7 @@ public partial class MainWindow
 
     private void StoreEditorDrafts()
     {
+        if (workbench.ActiveDocument is { } document) { CaptureDocumentDraft(document); return; }
         if (bindingWorkspace || workspace is null || workbench.Active!.IsBusy) return;
         Store("lord:" + (activeLordFile?.ToString() ?? "owner"), LordPane.CaptureDraft());
         if (activeCastleFile is { } castleId) Store("castle:" + castleId, CastlePane.CaptureDraft());
@@ -80,6 +80,9 @@ public partial class MainWindow
         StoreEditorDrafts();
         foreach (var project in workbench.Sessions.Where(project => !ReferenceEquals(project, workbench.Active)))
             CaptureProjectDrafts(project);
+        foreach (var document in workbench.Documents.Where(document=>!ReferenceEquals(document,workbench.ActiveDocument)))
+        { CaptureDetachedDocumentDraft(document); document.Checkpoint(); }
+        PersistWorkbench();
     }
 
     private bool ConfirmWorkspaceLeave()
@@ -109,6 +112,7 @@ public partial class MainWindow
 
     private void ActivateProject(ProjectEditSession project, WorkspacePage? requestedPage = null)
     {
+        CaptureActiveDocument();
         CheckProjectSource(project);
         HideCreation();
         ExitTemplatePreview();
@@ -140,6 +144,7 @@ public partial class MainWindow
         }
         finally { bindingWorkspace = false; }
         UpdateState();
+        PersistWorkbench();
     }
 
     private void CaptureActiveProject()
@@ -279,6 +284,7 @@ public partial class MainWindow
 
     private void RefreshWorkspaceLibrary()
     {
+        foreach(var document in workbench.Documents) document.SourceChanged=document.Document.SourceChanged();
         foreach (var project in workbench.Sessions.Where(project => !project.IsBusy)) CheckProjectSource(project);
         if (workspace is { IsNew: false, OriginalName: { } original } && workbench.Active!.SourceChanged)
         {
@@ -296,7 +302,8 @@ public partial class MainWindow
         else
         {
             RefreshLibrary();
-            var changed = workbench.Sessions.Where(project => project.SourceChanged).Select(project => project.Workspace.Name).ToArray();
+            var changed = workbench.Sessions.Where(project => project.SourceChanged).Select(project => project.Workspace.Name)
+                .Concat(workbench.Documents.Where(document=>document.SourceChanged).Select(document=>document.Document.Title)).ToArray();
             if (changed.Length > 0) Status.Text = "原作品已在外部更改，工作副本保留：" + string.Join("、", changed);
         }
     }
@@ -311,6 +318,7 @@ public partial class MainWindow
 
     private bool SaveWorkspace()
     {
+        if(workbench.ActiveDocument is { } document) return SaveDocumentSession(document);
         if (workspace is null) return Save(ActiveDocument);
         var project = workbench.Active!;
         return WaitForUiTask(() => SaveProjectAsync(project));
@@ -329,6 +337,8 @@ public partial class MainWindow
 
     private void RedoWorkspace()
     {
+        if(workbench.ActiveDocument is { } document)
+        { if(new DocumentWorkflow(document).Prepare(new DocumentEditorBridge(this,document))) document.Document.Redo(); return; }
         if (workbench.Active?.IsBusy == true) return;
         if (workspace is not null)
         {
@@ -361,6 +371,11 @@ public partial class MainWindow
         blueprintWindow?.Close();
         ReleaseWorkspace();
         workbench.Clear();
+        bindingWorkspace=true;
+        try { SetLord(null,null,activate:false); SetCastle(null,activate:false); LordPane.ResetProfile(); }
+        finally { bindingWorkspace=false; }
+        RestoreDiagnosticsView(); UpdateState();
+        PersistWorkbench();
     }
 
     private void ReplaceActiveWorkspace(LordWorkspaceSession session)
@@ -386,9 +401,10 @@ public partial class MainWindow
             WorkspaceFilesLabel.Text = $"行为 · {lord?.Title ?? "未选择"}    蓝图 · {castle?.Title ?? "未选择"}";
             LordTab.Content = "属性与行为" + (LordPane.HasPendingEdits || FileDirty(activeLordFile) ? "  ●" : "");
             CastleTab.Content = "城堡蓝图" + (CastlePane.HasPendingEdits || (workspace is null ? castle?.IsDirty == true : FileDirty(activeCastleFile)) ? "  ●" : "");
-            SaveButton.IsEnabled = workspace is not null || ActiveDocument is not null;
-            UndoButton.IsEnabled = workspace is not null ? workspace.CanUndo || inputs || editorDrafts.Count > 0 : ActiveDocument?.CanUndo == true;
-            RedoButton.IsEnabled = workspace?.CanRedo ?? ActiveDocument?.CanRedo == true;
+            SaveButton.IsEnabled = workspace is not null || workbench.ActiveDocument is not null || ActiveDocument is not null;
+            UndoButton.IsEnabled = workspace is not null ? workspace.CanUndo || inputs || editorDrafts.Count > 0 :
+                workbench.ActiveDocument is { } looseSession ? looseSession.Document.CanUndo || looseSession.IsDirty : ActiveDocument?.CanUndo == true;
+            RedoButton.IsEnabled = workspace?.CanRedo ?? (workbench.ActiveDocument?.Document ?? ActiveDocument)?.CanRedo == true;
             DeployButton.IsEnabled = ValidationButton.IsEnabled = workspace is not null || lord is not null || castle is not null;
             var changes = workspace?.Changes().ToList() ?? [];
             if (inputs || editorDrafts.Count > 0) changes.Insert(0, new(Guid.Empty, "未提交的输入或绘图", "保存全部时应用"));
@@ -398,6 +414,7 @@ public partial class MainWindow
             ReviewToggle.Content = $"改动 {changes.Count} · 问题 {diagnostics.Count}";
             OverviewPane.ShowWorkspace(workspace, lord is not null || castle is not null, context,
                 context?.Identity is { } identity ? OriginalPortrait(identity) : workspace is null ? null : CastleArtwork.CustomLordPortrait(workspace.Owner));
+            if(workbench.ActiveDocument is { } independent) OverviewPane.ShowStandalone(independent.Document);
             UpdateProjectTabs();
             if (workspace is not null)
             {

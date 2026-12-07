@@ -114,6 +114,24 @@ public sealed partial class CastleDocument
     }
     protected override void CompanionSaved(string path) => companionDiskHash = File.Exists(CompanionPath(path)) ? WorkspaceStorageService.HashFile(CompanionPath(path)) : null;
     protected override void CopyStorageContext(GameDocument copy) { if (copy is CastleDocument castle) castle.companionDiskHash = companionDiskHash; }
+    protected override string? CaptureSessionStorage() => companionDiskHash;
+    protected override void RestoreSessionStorage(string? value)
+    {
+        if(value is not null && !WorkspaceStorageService.IsHash(value)) throw new InvalidDataException("蓝图资料保存基准无效。");
+        companionDiskHash=value;
+    }
+    protected override void ValidateSessionEditor(string? value)
+    {
+        if(value is null) throw new InvalidDataException("蓝图编辑状态缺失。");
+        var data=JsonSerializer.Deserialize<EditorSnapshot>(value) ?? throw new InvalidDataException("蓝图编辑状态无效。");
+        if(data.Steps is null || data.Markers is null || data.Stages is null || data.Bookmarks is null ||
+            data.Steps.Length!=Steps.Count || data.Markers.Length!=Markers.Count || data.Steps.Concat(data.Markers).Any(id=>id==Guid.Empty) ||
+            data.Steps.Concat(data.Markers).Distinct().Count()!=data.Steps.Length+data.Markers.Length) throw new InvalidDataException("蓝图恢复对象身份无效。");
+        ValidateStages(data.Stages,data.Steps.Length); ValidateCreationData(data.Groups ?? [],data.Guides ?? [],data.Steps,data.Markers);
+        if(data.Bookmarks.Any(item=>item is null || !data.Steps.Contains(item.StepId))) throw new InvalidDataException("蓝图恢复书签无效。");
+        if((data.Backups ?? []).Any(pair=>!WorkspaceStorageService.IsHash(pair.Key) || pair.Value is null ||
+            Convert.ToHexString(SHA256.HashData(pair.Value))!=pair.Key)) throw new InvalidDataException("蓝图恢复原始资料无效。");
+    }
 
     public void ResetAnnotations() => Edit(_ => { }, () =>
     {

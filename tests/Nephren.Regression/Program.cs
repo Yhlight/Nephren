@@ -30,6 +30,9 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Standalone document checkpoints preserve history companion baselines and external protection", DocumentSessionChecks.History),
+    ("Standalone document recovery protects leases future versions and corrupt blobs", DocumentSessionChecks.Protection),
+    ("Standalone document and transient workspace stores keep bounded retained data", DocumentSessionChecks.Bounded),
     ("Recovery04 all open owners protect snapshots and support complete backup and cleanup", Recovery04Checks.OpenOwners),
     ("Recovery04 legacy formats migrate without source changes and roundtrip companion files", Recovery04Checks.LegacyFormats),
     ("Recovery04 external new and renamed target occupation blocks overwrite", Recovery04Checks.TargetConflicts),

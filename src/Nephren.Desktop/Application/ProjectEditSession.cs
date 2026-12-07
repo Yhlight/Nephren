@@ -96,9 +96,12 @@ public sealed record ProjectSaveBatchResult(IReadOnlyList<Guid> Saved, IReadOnly
 public sealed class WorkbenchSessionManager(WorkspaceCommitService? commitService = null) : IDisposable
 {
     private readonly List<ProjectEditSession> sessions = [];
+    private readonly List<DocumentEditSession> documents = [];
     private bool disposed;
     public IReadOnlyList<ProjectEditSession> Sessions => sessions;
     public ProjectEditSession? Active { get; private set; }
+    public IReadOnlyList<DocumentEditSession> Documents => documents;
+    public DocumentEditSession? ActiveDocument { get; private set; }
     internal SemaphoreSlim WriteGate { get; } = new(1, 1);
     public ProjectEditSession? Find(string directory) => sessions.FirstOrDefault(item => item.Matches(directory));
     public ProjectEditSession Add(LordWorkspaceSession workspace)
@@ -115,6 +118,33 @@ public sealed class WorkbenchSessionManager(WorkspaceCommitService? commitServic
     {
         if (project is not null && !sessions.Contains(project)) throw new InvalidOperationException("作品尚未打开。");
         Active = project;
+        ActiveDocument = null;
+    }
+    public DocumentEditSession? FindDocument(string path) => documents.FirstOrDefault(item=>ProjectEditSession.SameDirectory(item.SourcePath,path));
+    public DocumentEditSession AddDocument(DocumentEditSession document)
+    {
+        ObjectDisposedException.ThrowIf(disposed,this);
+        if(documents.Contains(document)) return document;
+        if(FindDocument(document.SourcePath) is not null) throw new InvalidOperationException("此文件已在另一个标签打开。");
+        documents.Add(document); return document;
+    }
+    public void ActivateDocument(DocumentEditSession document)
+    {
+        if(!documents.Contains(document)) throw new InvalidOperationException("文件尚未打开。");
+        Active=null; ActiveDocument=document;
+    }
+    public void CloseDocument(DocumentEditSession document,bool retainCache=false)
+    {
+        if(!documents.Contains(document)) return;
+        document.Dispose(); documents.Remove(document);
+        if(ReferenceEquals(ActiveDocument,document)) ActiveDocument=null;
+        if(!retainCache) document.ForgetCache();
+    }
+    public void CheckDocumentDestination(DocumentEditSession document,string path)
+    {
+        if(FindDocument(path) is { } other && !ReferenceEquals(other,document)) throw new IOException("目标文件已在另一个标签打开，请使用其他名称。");
+        if(sessions.Any(project=>project.SaveDirectories.Any(directory=>ProjectEditSession.SameDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!,directory))))
+            throw new IOException("目标属于已打开的领主作品，请在该作品中导入文件副本。");
     }
     public void Close(ProjectEditSession project)
     {
@@ -135,15 +165,16 @@ public sealed class WorkbenchSessionManager(WorkspaceCommitService? commitServic
         if (RenameProblem(project, name) is { } problem) throw new InvalidOperationException(problem);
         project.Workspace.Rename(name);
     }
-    public void Clear()
+    public void Clear(bool retainDocumentCaches=false)
     {
         if (sessions.Any(project => project.IsBusy)) throw new InvalidOperationException("请等待作品保存完成。");
         foreach (var project in sessions.ToArray()) Close(project);
+        foreach (var document in documents.ToArray()) CloseDocument(document,retainDocumentCaches);
     }
     public void Dispose()
     {
         if (disposed) return;
-        Clear(); WriteGate.Dispose(); disposed = true;
+        Clear(retainDocumentCaches:true); WriteGate.Dispose(); disposed = true;
     }
     public async Task<ProjectSaveBatchResult> SaveAllAsync(Func<ProjectEditSession, Task<bool>> save, CancellationToken cancellation = default)
     {

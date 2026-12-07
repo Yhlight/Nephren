@@ -39,6 +39,8 @@ public partial class WorkspaceOverview : UserControl
 
     internal void ShowWorkspace(LordWorkspaceSession? session, bool hasStandalone, LordViewContext? context = null, BitmapSource? portrait = null)
     {
+        EmptyTitle.Text="开始制作你的领主";
+        EmptyDescription.Text="从模板创建、打开已有文件，或导入领主 ZIP。在同一工作区管理属性、蓝图和媒体。";
         originalResources.Clear(); ReadOnlyInteraction.SetIsReadOnly(this, false);
         Empty.Visibility = session is null ? Visibility.Visible : Visibility.Collapsed;
         ContentPane.Visibility = session is not null ? Visibility.Visible : Visibility.Collapsed;
@@ -83,6 +85,14 @@ public partial class WorkspaceOverview : UserControl
         Files.ItemsSource = files;
         Files.SelectedItem = files.FirstOrDefault(file => file.Path == selected) ?? files.FirstOrDefault();
         FileSelected(this, null!);
+    }
+
+    internal void ShowStandalone(GameDocument document)
+    {
+        ShowWorkspace(null,true);
+        EmptyTitle.Text=document.Title;
+        EmptyDescription.Text=(document is LordDocument ? "领主行为文件" : "城堡蓝图文件")+" · "+(document.FilePath ?? "尚未保存")+
+            "\n通过上方标签切换文件。关联行为、蓝图和媒体可在领主作品中管理。";
     }
 
     internal void ShowOriginal(TemplatePreviewSession preview, BitmapSource? portrait)

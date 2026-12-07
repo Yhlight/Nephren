@@ -87,23 +87,28 @@ public partial class MainWindow
         bool busy = workbench.Active?.IsBusy == true;
         LordPane.IsEnabled = CastlePane.IsEnabled = !busy;
         if (busy) SaveButton.IsEnabled = SaveAsButton.IsEnabled = UndoButton.IsEnabled = RedoButton.IsEnabled = DeployButton.IsEnabled = ValidationButton.IsEnabled = false;
-        blueprintWindow?.SetBusy(detachedProject?.IsBusy ?? busy);
+        blueprintWindow?.SetBusy(detachedDocument is not null ? false : detachedProject?.IsBusy ?? busy);
     }
     private bool ConfirmAllWorkspaces(Func<IReadOnlyList<ProjectEditSession>, MessageBoxResult>? choose = null)
     {
         if (workbench.Sessions.Any(project => project.IsBusy)) return false;
         CaptureActiveProject();
+        CaptureActiveDocument();
         foreach (var project in workbench.Sessions)
             try { CaptureProjectDrafts(project); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             { project.CheckpointError = error.Message; DiagnosticLog.Error("退出前草稿检查点", error); }
         var dirty = workbench.Sessions.Where(project => project.IsDirty).ToArray();
-        if (dirty.Length == 0) return true;
-        var answer = choose?.Invoke(dirty) ?? WorkspaceMessageBox.Show(DialogOwner, "以下作品有未保存修改：\n" + string.Join("\n", dirty.Select(project => "• " + project.Workspace.Name)) +
+        var files=workbench.Documents.Where(document=>document.IsDirty).ToArray();
+        if (dirty.Length+files.Length == 0) return true;
+        var answer = choose?.Invoke(dirty) ?? WorkspaceMessageBox.Show(DialogOwner, "以下作品或文件有未保存修改：\n" + string.Join("\n", dirty.Select(project => "• " + project.Workspace.Name).Concat(files.Select(document=>"• "+document.Document.Title))) +
             "\n\n是：保存所有后继续\n否：舍弃这些作品的修改\n取消：返回工作区", "未保存的作品", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
         if (answer == MessageBoxResult.Yes) return SaveAllProjects();
         if (answer != MessageBoxResult.No) return false;
         foreach (var project in dirty) { project.Workspace.Discard(); project.Editors.Drafts.Clear(); }
+        foreach(var document in files) document.Discard();
+        foreach(var project in dirty.Where(project=>project.Workspace.IsNew)) excludedResume.Add(project.Id);
+        foreach(var document in files.Where(document=>document.Document.FilePath is null)) excludedResume.Add(document.Id);
         return true;
     }
 }

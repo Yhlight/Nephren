@@ -19,15 +19,18 @@ public sealed class ConfigurationStore
     public string? LegacyPath { get; }
     public string BackupDirectory => Path+".backups";
     private readonly Action<JsonObject>? validate;
+    private readonly bool keepBackups;
     private sealed class FutureFormatException(string message):IOException(message);
     private static bool ReadError(Exception error) => error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException;
 
-    public ConfigurationStore(string path,string? legacyPath = null,Action<JsonObject>? validate = null)
+    public ConfigurationStore(string path,string? legacyPath = null,Action<JsonObject>? validate = null) : this(path,legacyPath,validate,true) { }
+    public ConfigurationStore(string path,string? legacyPath,Action<JsonObject>? validate,bool keepBackups)
     {
         Path=System.IO.Path.GetFullPath(path);
         LegacyPath=legacyPath is null ? null : System.IO.Path.GetFullPath(legacyPath);
         if(string.Equals(Path,LegacyPath,StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("新旧配置需要不同位置。");
         this.validate=validate;
+        this.keepBackups=keepBackups;
     }
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
     private static byte[] Read(string path)
@@ -145,7 +148,7 @@ public sealed class ConfigurationStore
         _=Parse(bytes);
         using var handle=Acquire(); ValidateState(state);
         if(state.SourcePath == Path && state.Fingerprint == Hash(bytes)) return state;
-        PreserveSources(state); ValidateState(state);
+        if(keepBackups) PreserveSources(state); ValidateState(state);
         AtomicFile.WriteBytes(Path,bytes,overwrite:true);
         return Load();
     }

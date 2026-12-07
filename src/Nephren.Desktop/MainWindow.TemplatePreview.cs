@@ -56,7 +56,7 @@ public partial class MainWindow
         HideCreation();
         if (session.Closed) return;
         if (LordPane.IsMediaBusy) throw new InvalidOperationException("请等待媒体导入完成后再切换。");
-        if (activePreview is null) { CaptureActiveProject(); previewReviewOpen = ReviewPane.Visibility == Visibility.Visible; }
+        if (activePreview is null) { CaptureActiveDocument(); CaptureActiveProject(); previewReviewOpen = ReviewPane.Visibility == Visibility.Visible; }
         activePreview = session;
         SetTemplatePage(session.Page);
         ApplyTemplatePresentation();
@@ -121,7 +121,11 @@ public partial class MainWindow
         if (ReferenceEquals(activePreview, session))
         {
             ExitTemplatePreview();
-            if (workbench.Active is null && workbench.Sessions.LastOrDefault() is { } previous) ActivateProject(previous);
+            if(workbench.Active is null && workbench.ActiveDocument is null)
+            {
+                if(workbench.Documents.LastOrDefault() is { } document) ActivateDocument(document);
+                else if(workbench.Sessions.LastOrDefault() is { } previous) ActivateProject(previous);
+            }
         }
         UpdateState();
         if (templatePreviews.Count == 0) TemplatePane.Clear();

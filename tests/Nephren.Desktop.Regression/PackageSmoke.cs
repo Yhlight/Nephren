@@ -20,7 +20,7 @@ internal static partial class PackageSmoke
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard", "creation", "multi-recovery"];
+        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard", "creation", "multi-recovery", "document-resume"];
         if (repeat is < 1 or > 100 || scenarioFilter is not null && !scenarios.Any(value => (value ?? "startup") == scenarioFilter)) throw new ArgumentException("Invalid package scenario or repeat count.");
         if (failStage is not null and not ("window-ready" or "library-ready" or "input" or "blueprint-open")) throw new ArgumentException("Invalid evidence self-test stage.");
         evidenceDirectory ??= Path.Combine(Path.GetTempPath(), "nephren-smoke-evidence-" + Guid.NewGuid().ToString("N"));
@@ -29,7 +29,7 @@ internal static partial class PackageSmoke
             using var evidence = new SmokeEvidence(evidenceDirectory, scenario ?? "startup", iteration, failStage);
             activeEvidence = evidence;
             evidence.Stage("fixture", new { previousDpiAwareness = dpiContext.PreviousAwareness, dpiAwareness = GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) });
-            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" or "creation" or "multi-recovery" ? null : scenario;
+            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" or "creation" or "multi-recovery" or "document-resume" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -41,6 +41,20 @@ internal static partial class PackageSmoke
                 string originalSettings=Hash(settings);
                 string? firstLibraryBlueprint=null;
                 Dictionary<string,string>? libraryData=null;
+                Dictionary<string,string>? externalData=null;
+                if(scenario=="document-resume")
+                {
+                    string loose=Directory.CreateDirectory(Path.Combine(root,"loose")).FullName;
+                    string a=Path.Combine(loose,"Resume A.lordjson"),b=Path.Combine(loose,"Resume B.aivjson");
+                    File.Copy(Path.Combine(directory,"samples","IndustryDemo.lordjson"),a); CastleDocument.New().Save(b);
+                    using var first=new Nephren.Desktop.Workspaces.DocumentEditSession(LordDocument.Load(a),a,Path.Combine(root,"documents"));
+                    using var second=new Nephren.Desktop.Workspaces.DocumentEditSession(CastleDocument.Load(b),b,Path.Combine(root,"documents"));
+                    first.Checkpoint(); second.Checkpoint();
+                    new Nephren.Desktop.Workspaces.WorkbenchResumeStore(Path.Combine(root,"workbench-v1.json")).Save(new([
+                        new(first.Id,"document",first.CacheDirectory,a,Page:Nephren.Desktop.Workspaces.WorkspacePage.Behavior),
+                        new(second.Id,"document",second.CacheDirectory,b,Page:Nephren.Desktop.Workspaces.WorkspacePage.Castle)],second.Id));
+                    externalData=new(){[a]=Hash(a),[b]=Hash(b)};
+                }
                 if(scenario is "library" or "library-keyboard" or "creation")
                 {
                     var deployment=new LordDeployment(data);
@@ -79,6 +93,7 @@ internal static partial class PackageSmoke
                 evidence.Stage("window-ready");
                 if(scenario is "library" or "library-keyboard") CheckLibrary(process,window,firstLibraryBlueprint!, scenario == "library-keyboard");
                 if(scenario == "creation") CheckCreation(process,window);
+                if(scenario=="document-resume") CheckResumedDocuments(process,window);
                 if(scenario == "multi-recovery") CheckMultipleRecovery(process,window);
                 if (scenario is "support" or "recovery" or "configuration")
                 {
@@ -107,6 +122,8 @@ internal static partial class PackageSmoke
                     throw new IOException("Offline package smoke unexpectedly installed game data.");
                 if(libraryData is not null && (Directory.GetFiles(data,"*",SearchOption.AllDirectories).Length != libraryData.Count || libraryData.Any(pair=>!File.Exists(pair.Key) || Hash(pair.Key) != pair.Value)))
                     throw new IOException("Packaged library browsing modified installed data.");
+                if(externalData is not null && (externalData.Any(pair=>Hash(pair.Key)!=pair.Value) || new Nephren.Desktop.Workspaces.WorkbenchResumeStore(Path.Combine(root,"workbench-v1.json")).Read().Items.Count!=2))
+                    throw new IOException("Packaged document resume changed source files or lost its reopened tabs on exit.");
                 evidence.Stage("verified-and-closed");
                 evidence.Complete();
                 Console.WriteLine("PASS Packaged offline " + (scenario ?? "first startup") + (repeat > 1 ? " #" + iteration : ""));
@@ -218,6 +235,25 @@ internal static partial class PackageSmoke
             Thread.Sleep(100);
         }
         throw new TimeoutException("Packaged creation previews did not become ready.");
+    }
+    private static void CheckResumedDocuments(Process process,nint window)
+    {
+        foreach(string name in new[]{"Resume A.lordjson","Resume B.aivjson"})
+        {
+            var timer=Stopwatch.StartNew(); bool selected=false,ready=false;
+            while(timer.Elapsed<TimeSpan.FromSeconds(20))
+            {
+                var root=AutomationElement.FromHandle(window);
+                var button=root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),new PropertyCondition(AutomationElement.NameProperty,name)));
+                if(button is not null && !selected) { ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke(); selected=true; }
+                var title=root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,"DocumentName"),new PropertyCondition(AutomationElement.NameProperty,Path.GetFileNameWithoutExtension(name))));
+                if(selected && title?.Current.IsOffscreen==false) { ready=true; break; }
+                if(process.HasExited) throw new IOException("Packaged document session exited unexpectedly.");
+                Thread.Sleep(100);
+            }
+            if(!ready) throw new TimeoutException("Packaged document session did not restore and activate "+name);
+        }
+        activeEvidence?.Stage("independent-document-tabs-restored",new{documents=2,sourceWrites=0});
     }
     private static nint WaitForPublicDialog(Process process,string expectedTitle,string? expectedTab)
     {

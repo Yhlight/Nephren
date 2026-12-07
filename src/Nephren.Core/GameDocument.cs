@@ -9,7 +9,7 @@ public enum DocumentSeverity { Warning, Error }
 
 public sealed record DocumentIssue(DocumentSeverity Severity, string Path, string Message, IReadOnlyList<string>? RelatedPaths = null);
 
-public abstract class GameDocument
+public abstract partial class GameDocument
 {
     private const int HistoryLimit = 64;
     public const int MaxJsonBytes = 32 * 1024 * 1024;
@@ -47,6 +47,7 @@ public abstract class GameDocument
     public void MakeReadOnly() => IsReadOnly = true;
     /// <summary>An independent editable copy, including opaque blueprint companion data.</summary>
     public GameDocument CreateEditableCopy() => DetachedCopy();
+    public GameDocument CreateSavedCopy() => SavedCopy();
     public bool IsDirty => history[revision].Data != savedContent || history[revision].Editor != savedEditor;
     public bool CanUndo => !IsReadOnly && revision > 0;
     public bool CanRedo => !IsReadOnly && revision + 1 < history.Count;

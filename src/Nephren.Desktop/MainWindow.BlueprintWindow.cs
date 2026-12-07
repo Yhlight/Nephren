@@ -10,6 +10,7 @@ public partial class MainWindow
 {
     private BlueprintWindow? blueprintWindow;
     private ProjectEditSession? detachedProject;
+    private DocumentEditSession? detachedDocument;
     private Guid? detachedFile;
     private CastleEditor? detachedEditor;
     private CastleEditor? dockedEditor;
@@ -58,6 +59,8 @@ public partial class MainWindow
         }
         var window = new BlueprintWindow();
         detachedProject = workbench.Active;
+        detachedDocument = workbench.ActiveDocument;
+        if(detachedDocument is { } documentOwner) documentOwner.Changed+=DetachedDocumentChanged;
         detachedFile = activeCastleFile;
         detachedEditor = CastlePane;
         if (detachedProject is { } owner)
@@ -91,6 +94,12 @@ public partial class MainWindow
         if (!ReferenceEquals(blueprintWindow, window)) return;
         var editor = detachedEditor!;
         var project = detachedProject;
+        if(detachedDocument is { } documentOwner)
+        {
+            CaptureDetachedDocumentDraft(documentOwner);
+            try { documentOwner.Checkpoint(); } catch(Exception error) when(error is IOException or UnauthorizedAccessException) { DiagnosticLog.Error("独立窗口草稿",error); }
+            documentOwner.Changed-=DetachedDocumentChanged;
+        }
         bool displayingDetachedFile = ReferenceEquals(CastlePane, editor);
         if (project is not null)
         {
@@ -102,7 +111,7 @@ public partial class MainWindow
         window.Command -= BlueprintCommandRequested;
         window.ReleaseEditor();
         blueprintWindow = null;
-        detachedEditor = null; detachedProject = null; detachedFile = null;
+        detachedEditor = null; detachedProject = null; detachedDocument=null; detachedFile = null;
         DetachedCastlePlaceholder.Visibility = Visibility.Collapsed;
         if (displayingDetachedFile)
         {
@@ -136,6 +145,12 @@ public partial class MainWindow
     private void CastlePendingChanged(object? sender, EventArgs e)
     {
         if (bindingWorkspace) return;
+        if(ReferenceEquals(sender,detachedEditor) && detachedDocument is { } document)
+        {
+            CaptureDetachedDocumentDraft(document);
+            try { document.Checkpoint(); } catch(Exception error) when(error is IOException or UnauthorizedAccessException) { DiagnosticLog.Error("独立文件草稿",error); }
+            UpdateState(); return;
+        }
         if (ReferenceEquals(sender, detachedEditor) && detachedProject is { } owning) CaptureDetachedDraft(owning);
         if (ReferenceEquals(sender, detachedEditor) && detachedProject is { } owner && !ReferenceEquals(workbench.Active, owner))
         {
@@ -148,8 +163,9 @@ public partial class MainWindow
     private void SelectCastleHost(ProjectEditSession? project, Guid? file)
     {
         if (detachedEditor is null) return;
-        if (detachedProject is null && project is not null) { blueprintWindow?.Close(); return; }
-        bool pinned = ReferenceEquals(project, detachedProject) && file == detachedFile;
+        if (detachedProject is null && detachedDocument is null && project is not null) { blueprintWindow?.Close(); return; }
+        bool pinned = detachedDocument is { } document ? project is null && ReferenceEquals(workbench.ActiveDocument,document)
+            : ReferenceEquals(project, detachedProject) && file == detachedFile;
         CastleEditor next;
         if (pinned) next = detachedEditor;
         else
@@ -228,6 +244,7 @@ public partial class MainWindow
 
     private void ExecuteBlueprintCommand(BlueprintCommand command)
     {
+        if(detachedDocument is { } document) { ExecuteOwnedDocumentCommand(document,command); return; }
         if (detachedProject is { } owner)
         {
             if (owner.IsBusy) return;
@@ -292,12 +309,41 @@ public partial class MainWindow
     {
         if (blueprintWindow is null) return;
         var source = detachedProject?.Workspace;
+        var blueprint=detachedDocument?.Document as CastleDocument ?? castle;
         bool pending = detachedEditor?.HasPendingEdits == true;
         var file = source?.Snapshot.Files.FirstOrDefault(file => file.Id == detachedFile);
-        bool dirty = pending || (source is null ? castle?.IsDirty == true : file is not null && source.Baseline.FirstOrDefault(saved => saved.Id == file.Id) != file);
+        bool dirty = pending || (source is null ? blueprint?.IsDirty == true : file is not null && source.Baseline.FirstOrDefault(saved => saved.Id == file.Id) != file);
         bool busy = detachedProject?.IsBusy == true;
-        bool canUndo = source is null ? castle?.CanUndo == true || pending : source.CanUndo || pending || detachedProject!.Editors.Drafts.Count > 0;
-        blueprintWindow.UpdateEditorState(source?.Name ?? "独立文件", file is null ? castle?.Title ?? "城堡蓝图" : Path.GetFileNameWithoutExtension(file.Path), dirty,
-            !busy && canUndo, !busy && (source?.CanRedo ?? castle?.CanRedo == true));
+        bool canUndo = source is null ? blueprint?.CanUndo == true || pending : source.CanUndo || pending || detachedProject!.Editors.Drafts.Count > 0;
+        blueprintWindow.UpdateEditorState(source?.Name ?? "独立文件", file is null ? blueprint?.Title ?? "城堡蓝图" : Path.GetFileNameWithoutExtension(file.Path), dirty,
+            !busy && canUndo, !busy && (source?.CanRedo ?? blueprint?.CanRedo == true));
+    }
+    private void DetachedDocumentChanged(object? sender,EventArgs e) => UpdateState();
+    private CastleEditor? FindDetachedDocumentEditor(DocumentEditSession session) => ReferenceEquals(detachedDocument,session) ? detachedEditor : null;
+    private void CaptureDetachedDocumentDraft(DocumentEditSession session)
+    {
+        if(!ReferenceEquals(detachedDocument,session) || detachedEditor is null) return;
+        string raw=detachedEditor.CaptureDraft();
+        if(raw.Length==0) session.Editors.Drafts.Remove(session.DraftKey); else session.Editors.Drafts[session.DraftKey]=raw;
+        session.Editors.CastleViews[session.Id]=detachedEditor.CaptureView();
+    }
+    private void ExecuteOwnedDocumentCommand(DocumentEditSession session,BlueprintCommand command)
+    {
+        var workflow=new DocumentWorkflow(session);
+        switch(command)
+        {
+            case BlueprintCommand.Save: SaveDocumentSession(session); break;
+            case BlueprintCommand.SaveCopy: SaveDocumentSession(session,true); break;
+            case BlueprintCommand.Undo:
+                if(detachedEditor?.HasPlacementDraft==true) { detachedEditor.CancelWorkspaceDraft(); CaptureDetachedDocumentDraft(session); session.Checkpoint(); }
+                else if(workflow.Prepare(new DocumentEditorBridge(this,session))) session.Document.Undo();
+                break;
+            case BlueprintCommand.Redo: if(workflow.Prepare(new DocumentEditorBridge(this,session))) session.Document.Redo(); break;
+            case BlueprintCommand.New: OpenNewDocument(); ShowMainWindow(); break;
+            case BlueprintCommand.Check: ActivateDocument(session); CheckWorkspace(); ShowMainWindow(); break;
+            case BlueprintCommand.ShowMain: ActivateDocument(session); ShowMainWindow(); break;
+            case BlueprintCommand.Dock: blueprintWindow?.Close(); break;
+        }
+        UpdateState();
     }
 }

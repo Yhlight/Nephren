@@ -17,7 +17,7 @@ namespace Nephren.Desktop;
 public partial class MainWindow : Window
 {
     private const string FileFilter = "游戏 AI 文件与领主 ZIP|*.lordjson;*.aivjson;*.aiv;*.zip|领主行为|*.lordjson|城堡蓝图|*.aivjson|旧版城堡|*.aiv|领主 ZIP|*.zip";
-    private const string OpenFilesHelp = "一次可打开一份领主行为、一份蓝图，或单独导入一份领主 ZIP。";
+    private const string OpenFilesHelp = "可同时打开多份行为或蓝图；ZIP 请单独导入。";
     private readonly string settingsPath;
     private string? startupPath;
     private string? gamePath;
@@ -101,6 +101,7 @@ public partial class MainWindow : Window
         SizeChanged += (_, e) => UpdateCompactLayout(e.NewSize);
         initialized = true;
         InitializeWorkspace();
+        InitializeWorkbenchResume();
         InitializeBlueprintWindow();
         SetWorkspaceInfoCollapsed(settings.WorkspaceInfoCollapsed);
         OverviewTab.IsChecked = true;
@@ -119,6 +120,7 @@ public partial class MainWindow : Window
     {
         Run(RefreshLibrary);
         UpdateState();
+        await RestoreWorkbench();
         if (startupPath is null)
         {
             try { await TryRecoverWorkspace(); }
@@ -452,64 +454,35 @@ public partial class MainWindow : Window
 
     private Task OpenFile(string path) { HideCreation(); return OpenPaths([path]); }
 
-    private static bool CanOpenPaths(IReadOnlyList<string> paths) => paths.Count switch
-    {
-        1 => Path.GetExtension(paths[0]).ToLowerInvariant() is ".lordjson" or ".aivjson" or ".aiv" or ".zip",
-        2 => paths.Count(IsLordPath) == 1 && paths.Count(path => Path.GetExtension(path).ToLowerInvariant() is ".aivjson" or ".aiv") == 1,
-        _ => false
-    };
+    private static bool CanOpenPaths(IReadOnlyList<string> paths) => WorkbenchOpenService.Supports(paths);
 
     private static bool IsLordPath(string path) => Path.GetExtension(path).Equals(".lordjson", StringComparison.OrdinalIgnoreCase);
 
     private async Task OpenPaths(IReadOnlyList<string> paths)
     {
-        if (!CanOpenPaths(paths))
-            throw new InvalidDataException(OpenFilesHelp);
-        if (paths.Count == 1 && Path.GetExtension(paths[0]).Equals(".zip", StringComparison.OrdinalIgnoreCase))
-        {
-            await ImportLordBundle(paths[0]);
-            return;
-        }
-
-        if (workspace is not null && paths.All(workspace.Owns))
-        {
-            foreach (string path in paths) OpenWorkspaceFile(path);
-            return;
-        }
-        var owners = deployment.Installed().Where(local => paths.All(path => SamePath(Path.GetDirectoryName(Path.GetFullPath(path)), local.Directory)) &&
-            paths.All(path => Path.GetExtension(path).ToLowerInvariant() is ".lordjson" or ".aivjson")).ToArray();
-        if (owners.Length == 1)
-        {
-            var owner = owners[0];
-            var entry = library.FirstOrDefault(entry => entry.Local is { } candidate && candidate.Name == owner.Name && candidate.IsCustom == owner.IsCustom)
-                ?? new LibraryEntry(owner.Name, "本地领主", null, owner, null);
-            await OpenLordFiles(entry);
-            if (workspace is not null && (workspace.OriginalName == owner.Name || workspace.Name == owner.Name))
-                foreach (string path in paths) OpenWorkspaceFile(workspace.Resolve("lord/" + Path.GetFileName(path)));
-            return;
-        }
-        if (workspace is not null)
-        {
-            if (!ConfirmWorkspaceLeave()) return;
-            ReleaseWorkspace();
-        }
-
-        string? behavior = paths.FirstOrDefault(IsLordPath);
-        string? blueprint = paths.FirstOrDefault(path => !IsLordPath(path));
-        if ((behavior is not null && !ConfirmDiscard(lord)) || (blueprint is not null && !ConfirmDiscard(castle)))
-            return;
-        bool legacy = string.Equals(Path.GetExtension(blueprint), ".aiv", StringComparison.OrdinalIgnoreCase);
-        var loaded = await Task.Run(() => (
-            Lord: behavior is null ? null : LordDocument.Load(behavior),
-            Castle: blueprint is null ? null : legacy ? LegacyCastleImport.Load(blueprint) : CastleDocument.Load(blueprint)));
-        if (loaded.Castle is { } castleDocument)
-        {
-            SetCastle(castleDocument);
-            if (legacy && loaded.Lord is null)
-                Status.Text = $"已导入 {castleDocument.Title}。另存为 .aivjson 即可在游戏中使用。";
-        }
-        if (loaded.Lord is { } lordDocument)
-            SetLord(lordDocument, null);
+        var plan=WorkbenchOpenService.Plan(paths,deployment.Installed());
+        var failures=new List<string>();
+        Action? activate=null;
+        foreach(var item in plan)
+            try
+            {
+                if(item is OpenLordArchive archive) { await ImportLordBundle(archive.Path); activate=null; }
+                else if(workbench.Sessions.FirstOrDefault(project=>project.Workspace.Owns(item.Path)) is { } cached)
+                { ActivateProject(cached); OpenWorkspaceFile(item.Path); activate=null; }
+                else if(item is OpenProjectFile project)
+                {
+                    var entry=library.FirstOrDefault(entry=>entry.Local is { } local && local.Name==project.Owner.Name && local.IsCustom==project.Owner.IsCustom)
+                        ?? new LibraryEntry(project.Owner.Name,"本地领主",null,project.Owner,null);
+                    await OpenLordFiles(entry);
+                    if(workspace is not null) OpenWorkspaceFile(workspace.Resolve("lord/"+Path.GetFileName(item.Path)));
+                    activate=null;
+                }
+                else { var document=await OpenDocumentSession(item.Path,activate:false); activate=()=>ActivateDocument(document); }
+            }
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+            { failures.Add(Path.GetFileName(item.Path)+"："+error.Message); }
+        activate?.Invoke();
+        if(failures.Count>0) throw new IOException("部分文件未打开，已打开的标签和草稿保留：\n"+string.Join("\n",failures));
     }
 
     private void WindowDragOver(object sender, DragEventArgs e)
@@ -535,6 +508,7 @@ public partial class MainWindow : Window
 
     private void NewCastleClick(object? sender, EventArgs e) => Run(() =>
     {
+        if(ReferenceEquals(sender,detachedEditor) && detachedDocument is not null) { OpenNewDocument(); return; }
         if (ReferenceEquals(sender, detachedEditor) && detachedProject is { } pinnedOwner && !ReferenceEquals(pinnedOwner, workbench.Active))
         { ExecuteOwnedBlueprintCommand(pinnedOwner, BlueprintCommand.New); return; }
         if (workbench.Active?.IsBusy == true) return;
@@ -545,6 +519,7 @@ public partial class MainWindow : Window
             RefreshLibrary();
             return;
         }
+        if(workbench.ActiveDocument is not null || lord is null && castle is null) { OpenNewDocument(); return; }
         if (ConfirmDiscard(castle))
         {
             var target = castleDraftTarget;
@@ -583,7 +558,7 @@ public partial class MainWindow : Window
         if (castle is not null)
             castle.Changed -= DocumentChanged;
         castle = document;
-        if (castle is not null && workspace is not null && activeCastleFile is Guid fileId)
+        if (castle is not null && (workspace is not null || workbench.ActiveDocument is not null) && activeCastleFile is Guid fileId)
         {
             if (!castleEditingSessions.TryGetValue(fileId, out var session)) castleEditingSessions[fileId] = session = new();
             castle.UseEditingSession(session);
@@ -708,6 +683,7 @@ public partial class MainWindow : Window
     private void SaveConfigClick(object sender, RoutedEventArgs e) => Run(() => SaveWorkspace());
     private void SaveBlueprintClick(object sender, RoutedEventArgs e) => Run(() =>
     {
+        if(ReferenceEquals(sender,detachedEditor) && detachedDocument is { } document) { SaveDocumentSession(document); return; }
         if (ReferenceEquals(sender, detachedEditor) && detachedProject is { } owner) WaitForUiTask(() => SaveProjectAsync(owner));
         else SaveWorkspace();
     });
@@ -857,7 +833,9 @@ public partial class MainWindow : Window
 
     private bool Save(GameDocument? document, bool saveAs = false)
     {
+        document ??=workbench.ActiveDocument?.Document;
         if (workspace is not null) return saveAs ? SaveWorkspaceFileAs(document) : SaveWorkspace();
+        if (workbench.Documents.FirstOrDefault(session=>ReferenceEquals(session.Document,document)) is { } standalone) return SaveDocumentSession(standalone,saveAs);
         if (document is null)
             return false;
         if (document is CastleDocument && !CastlePane.ResolveBrushDraft()) return false;
@@ -922,6 +900,7 @@ public partial class MainWindow : Window
     private bool ConfirmDiscard(GameDocument? document)
     {
         if (workspace is not null) return ConfirmWorkspaceLeave();
+        if (workbench.Documents.Any(session=>ReferenceEquals(session.Document,document))) return true;
         if (document is null)
             return true;
         if (document is CastleDocument && !CastlePane.ResolveBrushDraft()) return false;
@@ -962,6 +941,7 @@ public partial class MainWindow : Window
                 if(WorkspaceMessageBox.Show(DialogOwner,"配置未能保存，原文件已保留。\n"+error.Message+"\n仍要退出吗？","配置保存失败",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) != MessageBoxResult.Yes)
                 { e.Cancel=true; return; }
             }
+            PersistWorkbench();
             closingMainWindow = true;
             blueprintWindow?.Close();
             draftTimer?.Stop();
@@ -1024,7 +1004,7 @@ public partial class MainWindow : Window
             string? selectedGame = dialog.WorkOffline ? null : GameLibrary.FindInstallation(dialog.GamePath);
             var updated = new LordDeployment(dialog.DataDirectory);
             bool dataChanged = !string.Equals(deployment.DataDirectory, updated.DataDirectory, StringComparison.OrdinalIgnoreCase);
-            if (dataChanged && workspace is not null)
+            if (dataChanged && workbench.Sessions.Count>0)
             {
                 if (!ConfirmAllWorkspaces()) return;
                 ReleaseAllWorkspaces();
@@ -1174,6 +1154,8 @@ public partial class MainWindow : Window
     {
         if (workbench.Active?.IsBusy == true) return;
         if (CastlePane.HasPlacementDraft && (workspace is not null || ActiveDocument is CastleDocument)) { CastlePane.CancelWorkspaceDraft(); return; }
+        if(workbench.ActiveDocument is { } document)
+        { if(new DocumentWorkflow(document).Prepare(new DocumentEditorBridge(this,document))) document.Document.Undo(); return; }
         if (workspace is not null)
         {
             if (!PrepareWorkspaceSnapshot()) return;

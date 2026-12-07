@@ -17,8 +17,8 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="20,18">
             <StackPanel x:Name="Empty" Margin="8,28">
-                <TextBlock Text="开始制作你的领主" FontSize="28" FontWeight="SemiBold"/>
-                <TextBlock Text="从模板创建、打开已有文件，或导入领主 ZIP。在同一工作区管理属性、蓝图和媒体。"
+                <TextBlock x:Name="EmptyTitle" Text="开始制作你的领主" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="EmptyDescription" TextWrapping="Wrap" Text="从模板创建、打开已有文件，或导入领主 ZIP。在同一工作区管理属性、蓝图和媒体。"
                            Style="{StaticResource MutedLabel}" Margin="0,12,0,20"/>
                 <WrapPanel>
                     <Button Content="新建领主" Tag="new-lord" Click="Action" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>

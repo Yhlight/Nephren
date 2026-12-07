@@ -15,6 +15,9 @@ public partial class MainWindow
             ProjectDisplayName(project) + (project.IsDirty ? " ●" : "") + (project.IsBusy ? " · 保存中" : "") + (project.SourceChanged ? " · 外部已更改" : "") + (project.CheckpointError is null ? "" : " · 草稿未备份"),
             project.Workspace.Name + "\n" + project.Workspace.TargetDirectory + (project.SourceChanged ? "\n原作品已在外部更改；当前草稿保留，可重新载入或克隆为新领主。" : "") + (project.CheckpointError is null ? "" : "\n草稿检查点未完成：" + project.CheckpointError),
             !creationActive && activePreview is null && ReferenceEquals(project, workbench.Active)))
+            .Concat(workbench.Documents.Select(document=>new ProjectTab(document.Id,(document.Document.FilePath is { } path ? System.IO.Path.GetFileName(path) : document.Document.Title)+(document.IsDirty ? " ●" : "")+
+                (document.SourceChanged ? " · 外部已更改" : "")+(document.CheckpointError is null ? "" : " · 草稿未备份"),
+                document.Document.FilePath ?? "尚未保存",!creationActive && activePreview is null && ReferenceEquals(document,workbench.ActiveDocument))))
             .Concat(templatePreviews.Select(preview => new ProjectTab(preview.Id, preview.Label + "〔只读〕", preview.Catalog.SourceKey, ReferenceEquals(preview, activePreview))))
             .Concat(creationOpen ? [new ProjectTab(creationId,"新建领主","创建工作副本",creationActive)] : Array.Empty<ProjectTab>()).ToArray();
         string signature = string.Join('|', tabs.Select(item => $"{item.Id}:{item.Title}:{item.Location}:{item.Active}"));
@@ -24,7 +27,8 @@ public partial class MainWindow
             Dispatcher.BeginInvoke(BringActiveProjectTabIntoView, System.Windows.Threading.DispatcherPriority.Loaded);
         }
         ProjectTabsBar.Visibility = tabs.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SaveAllProjectsButton.IsEnabled = workbench.Sessions.Count > 0 && !workbench.Sessions.Any(project => project.IsBusy);
+        SaveAllProjectsButton.IsEnabled = workbench.Sessions.Count+workbench.Documents.Count > 0 && !workbench.Sessions.Any(project => project.IsBusy);
+        PersistWorkbench();
     }
     private void ProjectTabsViewportChanged(object sender, SizeChangedEventArgs e) =>
         Dispatcher.BeginInvoke(BringActiveProjectTabIntoView, System.Windows.Threading.DispatcherPriority.Loaded);
@@ -35,6 +39,8 @@ public partial class MainWindow
     }
     private void ProjectTabClick(object sender, RoutedEventArgs e)
     {
+        if(sender is Button { Tag:Guid documentId } && workbench.Documents.FirstOrDefault(document=>document.Id==documentId) is { } document)
+        { Run(()=>ActivateDocument(document)); return; }
         if (sender is Button { Tag:Guid creation } && creationOpen && creation == creationId) { ActivateCreation(); return; }
         if (sender is Button { Tag: Guid previewId } && templatePreviews.FirstOrDefault(item => item.Id == previewId) is { } preview)
         { _ = RunPreviewAsync(() => { ActivateTemplatePreview(preview); return LoadTemplatePreview(preview); }); return; }
@@ -43,6 +49,8 @@ public partial class MainWindow
     }
     private void ProjectCloseClick(object sender, RoutedEventArgs e)
     {
+        if(sender is Button { Tag:Guid documentId } && workbench.Documents.FirstOrDefault(document=>document.Id==documentId) is { } document)
+        { Run(()=>CloseDocument(document)); return; }
         if (sender is Button { Tag:Guid creation } && creationOpen && creation == creationId) { CloseCreation(); return; }
         if (sender is Button { Tag: Guid previewId } && templatePreviews.FirstOrDefault(item => item.Id == previewId) is { } preview)
         { CloseTemplatePreview(preview); return; }
@@ -86,10 +94,17 @@ public partial class MainWindow
         {
             CaptureActiveProject();
             var result = await workbench.SaveAllAsync(SaveProjectAsync, saveAllCancellation.Token);
-            Status.Text = $"保存所有：成功 {result.Saved.Count}，失败 {result.Failures.Count}" + (result.Canceled ? "，已取消剩余操作" : "") +
-                (result.Failures.Count > 0 ? " · " + string.Join("；", result.Failures.Select(failure => failure.Name + "：" + failure.Message)) : "");
+            var failures=result.Failures.ToList(); int saved=result.Saved.Count; bool canceled=result.Canceled;
+            foreach(var document in workbench.Documents.ToArray())
+            {
+                if(canceled || saveAllCancellation.IsCancellationRequested) { canceled=true; break; }
+                try { if(!SaveDocumentSession(document)) { canceled=true; break; } saved++; }
+                catch(Exception error) { failures.Add(new(document.Id,document.Document.Title,error.Message)); }
+            }
+            Status.Text = $"保存所有：成功 {saved}，失败 {failures.Count}" + (canceled ? "，已取消剩余操作" : "") +
+                (failures.Count > 0 ? " · " + string.Join("；", failures.Select(failure => failure.Name + "：" + failure.Message)) : "");
             Status.ToolTip = Status.Text;
-            return result.Failures.Count == 0 && !result.Canceled;
+            return failures.Count == 0 && !canceled;
         }
         finally { saveAllCancellation.Dispose(); saveAllCancellation = null; CancelSaveAllButton.Visibility = Visibility.Collapsed; }
     });
