@@ -19,6 +19,7 @@ public sealed class DocumentMaintenance(string root,Func<DocumentCacheProtection
         {
             using var json=JsonDocument.Parse(pending);
             if(json.RootElement.ValueKind!=JsonValueKind.Object || json.RootElement.EnumerateObject().Any(property=>property.Name is not ("Raw" or "Page" or "LordView" or "CastleView"))) return true;
+            if(json.RootElement.EnumerateObject().Select(property=>property.Name).Distinct().Count()!=json.RootElement.EnumerateObject().Count()) return true;
             var draft=JsonSerializer.Deserialize<DocumentDraft>(pending);
             return draft?.Raw is not "" || !Enum.IsDefined(draft.Page);
         }

@@ -74,16 +74,20 @@ internal static partial class DesktopRegression
         var active=Manager(window).ActiveDocument!;string cacheRoot=Path.Combine(root,"documents"),clean=Path.Combine(cacheRoot,Guid.NewGuid().ToString("N"));
         using(var store=new DocumentSessionStore(clean)) store.Write(LordDocument.Load(LooseLord(root,"Expired clean")));
         File.SetLastWriteTimeUtc(Path.Combine(clean,"document.json"),DateTime.UtcNow.AddDays(-10));
+        string ambiguous=Path.Combine(cacheRoot,Guid.NewGuid().ToString("N"));
+        using(var store=new DocumentSessionStore(ambiguous)) store.Write(LordDocument.Load(LooseLord(root,"Ambiguous raw")),"""{"Raw":"unread raw","Raw":"","Page":1}""");
+        File.SetLastWriteTimeUtc(Path.Combine(ambiguous,"document.json"),DateTime.UtcNow.AddDays(-10));
         var maintenance=(DocumentMaintenance)Call(window,"DocumentMaintenance")!;
         var storage=(Window)Activator.CreateInstance(typeof(MainWindow).Assembly.GetType("Nephren.Desktop.StorageWindow")!,Hidden,null,
             [session.DataDirectory,Path.Combine(root,"workspaces"),null,Manager(window).Sessions.Select(project=>project.Workspace).ToArray(),maintenance],null)!;
         try
         {
-            Call(storage,"RefreshStorage");
+            window.Show();storage.Show();ReviewLayout(storage);
             Assert(((TextBlock)Field(storage,"summary")!).Text.Contains("独立文件缓存") && ((TextBlock)Field(storage,"summary")!).Text.Contains("预计可释放") &&
                 ((TextBox)Field(storage,"protectedItems")!).Text.Contains("已打开文件"),"Storage did not explain independent file occupation and retention.");
             Call(storage,"CleanStorage");
-            Assert(!Directory.Exists(clean) && Directory.Exists(active.CacheDirectory) && HpInput(window).Text=="retained raw","Storage failed to collect the clean cache or changed the active raw draft.");
+            Assert(!Directory.Exists(clean) && Directory.Exists(active.CacheDirectory) && Directory.Exists(ambiguous) && HpInput(window).Text=="retained raw","Storage failed to collect the clean cache, deleted ambiguous raw evidence or changed the active raw draft.");
+            SaveVisual((FrameworkElement)storage.Content,(int)((FrameworkElement)storage.Content).ActualWidth,(int)((FrameworkElement)storage.Content).ActualHeight,Path.Combine(DisplayEvidence(),"preview8-document-storage.png"));
         }
         finally { storage.Close(); }
         var plan=maintenance.Inspect();Assert(plan.Entries.Single(entry=>entry.Directory==active.CacheDirectory).ReclaimableBytes==0,"Active independent cache remained collectible.");
