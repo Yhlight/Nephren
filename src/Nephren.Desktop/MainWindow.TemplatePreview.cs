@@ -13,7 +13,7 @@ public partial class MainWindow
     private TemplatePreviewSession? activePreview;
     private bool settingTemplatePage;
     private bool? previewReviewOpen;
-    private bool WorkspaceReviewOpen => previewReviewOpen ?? ReviewPane.Visibility == Visibility.Visible;
+    private bool WorkspaceReviewOpen => creationReviewOpen ?? previewReviewOpen ?? ReviewPane.Visibility == Visibility.Visible;
     private bool WorkspaceInformationCollapsed => true;
     private TemplateCatalog? templateCatalog;
     private IGameTemplateSource? templateSourceOverride = null;
@@ -53,6 +53,7 @@ public partial class MainWindow
     }
     private void ActivateTemplatePreview(TemplatePreviewSession session)
     {
+        HideCreation();
         if (session.Closed) return;
         if (LordPane.IsMediaBusy) throw new InvalidOperationException("请等待媒体导入完成后再切换。");
         if (activePreview is null) { CaptureActiveProject(); previewReviewOpen = ReviewPane.Visibility == Visibility.Visible; }
@@ -75,9 +76,9 @@ public partial class MainWindow
         var castle = new OriginalCastleResource(session.SelectedCastle);
         Task<TemplateSnapshot>? readBehavior = null, readCastle = null;
         if (session.Page is WorkspacePage.Overview or WorkspacePage.Behavior or WorkspacePage.Castle)
-        { session.Behavior = !retry && session.Catalog.Peek(behavior) is { State: TemplateLoadState.Ready } cached ? cached : new(behavior, TemplateLoadState.Loading); readBehavior = session.Catalog.ReadAsync(behavior, retry); }
+        { session.Behavior = !retry && session.Catalog.Peek(behavior) is { State: TemplateLoadState.Ready } cached ? cached : new(behavior, TemplateLoadState.Loading); readBehavior = session.Catalog.ReadAsync(behavior, retry || session.Catalog.Peek(behavior).State == TemplateLoadState.Failed); }
         if (session.Page is WorkspacePage.Overview or WorkspacePage.Castle)
-        { session.Castle = !retry && session.Catalog.Peek(castle) is { State: TemplateLoadState.Ready } cached ? cached : new(castle, TemplateLoadState.Loading); readCastle = session.Catalog.ReadAsync(castle, retry); }
+        { session.Castle = !retry && session.Catalog.Peek(castle) is { State: TemplateLoadState.Ready } cached ? cached : new(castle, TemplateLoadState.Loading); readCastle = session.Catalog.ReadAsync(castle, retry || session.Catalog.Peek(castle).State == TemplateLoadState.Failed); }
         if (ReferenceEquals(activePreview, session)) ApplyTemplatePresentation();
         await Task.WhenAll(new[] { readBehavior, readCastle }.OfType<Task<TemplateSnapshot>>());
         if (session.Closed || session.Revision != revision) return;
@@ -93,14 +94,13 @@ public partial class MainWindow
         TemplatePane.Visibility = Visibility.Visible;
         WorkspaceInfo.Visibility = WorkspaceInfoToggle.Visibility = Visibility.Collapsed;
         SetReview(false); ReviewToggle.IsEnabled = false; ReviewToggle.Content = "原版只读";
-        TemplatePane.Show(session, OriginalPortrait(session.Identity), castleArtwork, TemplateTargets());
+        TemplatePane.Show(session, OriginalPortrait(session.Identity), castleArtwork);
         WorkspaceTitle.Text = session.Identity.Name + " · 原版只读";
         WorkspaceSubtitle.Text = "查看不会新增作品文件；编辑前请明确复制到目标作品。";
         WorkspaceFilesLabel.Text = session.Label;
         SaveButton.IsEnabled = SaveAsButton.IsEnabled = UndoButton.IsEnabled = RedoButton.IsEnabled = DeployButton.IsEnabled = ValidationButton.IsEnabled = false;
     }
     private string ProjectDisplayName(ProjectEditSession project) => LordContextResolver.Resolve(project.Workspace.Owner, false, TemplatesAvailable).Name;
-    private IEnumerable<TemplateCopyTarget> TemplateTargets() => workbench.Sessions.Select(project => new TemplateCopyTarget(project.Id, ProjectDisplayName(project), project.IsBusy));
     private BitmapSource? OriginalPortrait(LordIdentity identity) => castleArtwork?.LordPortrait(identity) ?? library.FirstOrDefault(entry => entry.Identity == identity)?.Portrait;
     private void ExitTemplatePreview(bool restorePage = true)
     {
@@ -168,7 +168,7 @@ public partial class MainWindow
         }
         if (command is "copy-behavior" or "copy-castle")
         {
-            var target = workbench.Sessions.FirstOrDefault(project => project.Id == TemplatePane.Target) ?? throw new InvalidOperationException("请先选择仍然打开的目标作品。");
+            var target = workbench.Sessions.FirstOrDefault(project => project.Id == session.CopyTarget) ?? throw new InvalidOperationException("请先打开目标作品。");
             CopyTemplateToProject(session, target, command == "copy-castle");
         }
     }

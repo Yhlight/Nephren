@@ -1,6 +1,6 @@
 # Nephren
 
-当前开发源码版本：**0.4.0-preview.3**（本地开发，尚未发布）。原版 AI 与编辑作品复用同一套总览、属性与行为、城堡蓝图页面；原版资料只读，保留明确复制到作品的入口。移除顶部重复信息栏，路径和来源集中在总览。多作品草稿、保存及模板数据隔离继续保留。新建领主的可视预览及主攻城器械选项修正进入下一批。范围和限制见 [共用页面调整](docs/progress-0.4-preview3.md)、[第二批记录](docs/progress-0.4-preview2.md) 与 [首批记录](docs/progress-0.4-preview1.md)。已发布候选版仍为 0.3 RC；独立干净 Windows、多 DPI/跨屏与完整游戏长局尚未验收。[下载已发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [RC 说明](docs/release-notes-030rc1.md) · [0.4 反馈](docs/roadmap-0.4.md)
+当前开发源码版本：**0.4.0-preview.4**（本地开发，尚未发布）。新建领主进入工作区标签，创建前可比较模板参考头像、自选头像和起始城堡；创建先进入工作副本。原版 AI 继续使用共用页面的只读模式，已移除额外复制/扩展操作栏。主攻城常规选项排除塔防器械 41/61，旧值保留并提示。范围和限制见 [第三批记录](docs/progress-0.4-preview4.md)、[共用页面调整](docs/progress-0.4-preview3.md) 与 [首批记录](docs/progress-0.4-preview1.md)。已发布候选版仍为 0.3 RC；独立干净 Windows、多 DPI/跨屏与完整游戏长局尚未验收。[下载已发布版本](https://github.com/Yhlight/Nephren/releases) · [问题反馈](https://github.com/Yhlight/Nephren/issues/new/choose) · [RC 说明](docs/release-notes-030rc1.md) · [0.4 反馈](docs/roadmap-0.4.md)
 
 Nephren 是《要塞：十字军东征决定版》的 Windows AI 编辑器。可以离线编辑领主行为和城堡蓝图、制作头像、导入和导出领主。连接自己的游戏安装后，可读取默认模板和原版素材。已验证的兼容性基线为游戏 V2.8.2（Steam Build 24816905）和官方编辑器 V1.11（Steam Build 24595650）。
 

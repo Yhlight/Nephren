@@ -56,7 +56,7 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory($candidate,$unpacked)
     Run-Dotnet 'startup' (@('run','--project','tests/Nephren.Desktop.Regression','--artifacts-path',$build,'-c','Release','--no-build','--no-restore','--','--package',$unpacked,$commit,$version,'--evidence',(Join-Path $logs 'startup')))
     if ((Source-Manifest) -cne $source) { throw 'Source changed during the local build; rerun against the final source.' }
-    $info.validation.steps = @($steps.ToArray()); $info.validation.packageStartup = 'passed: actual ZIP extraction and ten startup scenarios'; Write-Metadata
+    $info.validation.steps = @($steps.ToArray()); $info.validation.packageStartup = "passed: actual ZIP extraction and $($steps[-1].passedCases) startup scenarios"; Write-Metadata
     $zip = Join-Path $run ("Nephren-$version-win-x64-local.zip")
     [IO.Compression.ZipFile]::CreateFromDirectory($app,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
     $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash

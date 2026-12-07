@@ -169,7 +169,7 @@
                         <Grid x:Name="LibraryModeActions" Height="31" Margin="0,0,0,9">
                         <Grid x:Name="LibraryCreateActions">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <Button Content="＋ 新建领主" Click="NewLordClick" Style="{StaticResource PrimaryButton}"
+                            <Button x:Name="NewLordButton" Content="＋ 新建领主" Click="NewLordClick" Style="{StaticResource PrimaryButton}"
                                     ToolTip="使用原版模板、自定义领主或本地文件创建新领主。" />
                             <Button Grid.Column="1" Content="导入 / 导出 ▾" Click="ExchangeClick" Margin="6,0,0,0"
                                     ToolTip="导入领主 ZIP，或将选中的自定义领主导出成 ZIP。" />
@@ -312,6 +312,7 @@
                     </StackPanel>
                 </Border>
                 <Grid Grid.Row="2">
+                    <local:LordCreationPage x:Name="CreationPane" Visibility="Collapsed"/>
                     <local:WorkspaceOverview x:Name="OverviewPane" />
                     <local:LordEditor x:Name="LordPane" DefaultRequested="DefaultLordClick" NewRequested="NewLordClick" OpenRequested="OpenClick"
                                       AvatarRequested="MakeLordAvatarClick" MediaSettingsRequested="SettingsClick" SaveRequested="SaveConfigClick" />

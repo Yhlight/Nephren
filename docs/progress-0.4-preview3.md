@@ -2,6 +2,8 @@
 
 2026-12-07（Asia/Shanghai）。用户要求原版 AI 使用与编辑作品一致的页面，仅限制编辑权限，并建议移除作品标签上方重复的大信息栏。反馈截图见 [重复信息栏](feedback/2026-12-07/08-redundant-workspace-header.png) 和 [原版页面应与编辑页一致](feedback/2026-12-07/09-original-pages-should-match-editor.png)。本轮为第二批的交互调整，不提前宣称创建流程和器械选项已完成。
 
+本页保留 preview.3 实现及产物记录。随后按用户意见移除原版专用操作栏，并完成可视创建和器械选项，见 [preview.4](progress-0.4-preview4.md)。
+
 ## 当前行为
 
 - 原版资料与编辑作品复用 `WorkspaceOverview`、`LordEditor`、`CastleEditor`。原版查看不再使用独立参数表或精简画布；保留相同分类、字段、施工时间轴、属性、显示设置和统计组织。

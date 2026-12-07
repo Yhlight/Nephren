@@ -4,16 +4,6 @@
              xmlns:local="clr-namespace:Nephren.Desktop">
     <Grid Background="{StaticResource Background}">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <WrapPanel Margin="16,0,16,0">
-            <TextBlock Text="原版资料 · 只读" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,12,5"/>
-            <TextBlock Text="复制到作品" VerticalAlignment="Center" Margin="0,0,7,5"/>
-            <ComboBox x:Name="CopyTarget" DisplayMemberPath="Name" SelectedValuePath="Id" MinWidth="120" MaxWidth="220" Margin="0,0,7,5"
-                      SelectionChanged="TargetChanged" AutomationProperties.Name="模板复制目标"/>
-            <Button x:Name="CopyBehavior" Content="复制行为" Tag="copy-behavior" Click="Action" Margin="0,0,7,5"/>
-            <Button x:Name="CopyCastle" Content="复制城堡" Tag="copy-castle" Click="Action" Margin="0,0,7,5"/>
-            <Button x:Name="CreateExtension" Content="复制为领主扩展" Tag="create-extension" Click="Action" Margin="0,0,7,5"/>
-            <Button Content="重新读取" Tag="retry" Click="Action" Margin="0,0,0,5"/>
-        </WrapPanel>
         <TextBlock Grid.Row="1" x:Name="ReadStatus" TextWrapping="Wrap" Foreground="{StaticResource Warning}" Margin="16,3,16,4"/>
         <Grid Grid.Row="2">
             <local:WorkspaceOverview x:Name="Overview"/>

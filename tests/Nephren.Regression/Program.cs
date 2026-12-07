@@ -30,6 +30,8 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("Creation siege choices exclude tower engines and preserve legacy IDs", Creation04Checks.Siege),
+    ("Creation editable copies preserve blueprint metadata and isolate source documents", Creation04Checks.Copies),
     ("Readonly sources reject edits and saving while explicit copies remain editable", ReadOnlyDocumentChecks.Sources),
     ("Native extension templates stage separately and publish only by explicit commit", NativeExtensionChecks.Staging),
     ("Workspace blueprint Save As preserves paired metadata, opaque evidence and failure atomicity", BlueprintFileSetChecks.WorkspaceCopies),

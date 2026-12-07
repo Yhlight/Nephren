@@ -20,7 +20,7 @@ public partial class LordEditor
         {
             var choices = LordSchema.Options[options].Select(option => new Choice(option.Value, option.Label)).ToList();
             if (original is int id && choices.All(choice => choice.Value != id))
-                choices.Insert(0, new Choice(id, $"原始值 {id}"));
+                choices.Insert(0, new Choice(id, LordSchema.LegacyOptionLabel(field, id) ?? $"原始值 {id}"));
             if (field.Optional || original is null)
                 choices.Insert(0, new Choice(null, field.Optional ? "未指定" : "未设置"));
 
@@ -177,6 +177,7 @@ public partial class LordEditor
     {
         if (value is not int number)
             return field.Optional ? "未指定" : "—";
+        if (LordSchema.LegacyOptionLabel(field, number) is { } legacy) return legacy;
         if (field.Options is { } options && LordSchema.Options[options].FirstOrDefault(option => option.Value == number) is { } named)
             return named.Label;
         return WithUnit(field, FormatNumber(field, number));

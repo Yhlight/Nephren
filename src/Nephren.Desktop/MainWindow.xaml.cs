@@ -81,6 +81,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         TemplatePane.Command += TemplateCommand;
         TemplatePane.ResourceRequested += async (_, resource) => await RunPreviewAsync(() => OpenTemplatePreview(resource));
+        CreationPane.CreateRequested += CreateLordDraft;
+        CreationPane.CancelRequested += (_, _) => CloseCreation();
+        CreationPane.ImportRequested += async (_, path) => await RunAsync(() => ImportLordBundle(path));
         CastlePane.SetDisplayOptions(settings.BlueprintDisplay ?? new());
         CastlePane.SetEditorPreferences(settings.BlueprintEditor ?? new());
         CastlePane.SetFragmentLibrary(new CastleFragmentLibrary(Path.Combine(Path.GetDirectoryName(settingsPath)!, "blueprint-fragments")));
@@ -447,7 +450,7 @@ public partial class MainWindow : Window
         return WorkspaceMessageBox.ShowDialog(dialog, DialogOwner) == true ? OpenPaths(dialog.FileNames) : Task.CompletedTask;
     }
 
-    private Task OpenFile(string path) => OpenPaths([path]);
+    private Task OpenFile(string path) { HideCreation(); return OpenPaths([path]); }
 
     private static bool CanOpenPaths(IReadOnlyList<string> paths) => paths.Count switch
     {
@@ -604,6 +607,7 @@ public partial class MainWindow : Window
     {
         if (!initialized)
             return;
+        if (creationActive) HideCreation();
         if (activePreview is { } preview && AssetsTab.IsChecked != true)
         {
             preview.Page = CurrentPage;
@@ -644,6 +648,7 @@ public partial class MainWindow : Window
         UpdateBlueprintWindowState();
         UpdateProjectAvailability();
         ApplyTemplatePresentation();
+        ApplyCreationPresentation();
     }
 
     private (string Label, string Destination) SaveLocation(GameDocument? document, LocalLord? draftOwner = null)
@@ -759,37 +764,6 @@ public partial class MainWindow : Window
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
         menu.IsOpen = true;
     }
-
-    private async void NewLordClick(object? sender, EventArgs e) => await RunAsync(async () =>
-    {
-        var dialog = new NewLordWindow(deployment, gamePath is not null, SelectedEntry?.Identity, SelectedEntry?.Local, gamePath) { Owner = DialogOwner };
-        if (dialog.ShowDialog() != true)
-            return;
-        if (dialog.ImportArchive is { } archive)
-        {
-            await ImportLordBundle(archive);
-            return;
-        }
-        if (dialog.Behavior is not { } behavior || (workspace is null && (!ConfirmDiscard(lord) || !ConfirmDiscard(castle))))
-            return;
-        string baseline;
-        if (behavior.Path is { } configPath)
-            baseline = (await Task.Run(() => LordDocument.Load(configPath))).ToJson();
-        else
-            baseline = (await GetDefaultLords())[behavior.Identity!.Id - 1];
-        var config = LordDocument.Parse(baseline);
-        var blueprint = dialog.Castle switch
-        {
-            { Path: { } path } => await Task.Run(() => CastleDocument.Load(path)),
-            { Template: { } template } => await ReadCastle(template),
-            _ => CastleDocument.New()
-        };
-        string name = dialog.LordName;
-        string? avatar = dialog.Avatar;
-        var session = await Task.Run(() => LordWorkspaceSession.Create(deployment.DataDirectory, name, config, blueprint, avatar, WorkspaceCacheRoot));
-        AdoptWorkspace(session);
-        Status.Text = "已创建领主工作副本，保存全部后写入目标目录";
-    });
 
     private async void CloneCustomClick(object sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
@@ -1092,13 +1066,14 @@ public partial class MainWindow : Window
         if (loading || OperationWindow.IsBusy)
             return;
         ModifierKeys modifiers = Keyboard.Modifiers;
+        if (HandleCreationKey(e.Key == Key.System ? e.SystemKey : e.Key,modifiers)) { e.Handled = true; return; }
         if (HandleTemplateKey(e.Key == Key.System ? e.SystemKey : e.Key, modifiers)) { e.Handled = true; return; }
         if (e.Key == Key.F1 && modifiers == ModifierKeys.Shift)
         {
             e.Handled = true; ShortcutReference.Show(this, CurrentShortcutPage); return;
         }
-        if(activePreview is null && CastleTab.IsChecked==true && !ReferenceEquals(CastlePane, detachedEditor) && CastlePane.HandleInteractionKey(e.Key==Key.System?e.SystemKey:e.Key,modifiers,e.OriginalSource as DependencyObject)) { e.Handled=true; return; }
-        if (activePreview is null && CastleTab.IsChecked == true && !ReferenceEquals(CastlePane, detachedEditor) && CastlePane.TryHandleNavigationKey(e.Key, modifiers, e.OriginalSource as DependencyObject))
+        if(!creationActive && activePreview is null && CastleTab.IsChecked==true && !ReferenceEquals(CastlePane, detachedEditor) && CastlePane.HandleInteractionKey(e.Key==Key.System?e.SystemKey:e.Key,modifiers,e.OriginalSource as DependencyObject)) { e.Handled=true; return; }
+        if (!creationActive && activePreview is null && CastleTab.IsChecked == true && !ReferenceEquals(CastlePane, detachedEditor) && CastlePane.TryHandleNavigationKey(e.Key, modifiers, e.OriginalSource as DependencyObject))
         { e.Handled = true; return; }
         if (e.Key == Key.F1 && modifiers == ModifierKeys.None)
         {

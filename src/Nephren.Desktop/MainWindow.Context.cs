@@ -83,6 +83,8 @@ public partial class MainWindow
             return;
         }
         ContextActions.Add(menu, "只读查看模板", LibraryFileOpenClick);
+        if (file.Resource is Nephren.Desktop.Workspaces.GameResource resource && workbench.Active is { } target)
+            ContextActions.Add(menu,"复制",async (_, _) => await RunPreviewAsync(() => CopyLibraryTemplate(resource,target)),!target.IsBusy);
     }
 
     private async void DeleteLordClick(object sender, RoutedEventArgs e) => await RunAsync(async () =>

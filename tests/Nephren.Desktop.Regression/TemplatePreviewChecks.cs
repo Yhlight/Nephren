@@ -322,12 +322,8 @@ internal static partial class DesktopRegression
             var viewport = (ScrollViewer)Field(window, "ProjectTabsViewport")!;
             double tabX = activeContainer.TranslatePoint(new Point(), viewport).X;
             Assert(tabX >= -1 && tabX + activeContainer.ActualWidth <= viewport.ViewportWidth + 1, "Active source tab is outside the scrollable strip at " + size);
-            foreach (string name in new[] { "CopyCastle", "CreateExtension" })
-            {
-                var button = (Button)Field(viewer, name)!; var point = button.TranslatePoint(new Point(), content);
-                Assert(button.IsEnabled && point.X >= 0 && point.X + button.ActualWidth <= size.Width && point.Y + button.ActualHeight < size.Height - 20,
-                    "Readonly copy commands clipped at " + size);
-            }
+            Assert(!VisualDescendants((DependencyObject)viewer).OfType<Button>().Any(button => button.Content is string label && (label.StartsWith("复制行为") || label == "复制城堡")),
+                "Original workspace still has a dedicated copy toolbar.");
             var map = (FrameworkElement)Field(OriginalCastleView(window), "Map")!;
             Console.WriteLine($"INFO Readonly layout {size}: map={map.ActualWidth}x{map.ActualHeight}, y={map.TranslatePoint(new Point(), content).Y}, content={content.ActualHeight}");
             Assert(map.ActualHeight >= 65 && map.TranslatePoint(new Point(), content).Y + map.ActualHeight < content.ActualHeight - 20, "Readonly castle viewport clips below the actual client status bar at " + size);

@@ -81,6 +81,29 @@ internal static partial class DesktopRegression
             Assert(behavior.Behavior.Json == raw && originalWork.Editors.Drafts.Values.Any(value => value.Contains("native-invalid-input")), "Copy mutated the source or unrelated raw input.");
             passed.Add("Explicit native behavior copy is exact, staged and preserves other work drafts");
 
+            Preview(window,new OriginalBehaviorResource(Baldwin));
+            OpenCreation(window);
+            var creation=Creation(window);
+            Assert(((Image)Field(creation,"ReferencePortrait")!).Source is not null && ((LordDocument)Field(creation,"readyBehavior")!).ToJson()==LordDocument.Parse(raw).ToJson(),
+                "Creation did not use the current original lord's real portrait and behavior.");
+            var castleChoices=(ComboBox)Field(creation,"Castle")!;
+            var initial=(CastleDocument)Field(creation,"readyCastle")!;
+            castleChoices.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            UiTask(async()=>
+            {
+                castleChoices.SelectedItem=castleChoices.Items.Cast<object>().First(item=>item.GetType().GetProperty("Template")!.GetValue(item) is CastleTemplate template && template.Slot==1 && !template.Community && !template.Historical);
+                await (Task)Field(creation,"Pending")!;
+            });
+            Assert(initial.ToJson()!=((CastleDocument)Field(creation,"readyCastle")!).ToJson(),"Creation castle switch reused the old preview.");
+            ((TextBox)Field(creation,"LordName")!).Text="Native Created";
+            UiTask(()=>(Task)Call(creation,"SetAvatarPath",CreationPng(root,"chosen-portrait.png",200),true)!);
+            RenderNative(window,"creation",new(1280,860));
+            passed.Add("Creation shows actual template portrait, exact behavior, distinct castles and chosen output portrait");
+            UiTask(()=>(Task)Call(creation,"Submit")!);
+            Assert(manager.Active!.Workspace.Name=="Native Created" && manager.Active.Workspace.IsNew && fixtureBefore==TreeFingerprint(deployment.DataDirectory) &&
+                originalWork.Editors.Drafts.Values.Any(value=>value.Contains("native-invalid-input")),"Native creation installed early or lost the original invalid draft.");
+            passed.Add("Actual-template creation stages an independent custom work without installing or changing other drafts");
+
             foreach (var name in protectedFolders) Assert(originals[name] == TreeFingerprint(Path.Combine(userData, name)), "Actual game user content changed during readonly checks: " + name);
             Assert(nativeHash == FileHash(GameLibrary.NativeLibrary(install)) && managedHash == FileHash(GameLibrary.ManagedAssembly(install)), "Installed game binaries changed during template reads.");
             passed.Add("Actual CustomLords, ExtendedLords, CustomMedia and reader binaries retain exact hashes");

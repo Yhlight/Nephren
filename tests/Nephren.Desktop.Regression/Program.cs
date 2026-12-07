@@ -62,6 +62,11 @@ internal static partial class DesktopRegression
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
                  { ("Templates04 browsing behavior and castles retains invalid work drafts without source writes", Templates04Browsing),
+                   ("Creation04 draft tabs preserve form portraits existing input and cancel without installation",Creation04Cancel),
+                   ("Creation04 creates independent staged work and preserves avatar and blueprint metadata",Creation04Staging),
+                   ("Creation04 late and failed reads never replace current previews or install files",Creation04Late),
+                   ("Creation04 siege menus preserve labelled legacy values without offering tower engines",Creation04Siege),
+                   ("Creation04 portraits castle preview and creation controls fit normal and compact workspaces",Creation04Layout),
                    ("Templates04 explicit copy targets a work and never mutates the original snapshot", Templates04Copy),
                    ("Templates04 built-in identity and default availability agree across views", Templates04Identity),
                    ("Templates04 failures are distinct from missing behavior and retry reads again", Templates04Failure),

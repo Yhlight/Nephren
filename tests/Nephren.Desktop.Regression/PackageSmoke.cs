@@ -20,7 +20,7 @@ internal static partial class PackageSmoke
         if (productVersion != version + "+" + commit)
             throw new InvalidDataException($"Package version differs from source: {productVersion}");
 
-        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard"];
+        string?[] scenarios = [null, "IndustryDemo.lordjson", "IndustryDemo.aivjson", "support", "recovery", "configuration", "protected-configuration", "ignored-recovery", "library", "library-keyboard", "creation"];
         if (repeat is < 1 or > 100 || scenarioFilter is not null && !scenarios.Any(value => (value ?? "startup") == scenarioFilter)) throw new ArgumentException("Invalid package scenario or repeat count.");
         if (failStage is not null and not ("window-ready" or "library-ready" or "input" or "blueprint-open")) throw new ArgumentException("Invalid evidence self-test stage.");
         evidenceDirectory ??= Path.Combine(Path.GetTempPath(), "nephren-smoke-evidence-" + Guid.NewGuid().ToString("N"));
@@ -29,7 +29,7 @@ internal static partial class PackageSmoke
             using var evidence = new SmokeEvidence(evidenceDirectory, scenario ?? "startup", iteration, failStage);
             activeEvidence = evidence;
             evidence.Stage("fixture", new { previousDpiAwareness = dpiContext.PreviousAwareness, dpiAwareness = GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) });
-            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" ? null : scenario;
+            string? sample = scenario is "support" or "recovery" or "configuration" or "protected-configuration" or "ignored-recovery" or "library" or "library-keyboard" or "creation" ? null : scenario;
             string root = Directory.CreateTempSubdirectory("nephren-package-smoke-").FullName;
             Process? process = null;
             try
@@ -41,7 +41,7 @@ internal static partial class PackageSmoke
                 string originalSettings=Hash(settings);
                 string? firstLibraryBlueprint=null;
                 Dictionary<string,string>? libraryData=null;
-                if(scenario is "library" or "library-keyboard")
+                if(scenario is "library" or "library-keyboard" or "creation")
                 {
                     var deployment=new LordDeployment(data);
                     foreach(string name in new[]{"Alpha","Beta"}) deployment.CreateCustom(name,LordDocument.Load(Path.Combine(directory,"samples","IndustryDemo.lordjson")),CastleDocument.New());
@@ -77,6 +77,7 @@ internal static partial class PackageSmoke
                 evidence.Window = window;
                 evidence.Stage("window-ready");
                 if(scenario is "library" or "library-keyboard") CheckLibrary(process,window,firstLibraryBlueprint!, scenario == "library-keyboard");
+                if(scenario == "creation") CheckCreation(process,window);
                 if (scenario is "support" or "recovery" or "configuration")
                 {
                     var rootElement = AutomationElement.FromHandle(window);
@@ -95,7 +96,7 @@ internal static partial class PackageSmoke
                 if(scenario == "protected-configuration" && Hash(settings) != originalSettings) throw new IOException("Packaged exit overwrote a corrupt protected configuration.");
                 if(scenario == "ignored-recovery" && (LordWorkspaceSession.Recoverable(Path.Combine(root,"workspaces")).Count != 2 || LordWorkspaceSession.PendingRecoveryReminders(Path.Combine(root,"workspaces")).Count != 0))
                     throw new IOException("Packaged startup/exit changed ignored drafts or their reminder state.");
-                if (scenario is not ("library" or "library-keyboard") && Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
+                if (scenario is not ("library" or "library-keyboard" or "creation") && Directory.Exists(data) && Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Any())
                     throw new IOException("Offline package smoke unexpectedly installed game data.");
                 if(libraryData is not null && (Directory.GetFiles(data,"*",SearchOption.AllDirectories).Length != libraryData.Count || libraryData.Any(pair=>!File.Exists(pair.Key) || Hash(pair.Key) != pair.Value)))
                     throw new IOException("Packaged library browsing modified installed data.");
@@ -123,6 +124,29 @@ internal static partial class PackageSmoke
         }
     }
 
+    private static void CheckCreation(Process process,nint window)
+    {
+        AutomationElement? Find(string id) => AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,id));
+        var open=Find("NewLordButton") ?? throw new IOException("Packaged new-lord entry is missing.");
+        ((InvokePattern)open.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        var timer=Stopwatch.StartNew(); bool named=false;
+        while(timer.Elapsed<TimeSpan.FromSeconds(20))
+        {
+            if(process.HasExited) throw new IOException("Packaged creation exited unexpectedly.");
+            var name=Find("LordName"); var create=Find("Create");
+            if(name is not null && !name.Current.IsOffscreen && !named)
+            { ((ValuePattern)name.GetCurrentPattern(ValuePattern.Pattern)).SetValue("Smoke Created"); named=true; }
+            if(named && create?.Current.IsEnabled==true && !create.Current.IsOffscreen)
+            {
+                var cancel=Find("Cancel") ?? throw new IOException("Packaged creation cancel entry is missing.");
+                ((InvokePattern)cancel.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                activeEvidence?.Stage("creation-preview-and-cancel",new { name="Smoke Created",ready=true });
+                return;
+            }
+            Thread.Sleep(100);
+        }
+        throw new TimeoutException("Packaged creation previews did not become ready.");
+    }
     private static nint WaitForPublicDialog(Process process,string expectedTitle,string? expectedTab)
     {
         var timeout = Stopwatch.StartNew();

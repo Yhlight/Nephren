@@ -104,7 +104,7 @@
   {"id": "siege_soften_up_delay", "label": "攻城前轰击时间", "group": "攻城与盟友", "description": "设置主攻开始前，攻城器械和远程兵轰击目标的时长。", "length": 0, "default": 0, "options": null, "nativeWord": 131, "aliases": "Castle bombardment duration", "unit": "tick"},
   {"id": "siege_victory_delay", "label": "攻城成功后撤离等待", "group": "攻城与盟友", "description": "设置攻城成功后撤回前的停留时间。", "length": 0, "default": 0, "options": null, "nativeWord": 132, "aliases": "Success retreat delay", "unit": "tick"},
   {"id": "siege_cow_timer", "label": "投掷牛尸间隔", "group": "攻城与盟友", "description": "设置攻城器械连续投掷牛尸的间隔。", "length": 0, "default": 0, "options": null, "nativeWord": 142, "aliases": "Cow throw interval", "unit": "tick"},
-  {"id": "siege_machines", "label": "攻城器械类型", "group": "攻城与盟友", "description": "选择主攻城军携带的器械。", "length": 8, "default": 0, "options": "siegeMachines", "nativeWord": 134, "aliases": "Siege Engine Types (8)"},
+  {"id": "siege_machines", "label": "攻城器械类型", "group": "攻城与盟友", "description": "选择主攻城军携带的器械；射石炮 41、弩炮 61 属于塔防器械，不用于主攻城军。旧文件中的编号保留并提示。", "length": 8, "default": 0, "options": "siegeMachines", "nativeWord": 134, "aliases": "Siege Engine Types (8)"},
   {"id": "siege_eng_amount", "label": "工程师上限", "group": "攻城与盟友", "description": "设置攻城军可编入的器械工程师人数上限。", "length": 0, "default": 0, "options": null, "nativeWord": 143, "aliases": "Engineer limit", "unit": "人"},
   {"id": "siege_moat_troop", "label": "攻城挖掘兵种", "group": "攻城与盟友", "description": "选择攻城时负责挖掘或处理护城河的兵种。", "length": 0, "default": 0, "options": "diggers", "nativeWord": 144, "aliases": "Attack digger type"},
   {"id": "siege_moat_amount", "label": "攻城挖掘人数上限", "group": "攻城与盟友", "description": "设置攻城挖掘部队的人数上限。", "length": 0, "default": 0, "options": null, "nativeWord": 145, "aliases": "Digger limit", "unit": "人"},

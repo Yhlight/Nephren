@@ -35,11 +35,13 @@ public static class LordSchema
         ["reactive"] = TroopOptions().Where(option => option.Value is 5 or (>= 22 and <= 28) or 30 or 37 or (>= 70 and <= 76) or (>= 78 and <= 85)).ToArray(),
         ["diggers"] = TroopOptions().Where(option => option.Value is 0 or 22 or 24 or 25 or 26 or 30 or 71 or 80 or 81 or 82 or 84 or 85).ToArray(),
         ["harassMachines"] = List((0, "无"), (190, "投石机"), (191, "巨型投石机"), (192, "攻城塔"), (193, "攻城槌"), (194, "移动盾牌"), (358, "火弩车")),
-        ["siegeMachines"] = List((0, "无"), (39, "投石机"), (40, "巨型投石机"), (41, "射石炮"), (58, "攻城塔"), (59, "攻城槌"), (60, "移动盾牌"), (61, "弩炮"), (77, "火弩车")),
+        ["siegeMachines"] = List((0, "无"), (39, "投石机"), (40, "巨型投石机"), (58, "攻城塔"), (59, "攻城槌"), (60, "移动盾牌"), (77, "火弩车")),
         ["target"] = Names(0, "最富玩家", "最弱玩家", "最近玩家", "任意玩家", "人类玩家")
     };
 
     public static string TroopName(int id) => Options["troops"].FirstOrDefault(option => option.Value == id)?.Label ?? $"单位 {id}";
+    public static string? LegacyOptionLabel(LordField field, int value) => field.Id == "siege_machines" && value is 41 or 61
+        ? (value == 41 ? "射石炮" : "弩炮") + $" · 塔防旧值 {value}（不适用于主攻城军）" : null;
 
     public static string SlotLabel(LordField field, int index)
     {
@@ -170,6 +172,10 @@ public sealed class LordDocument : GameDocument
             else if (Lord.ContainsKey(field.Id) && Value(field.Id) is null)
                 issues.Add(new(DocumentSeverity.Error, path, "此字段需要 32 位整数。"));
         }
+
+        for (int slot = 0; slot < 8; slot++)
+            if (Value("siege_machines", slot) is 41 or 61)
+                issues.Add(new(DocumentSeverity.Warning, $"lord.siege_machines[{slot}]", "此编号为塔防器械，不适用于主攻城军；已保留原始值，请按需要选择攻城器械。"));
 
         if (Value("vlow_popularity") > Value("low_popularity") || Value("low_popularity") > Value("high_popularity"))
             issues.Add(new(DocumentSeverity.Warning, "lord.low_popularity", "民望阈值应按危急、低、高排列。"));

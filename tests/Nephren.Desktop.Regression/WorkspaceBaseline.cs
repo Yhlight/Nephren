@@ -86,16 +86,14 @@ internal static partial class DesktopRegression
             Observe("CREATE-PREVIEWS", "V04-UX-01", "WPF logical control tree, not visual acceptance",
                 "Creation provides portrait and castle preview surfaces before committing a work.", fixture =>
             {
-                var type = typeof(MainWindow).Assembly.GetType("Nephren.Desktop.NewLordWindow")!;
-                var dialog = (Window)Activator.CreateInstance(type, Hidden, null,
-                    [fixture.Deployment, true, GameLibrary.Lords[0], null, null], null)!;
+                UiTask(async () => { Call(fixture.Window,"OpenCreation"); await (Task)Field(Field(fixture.Window,"CreationPane")!,"Pending")!; });
                 try
                 {
-                    var children = StorageChildren(dialog).ToArray();
+                    var children = StorageChildren((DependencyObject)Field(fixture.Window,"CreationPane")!).ToArray();
                     int images = children.OfType<Image>().Count(), canvases = children.OfType<CastleCanvas>().Count();
                     return (images > 0 && canvases > 0, $"Creation logical tree: Image={images}, CastleCanvas={canvases}; full appearance remains covered by the user screenshot, not this structural probe.");
                 }
-                finally { dialog.Close(); }
+                finally { Call(fixture.Window,"CloseCreation",true,false); }
             });
             Observe("SIEGE-CONTEXT", "V04-DATA-01", "Field option catalog",
                 "The main siege-machine menu excludes tower-defense IDs 41 and 61.", _ =>

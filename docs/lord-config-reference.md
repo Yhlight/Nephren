@@ -165,7 +165,7 @@ V2.8.2 游戏本体的自动建设分支使用以下条件，另有建造成本�
 | 攻城前轰击时间 | `siege_soften_up_delay` | `CastleBombardmentDuration` | 原版提示单位为 tick。 |
 | 攻城成功后撤离等待 | `siege_victory_delay` | `SuccessRetreatDelay` | 原版提示单位为 tick。 |
 | 投掷牛尸间隔 | `siege_cow_timer` | `CowThrowInterval` | 原版提示单位为 tick。 |
-| 攻城器械类型 | `siege_machines` | `SiegeArmySiegeEngineType1`–`SiegeArmySiegeEngineType8` | 8 槽，使用器械单位 ID。 |
+| 攻城器械类型 | `siege_machines` | `SiegeArmySiegeEngineType1`–`SiegeArmySiegeEngineType8` | 8 槽，使用攻城器械单位 ID；不提供塔防射石炮 41 和弩炮 61。旧编号保留并提示，不自动改写。 |
 | 工程师上限 | `siege_eng_amount` | `EngineerLimit` | 单位数。 |
 | 攻城挖掘兵种 | `siege_moat_troop` | `SelectedDiggerType` | 使用挖掘兵种列表。 |
 | 攻城挖掘人数上限 | `siege_moat_amount` | `DiggerLimit` | 单位数。 |
@@ -185,12 +185,14 @@ V2.8.2 游戏本体的自动建设分支使用以下条件，另有建造成本�
 | 无 | `0` | `0` |
 | 投石机 | `190` | `39` |
 | 巨型投石机 | `191` | `40` |
-| 射石炮 | UI 无对应项 | `41` |
+| 射石炮（塔防） | 不适用 | `41` 仅保留旧值，不作为新选项 |
 | 攻城塔 | `192` | `58` |
 | 攻城槌 | `193` | `59` |
 | 移动盾牌 | `194` | `60` |
-| 弩炮 | UI 无对应项 | `61` |
+| 弩炮（塔防） | 不适用 | `61` 仅保留旧值，不作为新选项 |
 | 火弩车 | `358` | `77` |
+
+自 0.4.0-preview.4 起，主攻城常规选项为 `0、39、40、58、59、60、77`。已有 41/61 显示为“塔防旧值”并产生警告，打开和保存不改号；手动输入原始编号仍保留兼容入口，也会收到同样警告。此处是领主配置的器械单位 ID，不与蓝图建筑/标记编号混用；蓝图中的合法塔防工具继续保留。
 
 ## 开局部队
 

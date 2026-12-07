@@ -45,6 +45,8 @@ public abstract class GameDocument
     public string Title { get; set; }
     public bool IsReadOnly { get; private set; }
     public void MakeReadOnly() => IsReadOnly = true;
+    /// <summary>An independent editable copy, including opaque blueprint companion data.</summary>
+    public GameDocument CreateEditableCopy() => DetachedCopy();
     public bool IsDirty => history[revision].Data != savedContent || history[revision].Editor != savedEditor;
     public bool CanUndo => !IsReadOnly && revision > 0;
     public bool CanRedo => !IsReadOnly && revision + 1 < history.Count;

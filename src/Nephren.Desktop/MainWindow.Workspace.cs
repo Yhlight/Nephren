@@ -107,6 +107,7 @@ public partial class MainWindow
 
     private void ActivateProject(ProjectEditSession project, WorkspacePage? requestedPage = null)
     {
+        HideCreation();
         ExitTemplatePreview();
         if (ReferenceEquals(workbench.Active, project))
         {
@@ -335,6 +336,7 @@ public partial class MainWindow
 
     private void ReleaseAllWorkspaces()
     {
+        CloseCreation(restore:false,force:true);
         ClearTemplatePreviews();
         blueprintWindow?.Close();
         ReleaseWorkspace();

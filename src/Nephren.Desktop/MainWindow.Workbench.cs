@@ -14,8 +14,9 @@ public partial class MainWindow
         var tabs = workbench.Sessions.Select(project => new ProjectTab(project.Id,
             ProjectDisplayName(project) + (project.IsDirty ? " ●" : "") + (project.IsBusy ? " · 保存中" : "") + (project.CheckpointError is null ? "" : " · 草稿未备份"),
             project.Workspace.Name + "\n" + project.Workspace.TargetDirectory + (project.CheckpointError is null ? "" : "\n草稿检查点未完成：" + project.CheckpointError),
-            activePreview is null && ReferenceEquals(project, workbench.Active)))
-            .Concat(templatePreviews.Select(preview => new ProjectTab(preview.Id, preview.Label + "〔只读〕", preview.Catalog.SourceKey, ReferenceEquals(preview, activePreview)))).ToArray();
+            !creationActive && activePreview is null && ReferenceEquals(project, workbench.Active)))
+            .Concat(templatePreviews.Select(preview => new ProjectTab(preview.Id, preview.Label + "〔只读〕", preview.Catalog.SourceKey, ReferenceEquals(preview, activePreview))))
+            .Concat(creationOpen ? [new ProjectTab(creationId,"新建领主","创建工作副本",creationActive)] : Array.Empty<ProjectTab>()).ToArray();
         string signature = string.Join('|', tabs.Select(item => $"{item.Id}:{item.Title}:{item.Location}:{item.Active}"));
         if (signature != projectTabSignature)
         {
@@ -24,7 +25,6 @@ public partial class MainWindow
         }
         ProjectTabsBar.Visibility = tabs.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         SaveAllProjectsButton.IsEnabled = workbench.Sessions.Count > 0 && !workbench.Sessions.Any(project => project.IsBusy);
-        if (activePreview is not null) TemplatePane.UpdateTargets(TemplateTargets());
     }
     private void ProjectTabsViewportChanged(object sender, SizeChangedEventArgs e) =>
         Dispatcher.BeginInvoke(BringActiveProjectTabIntoView, System.Windows.Threading.DispatcherPriority.Loaded);
@@ -35,6 +35,7 @@ public partial class MainWindow
     }
     private void ProjectTabClick(object sender, RoutedEventArgs e)
     {
+        if (sender is Button { Tag:Guid creation } && creationOpen && creation == creationId) { ActivateCreation(); return; }
         if (sender is Button { Tag: Guid previewId } && templatePreviews.FirstOrDefault(item => item.Id == previewId) is { } preview)
         { _ = RunPreviewAsync(() => { ActivateTemplatePreview(preview); return LoadTemplatePreview(preview); }); return; }
         if (sender is Button { Tag: Guid id } && workbench.Sessions.FirstOrDefault(project => project.Id == id) is { } project)
@@ -42,6 +43,7 @@ public partial class MainWindow
     }
     private void ProjectCloseClick(object sender, RoutedEventArgs e)
     {
+        if (sender is Button { Tag:Guid creation } && creationOpen && creation == creationId) { CloseCreation(); return; }
         if (sender is Button { Tag: Guid previewId } && templatePreviews.FirstOrDefault(item => item.Id == previewId) is { } preview)
         { CloseTemplatePreview(preview); return; }
         if (sender is Button { Tag: Guid id } && workbench.Sessions.FirstOrDefault(project => project.Id == id) is { } project)
@@ -50,6 +52,7 @@ public partial class MainWindow
     private bool CloseProject(ProjectEditSession project, Func<string, WorkspaceLeaveChoice>? choose = null)
     {
         var browsing = activePreview;
+        bool wasCreating = creationActive;
         if (project.IsBusy) { Status.Text = "请等待“" + project.Workspace.Name + "”保存完成。"; return false; }
         var bridge = new EditorBridge(this, project);
         if (!project.Workflow.TryLeave(bridge, choose ?? (name => WorkspaceMessageBox.Show(DialogOwner,
@@ -68,6 +71,7 @@ public partial class MainWindow
         }
         UpdateState();
         if (browsing is not null && !browsing.Closed) ActivateTemplatePreview(browsing);
+        else if (wasCreating && creationOpen) ActivateCreation();
         return true;
     }
     private CancellationTokenSource? saveAllCancellation;
