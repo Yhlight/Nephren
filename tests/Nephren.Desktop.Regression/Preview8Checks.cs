@@ -41,7 +41,7 @@ internal static partial class DesktopRegression
         var dialog = StorageDialog(session, root);
         Call(dialog, "RefreshStorage");
         string pending = session.PendingState;
-        Assert(((TextBlock)Field(dialog, "summary")!).Text.Contains("当前可清理") && pending.Contains("raw-invalid"), "Storage statistics missed usage or draft checkpointing.");
+        Assert(((TextBlock)Field(dialog, "summary")!).Text.Contains("预计可释放") && pending.Contains("raw-invalid"), "Storage statistics missed usage or draft checkpointing.");
         Call(dialog, "CleanStorage");
         Assert(!File.Exists(block) && HpInput(window).Text == "raw-invalid" && session.PendingState == pending, "Cache cleanup changed raw input or left an orphan.");
         Assert((string)primary.GetType().GetProperty("Text")!.GetValue(primary)! == "Pending storage title" && window.IsEnabled && detached.IsEnabled, "Storage maintenance lost title input or left a peer disabled.");
