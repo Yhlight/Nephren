@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Nephren.Core;
 using Nephren.Desktop;
@@ -11,6 +12,7 @@ internal static partial class DesktopRegression
 {
     private static void PresetHelp(Window owner, string article, bool keyboard = false)
     {
+        if(keyboard) StabilizeKeyboardFixture(owner,FocusManager.GetFocusedElement(owner) as UIElement ?? owner);
         bool inspected = false;
         Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {

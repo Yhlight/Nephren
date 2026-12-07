@@ -20,10 +20,12 @@ internal static partial class DesktopRegression
         var tab = (RadioButton)Field(window,"CastleTab")!; tab.IsChecked = true;
         window.Show(); window.Activate(); window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         tab.Focus();
+        StabilizeKeyboardFixture(window,tab);
         Assert(!map.IsKeyboardFocusWithin, "Focus fixture did not start outside the canvas.");
         Point before = (Point)Field(map,"center")!;
         Route(tab, Key.W);
-        Assert(map.IsKeyboardFocusWithin && ((Point)Field(map,"center")!).Y > before.Y && document.ToJson() == original, "WASD still requires clicking or middle-dragging the canvas.");
+        Assert(map.IsKeyboardFocusWithin && ((Point)Field(map,"center")!).Y > before.Y && document.ToJson() == original,
+            "WASD still requires clicking or middle-dragging the canvas. modifiers="+Keyboard.Modifiers+", active="+window.IsActive+", focus="+Keyboard.FocusedElement?.GetType().Name+", before="+before+", after="+Field(map,"center"));
         foreach (Key key in new[] { Key.Left,Key.Right,Key.Up,Key.Down })
         {
             Call(editor,"SelectSteps",Array.Empty<int>(),0,null); Route(map,key);
@@ -67,7 +69,8 @@ internal static partial class DesktopRegression
         var detached=(Window)Field(window,"blueprintWindow")!;
         detached.Activate(); detached.UpdateLayout();
         detached.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
-        var toolbar=StorageChildren(detached).OfType<Button>().First(); toolbar.Focus();
+        var toolbar=StorageChildren(detached).OfType<Button>().First(button=>button.IsEnabled && button.IsVisible && button.Focusable);
+        toolbar.Focus();StabilizeKeyboardFixture(detached,toolbar);
         Point before=(Point)Field(map,"center")!;
         var presentation=PresentationSource.FromVisual(detached)!;
         var args=new KeyEventArgs(Keyboard.PrimaryDevice,presentation,Environment.TickCount,Key.D) { RoutedEvent=Keyboard.PreviewKeyDownEvent };
