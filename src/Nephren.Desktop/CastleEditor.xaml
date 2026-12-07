@@ -103,7 +103,7 @@
         <Grid x:Name="EditorPane" Margin="13,11,13,12" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" MinHeight="160" />
+                <RowDefinition x:Name="CanvasHeight" Height="*" MinHeight="160" />
                 <RowDefinition x:Name="TimelineDivider" Height="7" />
                 <RowDefinition x:Name="TimelineHeight" Height="176" MinHeight="128" />
             </Grid.RowDefinitions>

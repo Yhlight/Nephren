@@ -117,7 +117,7 @@ internal static partial class DesktopRegression
                    ("Refresh synchronizes external files and protects drafts", ExternalRefresh),
                    ("Recovery browsing preserves the active workspace", RecoveryBrowsing),
                    ("Recovery uses inline naming and stages the result", InlineRecovery),
-                   ("Workspace information collapse persists and frees space", CollapseInformation),
+                   ("Workspace information stays retired and paths remain available in overview", RetiredWorkspaceHeader),
                    ("Detached blueprint preserves editor state and docks back", DetachedBlueprint),
                    ("Detached commands share workspace save and history", DetachedCommands),
                    ("Detached standalone undo targets the blueprint", DetachedStandalone),
@@ -491,7 +491,7 @@ internal static partial class DesktopRegression
         Assert(deployment.ArchivedCustomLords().Count == 1, "Staged recovery destroyed the archive record.");
     }
 
-    private static void CollapseInformation(MainWindow window, LordWorkspaceSession session, string root)
+    private static void RetiredWorkspaceHeader(MainWindow window, LordWorkspaceSession session, string root)
     {
         ((RadioButton)Field(window, "CastleTab")!).IsChecked = true;
         var content = (FrameworkElement)window.Content;
@@ -505,12 +505,17 @@ internal static partial class DesktopRegression
         double before = ((FrameworkElement)Field(window, "CastleDock")!).ActualHeight;
         Call(window, "SetWorkspaceInfoCollapsed", true);
         Layout();
-        Assert(((FrameworkElement)Field(window, "CastleDock")!).ActualHeight > before + 20, "Collapsing information did not free editor space.");
+        Assert(((FrameworkElement)Field(window, "CastleDock")!).ActualHeight == before && ((FrameworkElement)Field(window, "WorkspaceInfo")!).Visibility == Visibility.Collapsed &&
+            ((FrameworkElement)Field(window, "WorkspaceInfoToggle")!).Visibility == Visibility.Collapsed, "The retired header or toggle still consumes editor space.");
+        Assert(((TextBlock)Field(Field(window, "OverviewPane")!, "Destination")!).Text.Contains(session.TargetDirectory), "Removing the header lost the overview's save path.");
         Call(window, "SaveSettings", null, session.DataDirectory, Field(window, "artworkBindings"), null, true);
         string copiedSettings=Path.Combine(root,"settings-reopened.json");
         File.Copy(Path.Combine(root,"settings.json"),copiedSettings);
+        var previousStore = new ConfigurationStore(copiedSettings);
+        previousStore.Save(previousStore.Load(), new System.Text.Json.Nodes.JsonObject { ["WorkspaceInfoCollapsed"] = false });
         var reopened = (MainWindow)Activator.CreateInstance(typeof(MainWindow), Hidden, null, new object?[] { null, copiedSettings }, null)!;
-        try { Assert(((FrameworkElement)Field(reopened, "WorkspaceInfo")!).Visibility == Visibility.Collapsed, "Information collapse preference did not persist."); }
+        try { Assert(((FrameworkElement)Field(reopened, "WorkspaceInfo")!).Visibility == Visibility.Collapsed && ((FrameworkElement)Field(reopened, "WorkspaceInfoToggle")!).Visibility == Visibility.Collapsed,
+            "An old visible-header preference resurrected the retired information bar."); }
         finally { reopened.Close(); }
         Call(window, "SetWorkspaceInfoCollapsed", false);
     }

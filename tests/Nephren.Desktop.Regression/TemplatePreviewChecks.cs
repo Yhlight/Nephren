@@ -330,7 +330,7 @@ internal static partial class DesktopRegression
             }
             var map = (FrameworkElement)Field(OriginalCastleView(window), "Map")!;
             Console.WriteLine($"INFO Readonly layout {size}: map={map.ActualWidth}x{map.ActualHeight}, y={map.TranslatePoint(new Point(), content).Y}, content={content.ActualHeight}");
-            Assert(map.ActualHeight >= 65 && map.TranslatePoint(new Point(), content).Y + map.ActualHeight < size.Height - 20, "Readonly castle viewport clips below the status bar at " + size);
+            Assert(map.ActualHeight >= 65 && map.TranslatePoint(new Point(), content).Y + map.ActualHeight < content.ActualHeight - 20, "Readonly castle viewport clips below the actual client status bar at " + size);
             var image = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32); image.Render(content);
             var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(image));
             using var stream = File.Create(Path.Combine(output, $"preview-{size.Width}x{size.Height}.png")); encoder.Save(stream);

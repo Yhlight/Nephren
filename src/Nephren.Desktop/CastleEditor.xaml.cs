@@ -211,6 +211,7 @@ public partial class CastleEditor : UserControl
         ReadOnlyInteraction.SetIsReadOnly(this, value?.IsReadOnly == true);
         ToolsPane.IsEnabled = FloatingToolPalettes.IsEnabled = LeftToolDock.IsEnabled = RightToolDock.IsEnabled = value?.IsReadOnly != true;
         Map.MinimumZoom = value?.IsReadOnly == true ? 0.5 : 2;
+        CanvasHeight.MinHeight = value?.IsReadOnly == true ? 80 : 160;
         CancelToolPaletteGesture();
         CancelOrderTarget();
         CancelPlacement();
