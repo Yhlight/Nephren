@@ -69,5 +69,17 @@ internal static class OriginalMediaChecks
         File.WriteAllText(path,"external");store.Write(document,"new raw");Assert(store.Read().Pending=="new raw","Changed external checkpoint was incorrectly skipped.");
         string blob=Directory.EnumerateFiles(Path.Combine(store.DirectoryPath,"blobs")).First();File.WriteAllBytes(blob,[1]);
         try { store.Write(document,"new raw");throw new InvalidOperationException("Corrupt unchanged content skipped validation."); } catch(InvalidDataException) { }
+        byte[] metadata=File.ReadAllBytes(path);
+        try { store.Write(document,"different raw");throw new InvalidOperationException("Changed pending input skipped corrupt live-block validation."); } catch(InvalidDataException) { }
+        Assert(File.ReadAllBytes(path).SequenceEqual(metadata),"A changed checkpoint accepted corrupt retained content.");
+        using var retained=new DocumentSessionStore(Path.Combine(root,"reference-cache"));
+        var references=Enumerable.Range(0,48).Select(_=>WriteEqualPending(retained,document)).ToArray();
+        GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
+        Assert(references.Count(reference=>reference.IsAlive)<=1,"Unchanged checkpoints retained separately allocated copies of the same raw text.");
+    }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference WriteEqualPending(DocumentSessionStore store,GameDocument document)
+    {
+        string raw=new("same pending text".ToCharArray());store.Write(document,raw);return new(raw);
     }
 }
