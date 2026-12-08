@@ -13,6 +13,7 @@ public sealed class DocumentSessionStore : IDisposable
         string? SavedEditor,Frame[] History,int Revision,string? Storage,string? Pending);
     private readonly FileStream lease;
     private readonly Dictionary<string,string> textBlocks = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<string> capturedText = new(ReferenceEqualityComparer.Instance);
     private HashSet<string> live = [];
     private bool disposed;
     private string? lastMetadata;
@@ -30,6 +31,7 @@ public sealed class DocumentSessionStore : IDisposable
     }
     private string Put(string value)
     {
+        capturedText.Add(value);
         if(!textBlocks.TryGetValue(value,out var hash))
         {
             byte[] bytes=Encoding.UTF8.GetBytes(value);
@@ -58,7 +60,14 @@ public sealed class DocumentSessionStore : IDisposable
         // without retaining each allocation or repeatedly reading the same content block.
         if(lastPending==pending) pending=lastPending!; else lastPending=pending;
         live=[];
-        var record=document.CaptureSession(Put) with { Pending=pending.Length==0 ? null : Put(pending) };
+        capturedText.Clear();Record record;
+        try { record=document.CaptureSession(Put) with { Pending=pending.Length==0 ? null : Put(pending) }; }
+        finally
+        {
+            // Equal content can have different string identities after saving or editor-only history.
+            // Retain only the current captured references, including on a failed capture.
+            foreach(var key in textBlocks.Keys.Where(key=>!capturedText.Contains(key)).ToArray()) textBlocks.Remove(key);
+        }
         string metadata=JsonSerializer.Serialize(record);
         foreach(string hash in live)
             // HashFile checks every ancestor for links; Child would repeat that walk.
@@ -74,7 +83,6 @@ public sealed class DocumentSessionStore : IDisposable
         using var writeTiming=WorkflowTrace.Step("document-checkpoint-write");
         AtomicFile.WriteText(Metadata,metadata,overwrite:true);
         lastMetadata=metadata;
-        foreach(var key in textBlocks.Keys.Where(key=>!live.Contains(textBlocks[key])).ToArray()) textBlocks.Remove(key);
         // Only verified hash-named orphan blocks in this leased cache can be collected.
         WorkspaceStorageService.CollectBlocks(Blocks,live);
     }
@@ -89,7 +97,7 @@ public sealed class DocumentSessionStore : IDisposable
         if(record.History.Any(frame=>frame is null)) throw new InvalidDataException("文档恢复历史条目无效。");
         return (GameDocument.RestoreSession(record,Get),record.Pending is null ? "" : Get(record.Pending));
     }
-    public void Dispose() { if(disposed) return; lease.Dispose(); textBlocks.Clear(); lastPending=null; disposed=true; }
+    public void Dispose() { if(disposed) return; lease.Dispose(); textBlocks.Clear(); capturedText.Clear(); lastPending=null; disposed=true; }
     public void Forget()
     {
         if(!disposed || !Guid.TryParseExact(Path.GetFileName(DirectoryPath),"N",out _)) throw new InvalidOperationException("只清理已关闭且具有明确身份的文档缓存。");
