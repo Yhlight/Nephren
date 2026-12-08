@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([string]$OutputDirectory)
+param([string]$OutputDirectory,[switch]$SkipSoak)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
@@ -15,7 +15,8 @@ try {
     $source=Manifest
     & dotnet build tests/Nephren.Desktop.Regression -c Release -p:RestoreLockedMode=true --warnaserror
     if ($LASTEXITCODE -ne 0) { throw 'Measurement build failed.' }
-    & dotnet run --project tests/Nephren.Desktop.Regression -c Release --no-build -- --measure-workbench $output
+    $mode=if($SkipSoak) { '--measure-workbench-probe' } else { '--measure-workbench' }
+    & dotnet run --project tests/Nephren.Desktop.Regression -c Release --no-build -- $mode $output
     if ($LASTEXITCODE -ne 0) { throw 'Workbench measurements or release checks failed.' }
     if ((Manifest) -cne $source) { throw 'Source changed during measurement.' }
     $source | Set-Content -LiteralPath (Join-Path $output 'source-files.sha256') -Encoding utf8NoBOM

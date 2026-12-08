@@ -26,8 +26,11 @@ internal static partial class DesktopRegression
     [STAThread]
     public static void Main(string[] args)
     {
+        Console.OutputEncoding=System.Text.Encoding.UTF8;
         if(args is ["--measure-workbench",string performanceOutput]) { MeasureWorkbench(performanceOutput);return; }
+        if(args is ["--measure-workbench-probe",string probeDirectory]) { MeasureWorkbench(probeDirectory,skipSoak:true);return; }
         if(args is ["--measure-workbench-case",string caseOutput,string fileCount]) { MeasureWorkbenchCase(caseOutput,int.Parse(fileCount));return; }
+        if(args is ["--measure-workbench-case",string probeOutput,string probeCount,"--skip-soak"]) { MeasureWorkbenchCase(probeOutput,int.Parse(probeCount),skipSoak:true);return; }
         if (args is ["--workbench-crash", string crashRoot]) { Recovery04CrashWriter(crashRoot); return; }
         if(args is ["--documents-resume-crash",string resumeRoot]) { Documents06ResumeWriter(resumeRoot); return; }
         if (args is ["--package", string directory, string commit, string version, .. var packageOptions])

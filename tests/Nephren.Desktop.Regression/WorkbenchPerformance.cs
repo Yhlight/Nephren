@@ -12,7 +12,7 @@ using Nephren.Desktop.Workspaces;
 internal static partial class DesktopRegression
 {
     private sealed record PhaseSample(string Phase,double Milliseconds,long AllocatedBytes,long ManagedBytes,long PrivateBytes,long WorkingSetBytes,long CacheBytes,IReadOnlyList<WorkflowTiming> Breakdown);
-    private static void MeasureWorkbench(string output)
+    private static void MeasureWorkbench(string output,bool skipSoak=false)
     {
         output=Path.GetFullPath(output);
         if(Directory.Exists(output) || File.Exists(output)) throw new IOException("Choose a new measurement directory.");
@@ -21,8 +21,9 @@ internal static partial class DesktopRegression
             for(int iteration=1;iteration<=3;iteration++)
             {
                 string result=Path.Combine(output,$"files-{files}-run-{iteration}.json");
-                var start=new ProcessStartInfo("dotnet") { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true };
+                var start=new ProcessStartInfo("dotnet") { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=System.Text.Encoding.UTF8,StandardErrorEncoding=System.Text.Encoding.UTF8 };
                 start.ArgumentList.Add(typeof(DesktopRegression).Assembly.Location);start.ArgumentList.Add("--measure-workbench-case");start.ArgumentList.Add(result);start.ArgumentList.Add(files.ToString());
+                if(skipSoak) start.ArgumentList.Add("--skip-soak");
                 using var process=Process.Start(start)!;Task<string> stdout=process.StandardOutput.ReadToEndAsync(),stderr=process.StandardError.ReadToEndAsync();
                 if(!process.WaitForExit(300_000)) { process.Kill(true);throw new TimeoutException("Workbench measurement child did not complete."); }
                 if(process.ExitCode!=0) throw new IOException(stdout.GetAwaiter().GetResult()+stderr.GetAwaiter().GetResult());
@@ -56,10 +57,20 @@ internal static partial class DesktopRegression
         Console.WriteLine("PASS Multi-tab measurements include fresh startup mixed opening activation recovery batch save and bounded release");
     }
     private static double Percentile(IEnumerable<double> values,double percentile) { var sorted=values.Order().ToArray();return sorted[Math.Clamp((int)Math.Ceiling(sorted.Length*percentile)-1,0,sorted.Length-1)]; }
-    private static void MeasureWorkbenchCase(string output,int count)
+    private static void MeasureWorkbenchCase(string output,int count,bool skipSoak=false)
     {
         if(count is <1 or >20 || File.Exists(output)) throw new ArgumentException("Invalid measurement case.");
-        string root=Directory.CreateTempSubdirectory("nephren-workbench-measure-").FullName;
+        string fixtureRoot=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(output))!,"fixtures");
+        string root=Directory.CreateDirectory(Path.Combine(fixtureRoot,"case-"+Guid.NewGuid().ToString("N"))).FullName;
+        bool succeeded=false;string phaseName="setup";
+        var fileEvents=new System.Collections.Concurrent.ConcurrentQueue<object>();
+        using var watcher=new FileSystemWatcher(root) { IncludeSubdirectories=true,NotifyFilter=NotifyFilters.FileName|NotifyFilters.DirectoryName };
+        void Deleted(object sender,FileSystemEventArgs e)
+        {
+            fileEvents.Enqueue(new {utc=DateTime.UtcNow,phase=phaseName,path=Path.GetRelativePath(root,e.FullPath),change=e.ChangeType.ToString()});
+            while(fileEvents.Count>512) fileEvents.TryDequeue(out _);
+        }
+        watcher.Deleted+=Deleted;watcher.EnableRaisingEvents=true;
         var app=(Application)XamlReader.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"TestTheme.xaml")).Replace("x:Class=\"Nephren.Desktop.App\"",""));
         app.ShutdownMode=ShutdownMode.OnExplicitShutdown;MainWindow? window=null;
         var samples=new List<PhaseSample>();
@@ -77,6 +88,7 @@ internal static partial class DesktopRegression
             }).ToArray();
             void Phase(string name,Action action)
             {
+                phaseName=name;
                 using var trace=WorkflowTrace.Capture();
                 long allocated=GC.GetTotalAllocatedBytes(false);var clock=Stopwatch.StartNew();action();if(window is { IsLoaded:true }) ReviewLayout(window);clock.Stop();
                 using var process=Process.GetCurrentProcess();process.Refresh();
@@ -118,7 +130,7 @@ internal static partial class DesktopRegression
             int released=tracked.Count(reference=>!reference.IsAlive),after=DocumentDirectories(root);
             Assert(before==after && released==tracked.Count,$"Closed document retention: objects {released}/{tracked.Count}, cache directories {before}/{after}.");
             var soak = new List<object>();
-            if(count == 10)
+            if(count == 10 && !skipSoak)
             {
                 var project=Manager(window!).Sessions.First(); Call(window!,"ActivateProject",project,null);
                 var file=project.Workspace.Snapshot.Files.First(file=>file.Path.EndsWith(".aivjson"));
@@ -157,15 +169,26 @@ internal static partial class DesktopRegression
             {
                 independentFiles=count,totalTabs,trackedObjects=tracked.Count,releasedObjects=released,cacheDirectoriesBeforeLoops=before,cacheDirectoriesAfterLoops=after,samples,
                 sourceBytes=paths.Sum(path=>new FileInfo(path).Length),castleSteps=castle.Steps.Count,isolatedUserData=true,soak,
-                soakScope=count==10 ? "20 edit/apply/clear/undo/redo/switch rounds, 32 half-second PCM clips, 4001-step castle, save every 5 rounds; no time-based leak guarantee." : null
+                soakScope=count==10 && !skipSoak ? "20 edit/apply/clear/undo/redo/switch rounds, 32 half-second PCM clips, 4001-step castle, save every 5 rounds; no time-based leak guarantee." : null,
+                fixtureStorage="Evidence-owned directory outside the shared OS temp cleaner; failed fixtures and deletion events are retained."
             },new JsonSerializerOptions { WriteIndented=true,PropertyNamingPolicy=JsonNamingPolicy.CamelCase }));
+            succeeded=true;
         }
         finally
         {
-            if(window is not null) { Call(window,"ReleaseAllWorkspaces");window.Close(); }
-            app.Shutdown();
-            if(!root.StartsWith(Path.GetFullPath(Path.GetTempPath()),StringComparison.OrdinalIgnoreCase) || !Path.GetFileName(root).StartsWith("nephren-workbench-measure-")) throw new IOException("Unsafe measurement fixture cleanup.");
-            Directory.Delete(root,true);
+            try
+            {
+                if(window is not null) { Call(window,"ReleaseAllWorkspaces");window.Close(); }
+                app.Shutdown();
+            }
+            catch { succeeded=false;throw; }
+            finally
+            {
+                watcher.EnableRaisingEvents=false;
+                if(!root.StartsWith(Path.GetFullPath(fixtureRoot)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) || !Guid.TryParseExact(Path.GetFileName(root)[5..],"N",out _)) throw new IOException("Unsafe measurement fixture cleanup.");
+                if(succeeded) Directory.Delete(root,true);
+                else File.WriteAllText(output+".failure.json",JsonSerializer.Serialize(new{root,phase=phaseName,samples,deletions=fileEvents.ToArray()},new JsonSerializerOptions{WriteIndented=true}));
+            }
         }
         static int DocumentDirectories(string directory)=>Directory.Exists(Path.Combine(directory,"documents")) ? Directory.GetDirectories(Path.Combine(directory,"documents")).Length : 0;
         static long CacheBytes(string directory)=>new[]{"documents","workspaces"}.Select(name=>Path.Combine(directory,name)).Where(Directory.Exists).Sum(path=>Directory.GetFiles(path,"*",SearchOption.AllDirectories).Sum(file=>new FileInfo(file).Length));
