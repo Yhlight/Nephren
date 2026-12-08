@@ -32,3 +32,5 @@ gh workflow run windows.yml --ref main -f runner=windows-2025
 发布流程从成功 main 验证任务下载资产，复核版本/提交、ZIP 校验、必须的回归和 tag；说明文件也从受测提交读取。随后上传完整草稿并公开 prerelease，不覆盖已有版本。更新索引使用跨平台 .NET CLI 和 PowerShell，在 `ubuntu-24.04` 执行，减少 Windows 队列依赖。
 
 自动回归 `Test-CIPipeline.ps1` 验证实时双流日志/退出状态、超时子进程终止和拒绝无状态阶段。Actions 保留成功/失败证据 14 天，公开 Release 资产独立保留。队列、远程构建、发布及下载核验都以各自真实结果为准，本地测试不替代远程成功。
+
+重写后最终提交已完成本地独立分阶段全流程、远程 Windows 全流程、独立发布、Linux 更新索引和公开资产重新下载核验。具体任务、版本、计数与 SHA-256 见[0.4 RC 发布验证记录](validation-0.4-rc1.md)。
