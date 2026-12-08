@@ -24,7 +24,7 @@ internal static partial class DesktopRegression
         using(File.Open(metadata,FileMode.Open,FileAccess.Read,FileShare.Read))
         {
             try { Call(document,"CheckpointIfChanged");throw new InvalidOperationException("Changed input skipped a failed checkpoint."); }
-            catch(IOException) { }
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException) { }
         }
         Assert(document.CheckpointError is not null && document.Editors.Drafts[document.DraftKey]=="retained raw input","Failure lost raw input or accepted the cached checkpoint.");
         Call(document,"CheckpointIfChanged");Assert(document.CheckpointError is null,"Unchanged failed input did not retry.");
