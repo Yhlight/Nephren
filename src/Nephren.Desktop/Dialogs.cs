@@ -12,7 +12,7 @@ namespace Nephren.Desktop;
 
 internal abstract class EditorDialog : Window
 {
-    private StackPanel? actionStrip;
+    private Panel? actionStrip;
     protected StackPanel Panel { get; } = new();
 
     protected EditorDialog(string title, double width)
@@ -37,7 +37,7 @@ internal abstract class EditorDialog : Window
     {
         Text = text,
         Style = (Style)FindResource("Heading"),
-        Margin = new Thickness(0, 0, 0, 11)
+        Margin = new Thickness(0, 0, 0, 11), TextWrapping = TextWrapping.Wrap
     });
 
     protected TextBox TextField(string label, string? value = null, Action<TextBox>? browse = null)
@@ -58,7 +58,7 @@ internal abstract class EditorDialog : Window
         return input;
     }
 
-    protected void AddLabel(string text) => Panel.Children.Add(new TextBlock { Text = text, Margin = new Thickness(0, 4, 0, 1) });
+    protected void AddLabel(string text) => Panel.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 1) });
 
     protected TextBlock AddNote(Panel? container = null)
     {
@@ -69,7 +69,7 @@ internal abstract class EditorDialog : Window
 
     protected Button AddActions(string text, Action accept, string cancelText = "取消", Panel? container = null)
     {
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         actions.Children.Add(new Button { Content = cancelText, IsCancel = true, Margin = new Thickness(0, 0, 8, 0) });
         var button = new Button { Content = text, IsDefault = true, Style = (Style)FindResource("PrimaryButton") };
         button.Click += (_, _) => accept();
@@ -101,7 +101,7 @@ internal abstract class EditorDialog : Window
 
     protected void ShowError(TextBlock error, string message)
     {
-        error.Foreground = (Brush)FindResource("Error");
+        error.Style = (Style)FindResource("ErrorLabel");
         error.Text = message;
     }
 

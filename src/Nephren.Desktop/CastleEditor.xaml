@@ -115,18 +115,18 @@
                 <ColumnDefinition x:Name="InspectorColumn" Width="195" MinWidth="154" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.ColumnSpan="5" Margin="0,0,0,9">
-                <DockPanel Margin="0,0,0,7">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Content="新建蓝图" Click="RequestNew" Style="{StaticResource MapButton}" />
-                        <Button Content="适应画布" Click="FitClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" ToolTip="缩放到城堡范围。按住 Shift 可显示整个原版可编辑区域。" />
-                        <Button Content="定位主堡" Click="KeepClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" ToolTip="将画布居中到主堡并选中对应施工步。" />
-                        <Button x:Name="SaveBlueprintButton" Content="保存当前作品" Click="RequestSave" Style="{StaticResource PrimaryButton}" Margin="4,0,0,0" />
-                    </StackPanel>
+                <local:AdaptiveHeader Margin="0,0,0,7">
                     <StackPanel Margin="0,0,8,0" VerticalAlignment="Center">
                         <TextBlock x:Name="DocumentName" Style="{StaticResource Heading}" FontSize="19" TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="SaveLocation" Style="{StaticResource MutedLabel}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     </StackPanel>
-                </DockPanel>
+                    <WrapPanel HorizontalAlignment="Right">
+                        <Button Content="新建蓝图" Click="RequestNew" Style="{StaticResource MapButton}" />
+                        <Button Content="适应画布" Click="FitClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" ToolTip="缩放到城堡范围。按住 Shift 可显示整个原版可编辑区域。" />
+                        <Button Content="定位主堡" Click="KeepClick" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" ToolTip="将画布居中到主堡并选中对应施工步。" />
+                        <Button x:Name="SaveBlueprintButton" Content="保存当前作品" Click="RequestSave" Style="{StaticResource PrimaryButton}" Margin="4,0,0,0" />
+                    </WrapPanel>
+                </local:AdaptiveHeader>
                 <WrapPanel>
                     <Button x:Name="ToolsToggle" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" />
                     <Button x:Name="InspectorToggle" local:ReadOnlyInteraction.Allow="True" Style="{StaticResource MapButton}" />
@@ -237,7 +237,7 @@
                             </StackPanel>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
                                 <TextBlock x:Name="PlacementStatus" TextWrapping="Wrap" />
-                                <TextBlock x:Name="PlacementProblem" Foreground="{StaticResource Error}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                <TextBlock x:Name="PlacementProblem" Style="{StaticResource ErrorLabel}" Visibility="Collapsed" />
                                 <WrapPanel x:Name="TransformActions" Visibility="Collapsed" Margin="0,5,0,0">
                                     <Button Content="左转 90°" Tag="RotateLeft" Click="TransformPreviewClick" Style="{StaticResource MapButton}"/>
                                     <Button Content="右转 90°" Tag="RotateRight" Click="TransformPreviewClick" Style="{StaticResource MapButton}"/>

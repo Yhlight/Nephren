@@ -69,6 +69,7 @@ public sealed class OriginalSpeechLibrary
     public async Task<int> StageAsync(LordWorkspaceSession workspace,OriginalSpeechPlan plan,IReadOnlyList<string> slots,bool overwrite,IProgress<WorkspaceOperationProgress>? progress=null)
     {
         if(!workspace.IsCustom || slots.Count==0 || slots.Distinct(StringComparer.Ordinal).Count()!=slots.Count) throw new InvalidOperationException("请选择自定义领主的有效语音事件。");
+        var before=workspace.Snapshot;
         var selected=slots.Select(slot=>plan.Clips.SingleOrDefault(clip=>clip.Slot==slot && clip.FileName==FileName(plan.Lord,slot)) ?? throw new InvalidDataException("语音计划与事件不一致。")).ToArray();
         var existing=workspace.Snapshot.Files.Select(file=>file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var payload=await Task.Run(()=>
@@ -85,7 +86,7 @@ public sealed class OriginalSpeechLibrary
             }
             return result;
         });
-        if(!overwrite && payload.Keys.Any(path=>workspace.Snapshot.Files.Any(file=>file.Path.Equals(path,StringComparison.OrdinalIgnoreCase))))
+        if(!ReferenceEquals(before,workspace.Snapshot) || !overwrite && payload.Keys.Any(path=>workspace.Snapshot.Files.Any(file=>file.Path.Equals(path,StringComparison.OrdinalIgnoreCase))))
             throw new IOException("目标语音在读取期间发生变化，请重试。");
         if(payload.Count>0) await workspace.PutFilesAsync(payload,progress);
         return payload.Count;

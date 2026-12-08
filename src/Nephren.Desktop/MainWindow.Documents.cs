@@ -61,7 +61,7 @@ public partial class MainWindow
             RebindDocument(session); RestoreProjectView(); RestoreDiagnosticsView(); SelectPage(session.Editors.Page);
         }
         finally { bindingWorkspace=false; }
-        RefreshLibrary(); UpdateState(); PersistWorkbench();
+        RefreshLibraryView(); UpdateState(); PersistWorkbench();
         Status.Text="当前文件 · "+session.Document.Title+(session.SourceChanged ? " · 外部已更改，可另存副本" : "");
     }
     private void RebindDocument(DocumentEditSession session)

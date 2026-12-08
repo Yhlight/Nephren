@@ -143,7 +143,7 @@ public partial class MainWindow
             RebindWorkspace();
             RestoreProjectView();
             RestoreDiagnosticsView();
-            RefreshLibrary();
+            RefreshLibraryView();
             SelectPage(requestedPage ?? editorState.Page);
         }
         finally { bindingWorkspace = false; }
@@ -252,7 +252,7 @@ public partial class MainWindow
         ChooseWorkspaceFiles();
         RebindWorkspace();
         RestoreProjectView();
-        RefreshLibrary();
+        RefreshLibraryView();
     }
 
     private void OpenWorkspaceFile(string path)
@@ -439,7 +439,7 @@ public partial class MainWindow
                 : dirty ? $"{changes.Count} 项未保存变更" : "全部修改已保存";
             ReviewToggle.Content = $"改动 {changes.Count} · 问题 {diagnostics.Count}";
             OverviewPane.ShowWorkspace(workspace, lord is not null || castle is not null, context,
-                context?.Identity is { } identity ? OriginalPortrait(identity) : workspace is null ? null : CastleArtwork.CustomLordPortrait(workspace.Owner));
+                context?.Identity is { } identity ? OriginalPortrait(identity) : workspace is null ? null : WorkspacePortrait(workspace));
             if(workbench.ActiveDocument is { } independent) OverviewPane.ShowStandalone(independent.Document);
             UpdateProjectTabs();
             if (workspace is not null)

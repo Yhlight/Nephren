@@ -146,9 +146,10 @@ public sealed class ConfigurationStore
         foreach(var (key,value) in updates) values[key]=value?.DeepClone();
         validate?.Invoke(values);
         byte[] bytes=Serialize(values,state.Envelope);
-        _=Parse(bytes);
         using var handle=Acquire(); ValidateState(state);
-        if(state.SourcePath == Path && state.Fingerprint == Hash(bytes)) return state;
+        if(state.SourcePath == Path && state.Fingerprint == Hash(bytes))
+        { using var skipped=WorkflowTrace.Step("configuration-unchanged"); return state; }
+        _=Parse(bytes);
         if(keepBackups) PreserveSources(state); ValidateState(state);
         AtomicFile.WriteBytes(Path,bytes,overwrite:true);
         return Load();

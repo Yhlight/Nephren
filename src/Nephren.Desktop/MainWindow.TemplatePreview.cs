@@ -85,7 +85,7 @@ public partial class MainWindow
         if (readBehavior is not null) session.Behavior = await readBehavior;
         if (readCastle is not null) session.Castle = await readCastle;
         if (ReferenceEquals(activePreview, session)) ApplyTemplatePresentation();
-        RefreshLibrary();
+        RefreshLibraryView();
     }
     private void ApplyTemplatePresentation()
     {

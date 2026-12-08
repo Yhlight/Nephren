@@ -4,10 +4,10 @@
              xmlns:local="clr-namespace:Nephren.Desktop">
     <Grid Margin="18,14" Background="{StaticResource Background}">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <DockPanel Margin="0,0,0,12">
-            <Button Content="导入领主 ZIP…" Click="ImportClick" DockPanel.Dock="Right"/>
+        <local:AdaptiveHeader Margin="0,0,0,12">
             <TextBlock Text="新建领主" Style="{StaticResource Heading}"/>
-        </DockPanel>
+            <WrapPanel HorizontalAlignment="Right"><Button Content="导入领主 ZIP…" Click="ImportClick"/></WrapPanel>
+        </local:AdaptiveHeader>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <Grid x:Name="Layout">
                 <Grid.ColumnDefinitions><ColumnDefinition x:Name="FormWidth" Width="330"/><ColumnDefinition x:Name="PreviewWidth" Width="*"/></Grid.ColumnDefinitions>
@@ -68,12 +68,12 @@
                 </StackPanel>
             </Grid>
         </ScrollViewer>
-        <DockPanel Grid.Row="2" Margin="0,12,0,0">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <local:AdaptiveHeader Grid.Row="2" Margin="0,12,0,0">
+            <TextBlock x:Name="Error" Style="{StaticResource ErrorLabel}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <WrapPanel HorizontalAlignment="Right">
                 <Button x:Name="Cancel" Content="取消创建" Click="CancelClick" Margin="0,0,8,0"/>
                 <Button x:Name="Create" Content="创建工作副本" Click="CreateClick" Style="{StaticResource PrimaryButton}"/>
-            </StackPanel>
-            <TextBlock x:Name="Error" Foreground="{StaticResource Error}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
-        </DockPanel>
+            </WrapPanel>
+        </local:AdaptiveHeader>
     </Grid>
 </UserControl>

@@ -65,7 +65,10 @@ internal static partial class DesktopRegression
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
-                 { ("Documents06 standalone tabs isolate invalid buffers saves duplicates and closing",Documents06Isolation),
+                 { ("P1 shared headers wrap across pages and scaled windows while readonly text stays selectable",Polish12Layout),
+                   ("P1 library activation reuses scans and portraits and preserves explicit refresh and source conflict checks",Polish12Library),
+                   ("P1 media commands isolate owners reject reentry and changed or closed targets and retry atomically",Polish12Media),
+                   ("Documents06 standalone tabs isolate invalid buffers saves duplicates and closing",Documents06Isolation),
                    ("P0 editor history whole-media undo redo retains raw subtitles later fields hidden drafts and backup",Editor11Apply),
                    ("P0 editor history speech clear undo redo survives invalid input and owner switching",Editor11Clear),
                    ("P0 editor history merges only changed entries and protects unreadable input",Editor11Merge),

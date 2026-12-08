@@ -24,7 +24,7 @@ internal static partial class DesktopRegression
                 var start=new ProcessStartInfo("dotnet") { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true };
                 start.ArgumentList.Add(typeof(DesktopRegression).Assembly.Location);start.ArgumentList.Add("--measure-workbench-case");start.ArgumentList.Add(result);start.ArgumentList.Add(files.ToString());
                 using var process=Process.Start(start)!;Task<string> stdout=process.StandardOutput.ReadToEndAsync(),stderr=process.StandardError.ReadToEndAsync();
-                if(!process.WaitForExit(120_000)) { process.Kill(true);throw new TimeoutException("Workbench measurement child did not complete."); }
+                if(!process.WaitForExit(300_000)) { process.Kill(true);throw new TimeoutException("Workbench measurement child did not complete."); }
                 if(process.ExitCode!=0) throw new IOException(stdout.GetAwaiter().GetResult()+stderr.GetAwaiter().GetResult());
                 using var json=JsonDocument.Parse(File.ReadAllText(result));runs.Add(json.RootElement.Clone());
                 Console.WriteLine($"MEASURE fresh process, independent files={files}, run={iteration}: {result}");
@@ -117,10 +117,47 @@ internal static partial class DesktopRegression
             Phase("after-release-gc",()=>{ReviewLayout(window!);GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();});
             int released=tracked.Count(reference=>!reference.IsAlive),after=DocumentDirectories(root);
             Assert(before==after && released==tracked.Count,$"Closed document retention: objects {released}/{tracked.Count}, cache directories {before}/{after}.");
+            var soak = new List<object>();
+            if(count == 10)
+            {
+                var project=Manager(window!).Sessions.First(); Call(window!,"ActivateProject",project,null);
+                var file=project.Workspace.Snapshot.Files.First(file=>file.Path.EndsWith(".aivjson"));
+                var large=(CastleDocument)project.Workspace.OpenDocument(project.Workspace.Resolve(file.Path));
+                large.InsertSteps(large.Steps.Count,Enumerable.Range(0,3600).Select(index=>new CastleStep(25,[(20+index/60)*100+20+index%60],false)).ToArray());
+                var library=Media09Fixture(window!,root);
+                string audio=Path.Combine(GameLibrary.GameDataDirectory(library.SourceKey),"StreamingAssets/EnglishSpeech/AI");
+                byte[] wave=new byte[44+44100];Media09Wave().AsSpan(0,44).CopyTo(wave);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(wave.AsSpan(4),wave.Length-8);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(wave.AsSpan(40),wave.Length-44);
+                foreach(string slot in CustomLordMedia.Audio) File.WriteAllBytes(Path.Combine(audio,OriginalSpeechLibrary.FileName(26,slot)),wave);
+                library.Refresh();
+                for(int round=1;round<=20;round++)
+                {
+                    Phase("soak-edit-media-and-activate",()=>
+                    {
+                        Call(window!,"ActivateProject",project,null);
+                        var media=Media09Pane(window!);((System.Windows.Controls.ComboBox)Field(media,"OriginalLord")!).SelectedValue=26;Media09Await(media);
+                        Call(media,"RetryOriginalClick",media,new RoutedEventArgs());Media09Await(media);
+                        HpInput(window!).Text="invalid retained "+round;
+                        Call(media,"ApplyOriginal",new Func<string,bool>(_=>true));Media09Await(media);
+                        Call(media,"ClearSpeech",new Func<string,bool>(_=>true));Media09Await(media);
+                        Assert((bool)Call(window!,"TryEditorHistory",project,false)!,"Soak undo failed.");Media09Await(Media09Pane(window!));
+                        Assert((bool)Call(window!,"TryEditorHistory",project,true)!,"Soak redo failed.");Media09Await(Media09Pane(window!));
+                        Assert(HpInput(window!).Text=="invalid retained "+round,"Long-session media lost later raw input.");
+                        HpInput(window!).Text=(160+round).ToString();Call(Field(window!,"LordPane")!,"ApplyPending");
+                        foreach(var document in Manager(window!).Documents) Call(window!,"ActivateDocument",document);
+                    });
+                    if(round%5==0) Phase("soak-save-all",()=>Assert((bool)Call(window!,"SaveAllProjects")!,"Long-session save failed: "+((System.Windows.Controls.TextBlock)Field(window!,"Status")!).Text));
+                    GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
+                    soak.Add(new{round,managedBytes=GC.GetTotalMemory(false),privateBytes=Process.GetCurrentProcess().PrivateMemorySize64,cacheBytes=CacheBytes(root),documentDirectories=DocumentDirectories(root)});
+                    Assert(DocumentDirectories(root)==before,"Editing leaked standalone cache directories.");
+                }
+            }
             File.WriteAllText(output,JsonSerializer.Serialize(new
             {
                 independentFiles=count,totalTabs,trackedObjects=tracked.Count,releasedObjects=released,cacheDirectoriesBeforeLoops=before,cacheDirectoriesAfterLoops=after,samples,
-                sourceBytes=paths.Sum(path=>new FileInfo(path).Length),castleSteps=castle.Steps.Count,isolatedUserData=true
+                sourceBytes=paths.Sum(path=>new FileInfo(path).Length),castleSteps=castle.Steps.Count,isolatedUserData=true,soak,
+                soakScope=count==10 ? "20 edit/apply/clear/undo/redo/switch rounds, 32 half-second PCM clips, 4001-step castle, save every 5 rounds; no time-based leak guarantee." : null
             },new JsonSerializerOptions { WriteIndented=true,PropertyNamingPolicy=JsonNamingPolicy.CamelCase }));
         }
         finally

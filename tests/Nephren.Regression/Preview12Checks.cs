@@ -5,6 +5,22 @@ using Nephren.Core;
 
 internal static class Preview12Checks
 {
+    internal static void UnchangedValidation(string root)
+    {
+        int validations=0;
+        var store=new ConfigurationStore(Path.Combine(root,"settings-v1.json"),null,_=>validations++);
+        var state=store.Save(store.Load(),new JsonObject { ["Known"]=1,["FutureOption"]=new JsonArray(1,2,3) });
+        int before=validations; byte[] original=File.ReadAllBytes(store.Path); var modified=File.GetLastWriteTimeUtc(store.Path);
+        using(var trace=WorkflowTrace.Capture())
+        {
+            var unchanged=store.Save(state,new JsonObject { ["Known"]=1 });
+            Assert(ReferenceEquals(state,unchanged) && validations==before+1 && trace.Records.Any(step=>step.Phase=="configuration-unchanged"),"Unchanged settings re-parsed the output or skipped validation.");
+        }
+        Assert(File.ReadAllBytes(store.Path).SequenceEqual(original) && File.GetLastWriteTimeUtc(store.Path)==modified && state.Values!["FutureOption"]!.AsArray().Count==3,"No-op save rewrote configuration or lost unknown fields.");
+        File.AppendAllText(store.Path," ");
+        Reject<IOException>(()=>store.Save(state,new JsonObject { ["Known"]=1 }));
+        Assert(File.ReadAllText(store.Path).EndsWith(' '),"No-op optimization bypassed an external change.");
+    }
     private static void Assert(bool value,string message) { if(!value) throw new InvalidOperationException(message); }
     private static void Reject<T>(Action action) where T:Exception
     { try { action(); } catch(T) { return; } throw new InvalidOperationException("Expected "+typeof(T).Name); }

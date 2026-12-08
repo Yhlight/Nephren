@@ -20,6 +20,7 @@ public sealed partial class LordWorkspaceSession
     /// <summary>Retries accepted in-memory edits, never replays the editing command.</summary>
     public void RetryStaging()
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
         if (!HasUnstagedChanges) return;
         try
         {

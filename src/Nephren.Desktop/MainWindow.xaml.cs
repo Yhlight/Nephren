@@ -202,6 +202,7 @@ public partial class MainWindow : Window
     private void RefreshLibrary()
     {
         using var timing=WorkflowTrace.Step("library-refresh");
+        using var scan=WorkflowTrace.Step("library-source-scan");
         var locals = deployment.Installed();
         var extensions = locals.Where(local => !local.IsCustom).ToLookup(local => local.Name, StringComparer.OrdinalIgnoreCase);
         library = GameLibrary.LordsInSelectionOrder
@@ -210,25 +211,12 @@ public partial class MainWindow : Window
                 castleArtwork?.LordPortrait(identity), castleArtwork?.LordPortraitBackground))
             .Concat(locals.Where(local => local.IsCustom).Select(local => new LibraryEntry(local.Name, "自定义", null, local,
                 CastleArtwork.CustomLordPortrait(local)))).ToList();
-        foreach (var project in workbench.Sessions)
-        {
-            var opened = project.Workspace;
-            if (opened.IsCustom)
-            {
-                int index=library.FindIndex(entry=>entry.Local?.IsCustom == true && (string.Equals(entry.Local.Name,opened.OriginalName,StringComparison.OrdinalIgnoreCase) || SamePath(entry.Local.Directory,opened.Owner.Directory)));
-                var current=new LibraryEntry(opened.Name,project.IsDirty ? "未保存" : "自定义",null,opened.Owner,CastleArtwork.CustomLordPortrait(opened.Owner));
-                if(index >= 0) library[index]=current; else library.Add(current);
-            }
-            else library = library.Select(entry => entry.Identity?.Directory == opened.Name ? entry with { Local = opened.Owner } : entry).ToList();
-        }
-        library=ArrangeLibrary(library);
-        if (recoveryMode) RefreshRecoveryEntries();
-        FilterLibrary();
-        UpdateLordProfile();
-        UpdateGameStatus();
-        UpdateState();
+        installedLibrary = new(library);
+        installedLibraryRoot = deployment.DataDirectory; installedArtwork = castleArtwork; installedTemplates = TemplatesAvailable;
+        RefreshLibraryView();
     }
 
+    private bool filteringLibrary;
     private void FilterLibrary()
     {
         if (recoveryMode) { FilterRecoveryEntries(); return; }
@@ -247,9 +235,14 @@ public partial class MainWindow : Window
         LibraryCount.Text = filtered.Length == 0
             ? library.Count == 0 ? "暂无领主，可打开本地文件" : "没有匹配的领主"
             : $"{filtered.Length} 位领主";
-        LibraryList.ItemsSource = filtered;
-        LibraryList.SelectedItem = filtered.FirstOrDefault(entry => selected is not null && string.Equals(LibraryEntryKey(entry),LibraryEntryKey(selected),StringComparison.OrdinalIgnoreCase))
-            ?? filtered.FirstOrDefault();
+        filteringLibrary=true;
+        try
+        {
+            if(LibraryList.ItemsSource is not IEnumerable<LibraryEntry> prior || !prior.SequenceEqual(filtered)) LibraryList.ItemsSource = filtered;
+            LibraryList.SelectedItem = filtered.FirstOrDefault(entry => selected is not null && string.Equals(LibraryEntryKey(entry),LibraryEntryKey(selected),StringComparison.OrdinalIgnoreCase))
+                ?? filtered.FirstOrDefault();
+        }
+        finally { filteringLibrary=false; }
         LibrarySelectionChanged(LibraryList, null!);
         if (selectedFile is not null && LibraryList.SelectedItem is LibraryEntry restored &&
             selected is not null && string.Equals(LibraryEntryKey(restored),LibraryEntryKey(selected),StringComparison.OrdinalIgnoreCase) &&
@@ -271,7 +264,7 @@ public partial class MainWindow : Window
 
     private void LibrarySelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!initialized)
+        if (!initialized || filteringLibrary)
             return;
         if (recoveryMode) { ShowRecoverySelection(); return; }
         try
@@ -710,7 +703,7 @@ public partial class MainWindow : Window
     {
         if (workspace is not null && CurrentLordContext() is { } context)
             return new LibraryEntry(context.Name, context.SourceDescription, context.Identity, workspace.Owner,
-                context.IsCustom ? CastleArtwork.CustomLordPortrait(workspace.Owner) : context.Identity is { } originalIdentity ? OriginalPortrait(originalIdentity) : null,
+                context.IsCustom ? WorkspacePortrait(workspace) : context.Identity is { } originalIdentity ? OriginalPortrait(originalIdentity) : null,
                 context.IsCustom ? null : castleArtwork?.LordPortraitBackground);
         if (lord?.FilePath is { } path)
             return LocalEntryFor(path);

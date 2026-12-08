@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
 using Nephren.Core;
+using Nephren.Desktop.Workspaces;
 
 namespace Nephren.Desktop;
 
@@ -56,6 +57,7 @@ public partial class LordMediaEditor : UserControl
     private SoundPlayer? playing;
     private MediaSlot? playingSlot;
     private bool assigning;
+    private LordMediaWorkflow? workflow;
     private bool inspecting;
     private bool inspectAgain;
     private readonly Dictionary<string, (long Length, DateTime Modified, WaveInspection Inspection)> audioInspections = [];
@@ -69,7 +71,7 @@ public partial class LordMediaEditor : UserControl
     internal int? OriginalLordId => OriginalLord.SelectedValue is int id ? id : null;
     internal event RoutedEventHandler? ConverterSettingsRequested;
     internal event EventHandler? PendingChanged;
-    internal bool IsBusy => assigning;
+    internal bool IsBusy => assigning || workflow?.IsBusy == true;
     internal IEnumerable<LordMediaText> TextSlots => rows.Select(row => row.Subtitle).OfType<LordMediaText>();
     internal void StopPreview() => StopAudio();
 
@@ -138,7 +140,7 @@ public partial class LordMediaEditor : UserControl
         StopAudio();assigning=true;ApplyOriginalButton.IsEnabled=false;
         try
         {
-            OperationWindow.Run(Window.GetWindow(this),"应用原版领主",progress=>new OriginalLordMediaLibrary(library).ApplyAsync(workspace,plan,progress,LordEditor.WithoutSubtitleDrafts));
+            OperationWindow.Run(Window.GetWindow(this),"应用原版领主",progress=>workflow!.ApplyOriginalAsync(library,plan,progress));
             RefreshFiles();SetNote("已应用原版领主的语音、字幕和表情；缺失项已清空。可撤销，保存当前作品后生效。");PendingChanged?.Invoke(this,EventArgs.Empty);
         }
         finally { assigning=false;ApplyOriginalButton.IsEnabled=originalMediaPlan is not null; }
@@ -150,7 +152,7 @@ public partial class LordMediaEditor : UserControl
         const string message="清空当前作品的全部语音录音？字幕、表情和称号保留。可一次撤销，保存当前作品后生效。";
         if(!(confirm?.Invoke(message) ?? WorkspaceMessageBox.Show(Window.GetWindow(this),message,"清空语音",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)) return;
         StopAudio();assigning=true;
-        try { OperationWindow.Run(Window.GetWindow(this),"清空语音",progress=>OriginalLordMediaLibrary.ClearSpeechAsync(workspace,progress));RefreshFiles();SetNote("已暂存清空全部语音，字幕和表情保留。可撤销，保存当前作品后生效。");PendingChanged?.Invoke(this,EventArgs.Empty); }
+        try { OperationWindow.Run(Window.GetWindow(this),"清空语音",progress=>workflow!.ClearSpeechAsync(progress));RefreshFiles();SetNote("已暂存清空全部语音，字幕和表情保留。可撤销，保存当前作品后生效。");PendingChanged?.Invoke(this,EventArgs.Empty); }
         finally { assigning=false; }
     }
     private void ReuseOriginalClick(object sender,RoutedEventArgs e)
@@ -163,7 +165,7 @@ public partial class LordMediaEditor : UserControl
         StopAudio();assigning=true;ApplyOriginalButton.IsEnabled=false;
         try
         {
-            int copied=OperationWindow.Run(Window.GetWindow(this),"复用原版语音",progress=>library.StageAsync(workspace,plan,[slot.File],overwrite:true,progress));
+            int copied=OperationWindow.Run(Window.GetWindow(this),"复用原版语音",progress=>workflow!.ReuseOriginalAsync(library,plan,slot.File,progress));
             if(source==owner)
             {
                 RefreshFiles();
@@ -214,6 +216,7 @@ public partial class LordMediaEditor : UserControl
 
         StopAudio();
         source = value;
+        workflow = value?.Workspace is { } workspace ? new LordMediaWorkflow(workspace) : null;
         audioInspections.Clear();
         originalRevision++;originalPlan=null;originalMediaPlan=null;
         Unavailable.Visibility = source is null ? Visibility.Visible : Visibility.Collapsed;
@@ -303,14 +306,7 @@ public partial class LordMediaEditor : UserControl
         }
     }
 
-    private static byte[] ReadAsset(string path)
-    {
-        using var stream = File.OpenRead(path);
-        if (stream.Length > CustomLordMedia.MaxAssetBytes) throw new InvalidDataException("媒体超过 128 MiB。");
-        byte[] bytes = new byte[(int)stream.Length];
-        stream.ReadExactly(bytes);
-        return bytes;
-    }
+    private static byte[] ReadAsset(string path) => LordMediaWorkflow.ReadAsset(path);
 
     private void FilterChanged(object sender, RoutedEventArgs e)
     {
@@ -346,25 +342,8 @@ public partial class LordMediaEditor : UserControl
         int added = 0, existing = 0;
         try
         {
-            OperationWindow.Run(Window.GetWindow(this), "批量导入语音", async progress =>
-            {
-                var names = CustomLordMedia.Audio.ToDictionary(file => file, StringComparer.OrdinalIgnoreCase);
-                var candidates = Directory.EnumerateFiles(picker.FolderName).Where(path => names.ContainsKey(Path.GetFileName(path))).ToArray();
-                if (candidates.Length == 0) throw new InvalidDataException("没有找到按游戏事件命名的 WAV。");
-                var replacements = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-                long total = 0;
-                foreach (string path in candidates)
-                {
-                    string slot = names[Path.GetFileName(path)];
-                    if (File.Exists(Path.Combine(ownerSource.Directory, slot))) { existing++; continue; }
-                    progress.Report(new("读取或转换语音", replacements.Count, candidates.Length));
-                    byte[] bytes = await VoiceImport.ReadNormalizedAsync(path, converterPath);
-                    if ((total += bytes.Length) > CustomLordMedia.MaxAssetBytes) throw new InvalidDataException("批量语音合计超过 128 MiB，尚未修改任何槽位。");
-                    if (!replacements.TryAdd("media/" + slot, bytes)) throw new InvalidDataException("多个文件对应同一语音槽位：" + slot);
-                }
-                await workspace.PutFilesAsync(replacements, progress);
-                added = replacements.Count;
-            });
+            (added, existing) = OperationWindow.Run(Window.GetWindow(this), "批量导入语音",
+                progress => workflow!.ImportSpeechAsync(picker.FolderName, converterPath, progress));
         }
         finally { assigning = false; }
         RefreshFiles();
@@ -402,13 +381,8 @@ public partial class LordMediaEditor : UserControl
         slot.SetMessage("正在导入…");
         try
         {
-            OperationWindow.Run(owner, "导入领主素材", async progress =>
-            {
-                if (ownerSource.Workspace is not { } workspace) throw new InvalidOperationException("请先打开领主工作区。");
-                byte[] bytes = slot.IsVideo ? await Task.Run(() => ReadAsset(picker.FileName)) : await VoiceImport.ReadNormalizedAsync(picker.FileName, converterPath);
-                CustomLordMedia.ValidateAsset(slot.File, bytes, requireStandardWave: true);
-                await workspace.PutFilesAsync(new Dictionary<string, byte[]> { ["media/" + slot.File] = bytes }, progress);
-            });
+            var command = workflow ?? throw new InvalidOperationException("请先打开领主工作区。");
+            OperationWindow.Run(owner, "导入领主素材", progress => command.AssignAsync(slot.File, picker.FileName, converterPath, progress));
             slot.SetMessage("");
             if (source == ownerSource)
             {
@@ -438,8 +412,7 @@ public partial class LordMediaEditor : UserControl
     {
         if (assigning || source?.Workspace is not { } workspace || sender is not FrameworkElement { DataContext: MediaSlot slot }) return;
         StopAudio();
-        if (!workspace.Owns(slot.Path)) throw new InvalidOperationException("素材不属于当前工作副本。");
-        workspace.RemoveFile(slot.Path);
+        OperationWindow.Run(Window.GetWindow(this), "移除领主素材", _ => workflow!.RemoveAsync(slot.File));
         RefreshFiles();
         SetNote($"已暂存移除 {slot.File}。可撤销；保存后不再提供这份自定义素材。");
         PendingChanged?.Invoke(this, EventArgs.Empty);
@@ -452,11 +425,7 @@ public partial class LordMediaEditor : UserControl
         assigning = true;
         try
         {
-            OperationWindow.Run(Window.GetWindow(this), "规范化语音", async progress =>
-            {
-                byte[] bytes = await VoiceImport.ReadNormalizedAsync(slot.Path, converterPath);
-                await workspace.PutFilesAsync(new Dictionary<string, byte[]> { ["media/" + slot.File] = bytes }, progress);
-            });
+            OperationWindow.Run(Window.GetWindow(this), "规范化语音", progress => workflow!.NormalizeAsync(slot.File, converterPath, progress));
             RefreshFiles();
             SetNote("已暂存标准 PCM 语音，可撤销；保存全部后生效。");
         }
@@ -467,13 +436,8 @@ public partial class LordMediaEditor : UserControl
     {
         if (assigning || source?.Workspace is not { } workspace || sender is not FrameworkElement { DataContext: MediaSlot slot }) return;
         StopAudio();
-        string relative = "media/" + slot.File;
-        var baseline = workspace.Baseline.FirstOrDefault(file => file.Path.Equals(relative, StringComparison.OrdinalIgnoreCase));
-        if (baseline is not null) workspace.RestoreFile(baseline.Id);
-        else if (WorkspaceCommitService.ArchivedFiles(workspace.DataDirectory, workspace.OriginalName ?? workspace.Name)
-                     .FirstOrDefault(file => file.Path.Equals(relative, StringComparison.OrdinalIgnoreCase)) is { } archived)
-            workspace.PutFile(relative, WorkspaceCommitService.ReadArchivedFile(archived));
-        else { SetNote("此槽位没有可恢复的已保存版本。"); return; }
+        bool restored = OperationWindow.Run(Window.GetWindow(this), "恢复领主素材", _ => workflow!.RestoreAsync(slot.File));
+        if (!restored) { SetNote("此槽位没有可恢复的已保存版本。"); return; }
         RefreshFiles();
         SetNote("已暂存恢复，保存全部后生效。");
         PendingChanged?.Invoke(this, EventArgs.Empty);

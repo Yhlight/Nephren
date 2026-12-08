@@ -149,6 +149,7 @@ var checks = new (string Name, Action<string> Run)[]
     ("Backup verification rejects corruption, traversal, duplicates and stale previews", Preview11Checks.BackupProtection),
     ("Whole history and deleted-project recovery include unchanged attachments", Preview11Checks.FullHistory),
     ("Recovery inventory protects leases, future formats and persisted undo", Preview11Checks.InventoryProtection),
+    ("P1 unchanged settings validate once without rewriting and retain external-change protection", Preview12Checks.UnchangedValidation),
     ("Configuration migration preserves raw legacy bytes and isolates older writers", Preview12Checks.Migration),
     ("Configuration backup restores paths, bindings, preferences and unknown fields", Preview12Checks.RoundTrip),
     ("Corrupt configuration remains protected until explicit recovery or reset", Preview12Checks.CorruptRecovery),
