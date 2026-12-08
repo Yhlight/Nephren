@@ -4,15 +4,29 @@ on:
     branches: [main, 'codex/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Windows image (choose 2025 only when the 2022 pool is unavailable)
+        type: choice
+        options: [windows-2022, windows-2025]
+        default: windows-2022
 permissions:
   contents: read
+concurrency:
+  group: windows-release-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   release:
-    runs-on: windows-latest
-    timeout-minutes: 20
+    runs-on: ${{ inputs.runner || 'windows-2022' }}
+    timeout-minutes: 40
     defaults:
       run:
         shell: pwsh
+    env:
+      CI_RUN: artifacts/ci-${{ github.run_id }}-${{ github.run_attempt }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,18 +36,52 @@ jobs:
           global-json-file: global.json
           cache: true
           cache-dependency-path: '**/packages.lock.json'
-      - name: Verify artifact cleanup boundaries and preservation
-        run: ./scripts/Test-ArtifactCleanup.ps1
-      - name: Build, regress, publish and verify extracted package
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./scripts/Build-Release.ps1
+      - name: Prepare source and release context
+        timeout-minutes: 2
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Prepare -RunDirectory $env:CI_RUN
+      - name: Verify CI timeout and cleanup safety
+        timeout-minutes: 4
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Safety -RunDirectory $env:CI_RUN
+      - name: Restore locked dependencies and public baseline
+        timeout-minutes: 10
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Restore -RunDirectory $env:CI_RUN
+      - name: Build with warnings as errors
+        timeout-minutes: 7
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Build -RunDirectory $env:CI_RUN
+      - name: Core regressions and backward compatibility
+        timeout-minutes: 9
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Core -RunDirectory $env:CI_RUN
+      - name: WPF regressions
+        timeout-minutes: 11
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Desktop -RunDirectory $env:CI_RUN
+      - name: Publish self-contained application
+        timeout-minutes: 7
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Package -RunDirectory $env:CI_RUN
+      - name: Verify actual ZIP startup scenarios
+        timeout-minutes: 7
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Smoke -RunDirectory $env:CI_RUN
+      - name: Repeat packaged library interaction 20 times
+        timeout-minutes: 6
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Repeat -RunDirectory $env:CI_RUN
+      - name: Upgrade actual public baseline and restart
+        timeout-minutes: 6
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Update -RunDirectory $env:CI_RUN
+      - name: Seal source and checksums
+        timeout-minutes: 3
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Seal -RunDirectory $env:CI_RUN
+      - name: Build and execute independent acceptance kit
+        timeout-minutes: 7
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Acceptance -RunDirectory $env:CI_RUN
+      - name: Finalize verified artifacts
+        timeout-minutes: 2
+        run: ./scripts/Invoke-ReleaseCI.ps1 -Stage Complete -RunDirectory $env:CI_RUN
       - name: Upload tested release
         uses: actions/upload-artifact@v4
         with:
           name: Nephren-win-x64-${{ github.sha }}
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
           path: |
             artifacts/Nephren-*-win-x64.zip
             artifacts/Nephren-*-win-x64.zip.sha256
@@ -41,7 +89,7 @@ jobs:
             artifacts/Nephren-*-win-x64-acceptance.zip.sha256
             artifacts/Nephren-*-win-x64/build-info.json
             artifacts/Nephren-*-win-x64/SHA256SUMS.txt
-      - name: Upload validation logs
+      - name: Upload failure or success evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -50,10 +98,8 @@ jobs:
           include-hidden-files: true
           retention-days: 14
           path: |
-            artifacts/Nephren-*-win-x64-validation/*.log
-            artifacts/Nephren-*-win-x64-validation/package-smoke/**
-            artifacts/Nephren-*-win-x64-validation/self-update/self-update-result.json
-            artifacts/.release-*/validation/*.log
-            artifacts/.release-*/validation/package-smoke/**
-            artifacts/.release-*/validation/self-update/self-update-result.json
+            artifacts/ci-*/ci-state.json
+            artifacts/ci-*/validation/**
+            artifacts/Nephren-*-win-x64-validation/**
             artifacts/Nephren-*-win-x64-acceptance/validation/**
+            artifacts/ci-process-tests/**
