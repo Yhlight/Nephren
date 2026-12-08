@@ -24,7 +24,7 @@ $settings = Join-Path $manual 'settings.json'
 @{ WorkOffline = $true; DataDirectory = (Join-Path $manual 'data') } | ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding UTF8
 Copy-Item -LiteralPath (Join-Path $package 'samples/IndustryDemo.lordjson') -Destination $manual
 Copy-Item -LiteralPath (Join-Path $package 'samples/IndustryDemo.aivjson') -Destination $manual
-$records = foreach ($name in @('Clean Windows without .NET/game/FFmpeg','Standard user complete workflow','100 percent DPI','150 percent DPI','200 percent DPI','Cross-display move and maximize','Game running while saving/deploying')) {
+$records = foreach ($name in @('Clean Windows without .NET/game/FFmpeg','Standard user complete workflow','100 percent DPI','150 percent DPI','200 percent DPI','Cross-display move and maximize','Multi-workspace raw input undo restart','Original audio subtitle expression apply clear rollback','0.3 RC upgrade and separate-copy rollback','Game construction population attack and behavior','Game original audio subtitle expression and removal rollback','Multi-hour editing memory and history','Game running while saving/deploying')) {
     [pscustomobject]@{ Scenario=$name; Status='Not executed'; Version=$version.version; Commit=$version.source.commit; Windows=[Environment]::OSVersion.VersionString; Privilege=''; DPI=''; Steps=''; ActualResult=''; Evidence='' }
 }
 $csvOptions = @{ LiteralPath = (Join-Path $output 'manual-records.csv'); Encoding = 'UTF8' }

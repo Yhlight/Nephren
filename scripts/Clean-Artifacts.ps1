@@ -6,6 +6,8 @@ param(
     [ValidateRange(0, 87600)][int]$MinimumAgeHours = 24,
     [ValidateRange(1, 50)][int]$KeepLatest = 2,
     [ValidateRange(1, 50)][int]$KeepLocalBuilds = 2,
+    [switch]$IncludeFailedLocalBuilds,
+    [ValidateRange(1, 50)][int]$KeepFailedLocalBuilds = 2,
     [string[]]$KeepVersion = @(),
     [string]$ReportPath,
     [switch]$PassThru
@@ -155,6 +157,23 @@ if (Test-Path -LiteralPath $local) {
             if ($archives.Count -eq 1) { Add-Candidate (Join-Path $run 'app') 'Verified older local application; ZIP retained' $archives[0].FullName }
         }
     }
+    if ($IncludeFailedLocalBuilds) {
+        # A failed run has no sealed package. Never remove its app, fixture or evidence.
+        # Only known compiler/extraction payloads with a source manifest are eligible.
+        $failed = @(Get-ChildItem -LiteralPath $local -Directory | Where-Object {
+            $_.Name -match '^Nephren-\d+\.\d+\.\d+(?:-[A-Za-z]+\.\d+)?-local-\d{8}-\d{6}$' -and
+            -not (Test-Path -LiteralPath (Join-Path $_.FullName 'local-build.json')) -and
+            (Test-Path -LiteralPath (Join-Path $_.FullName 'validation/source-files.sha256') -PathType Leaf)
+        } | Sort-Object Name -Descending)
+        for ($index = $KeepFailedLocalBuilds; $index -lt $failed.Count; $index++) {
+            $run = $failed[$index].FullName
+            $manifest = @(Get-Content -LiteralPath (Join-Path $run 'validation/source-files.sha256'))
+            if ($manifest.Count -eq 0 -or @($manifest | Where-Object { $_ -notmatch '^[A-Fa-f0-9]{64}  [^\r\n]+$' }).Count -gt 0) { continue }
+            Add-Candidate (Join-Path $run 'build') 'Older failed local compiler output; failure evidence and app retained'
+            Add-Candidate (Join-Path $run 'validation/unpacked') 'Older failed local extraction; failure evidence and app retained'
+            Add-Candidate (Join-Path $run 'validation/candidate.zip') 'Older failed local intermediate ZIP; failure evidence and app retained'
+        }
+    }
 }
 $reportFull = $null
 if ($ReportPath) {
@@ -179,7 +198,9 @@ try {
         } catch { $row.Status = 'failed'; $row.Detail = $_.Exception.Message }
     }
 } finally { if ($lease) { $lease.Dispose() } }
-$report = [pscustomobject]@{ Root = $root; Applied = [bool]$Apply; CreatedUtc = [datetime]::UtcNow.ToString('o'); KeptVersions = @($protectedVersions | Sort-Object); KeptLatestLocalBuilds = $KeepLocalBuilds; CandidateBytes = [long](($rows | Where-Object { $_.Status -in @('candidate', 'deleted') } | Measure-Object Bytes -Sum).Sum); DeletedBytes = $deleted; Entries = $rows.ToArray() }
+$candidateBytes = 0L
+foreach ($row in $rows | Where-Object { $_.Status -in @('candidate', 'deleted') }) { $candidateBytes += $row.Bytes }
+$report = [pscustomobject]@{ Root = $root; Applied = [bool]$Apply; CreatedUtc = [datetime]::UtcNow.ToString('o'); KeptVersions = @($protectedVersions | Sort-Object); KeptLatestLocalBuilds = $KeepLocalBuilds; IncludedFailedLocalBuilds = [bool]$IncludeFailedLocalBuilds; KeptLatestFailedLocalBuilds = $KeepFailedLocalBuilds; CandidateBytes = $candidateBytes; DeletedBytes = $deleted; Entries = $rows.ToArray() }
 if ($ReportPath) {
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($reportFull)) | Out-Null
     $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $reportFull -Encoding utf8NoBOM

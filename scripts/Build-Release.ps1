@@ -26,11 +26,15 @@ try {
     $version = [string]$project.Project.PropertyGroup.Version
     if ($version -notmatch '^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$') { throw "Invalid package version: $version" }
     $releasePolicy = $null
+    $baselineVersion = '0.3.0-preview.11'
+    $baselineDirectory = Join-Path $repoRoot "artifacts/Nephren-$baselineVersion-win-x64"
     if ($version -match '-rc\.') {
         $releasePolicy = & (Join-Path $PSScriptRoot 'Test-ReleasePolicy.ps1') -ExpectedVersion $version
-        $previousZip = Join-Path $repoRoot "artifacts/Nephren-$($releasePolicy.previousVersion.version)-win-x64.zip"
-        if (Test-Path -LiteralPath $previousZip) {
-            if ((Get-FileHash -LiteralPath $previousZip -Algorithm SHA256).Hash -ne $releasePolicy.previousVersion.zipSha256) { throw 'Previous-version validation package changed.' }
+        $baselineVersion = $releasePolicy.previousVersion.version
+        if(-not $VerifyOnly) {
+            $verifiedBaseline = & (Join-Path $PSScriptRoot 'Get-ReleaseBaseline.ps1')
+            $baselineDirectory=$verifiedBaseline.Directory
+            if(-not $BaselineCoreAssembly) { $BaselineCoreAssembly=Join-Path $baselineDirectory 'Nephren.Core.dll' }
         }
     }
     $packageName = "Nephren-$version-win-x64"
@@ -150,7 +154,7 @@ try {
         '--', '--package', $unpacked, $commit, $version, '--evidence', (Join-Path $logs 'package-smoke')) -RequireCases
     Invoke-DotnetStep '08-library-repeat' @('run', '--project', 'tests/Nephren.Desktop.Regression', '-c', 'Release', '--no-build', '--no-restore',
         '--', '--package', $unpacked, $commit, $version, '--scenario', 'library', '--repeat', '20', '--evidence', (Join-Path $logs 'package-smoke')) -RequireCases
-    & (Join-Path $PSScriptRoot 'Test-SelfUpdate.ps1') -PackageDirectory $unpacked -EvidenceDirectory (Join-Path $logs 'self-update') -BaselineDirectory (Join-Path $outputRoot 'Nephren-0.3.0-preview.11-win-x64') -KeepFixture:$KeepIntermediates
+    & (Join-Path $PSScriptRoot 'Test-SelfUpdate.ps1') -PackageDirectory $unpacked -EvidenceDirectory (Join-Path $logs 'self-update') -BaselineDirectory $baselineDirectory -KeepFixture:$KeepIntermediates
     $steps.Add([pscustomobject]@{ name='09-self-update';exitCode=0;passedCases=1;log='self-update/self-update-result.json' })
     $info.validation.steps = @($steps.ToArray())
     $info.validation.packageStartup = 'passed: offline first startup, behavior sample, blueprint sample, public help, recovery center, configuration, protected corrupt configuration, ignored recovery startup, library double-click and keyboard opening'
@@ -173,7 +177,7 @@ try {
     [IO.Directory]::Move($logs, "$finalDirectory-validation")
     $kit = Join-Path $runRoot "$packageName-acceptance"
     $baselineVersion = if ($null -ne $releasePolicy) { $releasePolicy.previousVersion.version } else { '0.3.0-preview.11' }
-    & (Join-Path $PSScriptRoot 'New-AcceptanceKit.ps1') -PackageDirectory $finalDirectory -OutputDirectory $kit -BaselineDirectory (Join-Path $outputRoot "Nephren-$baselineVersion-win-x64") -ReviewEvidenceDirectory $ReviewEvidenceDirectory
+    & (Join-Path $PSScriptRoot 'New-AcceptanceKit.ps1') -PackageDirectory $finalDirectory -OutputDirectory $kit -BaselineDirectory $baselineDirectory -ReviewEvidenceDirectory $ReviewEvidenceDirectory
     foreach ($directory in @($kit, "$finalDirectory-acceptance")) {
         if (-not [IO.Path]::GetFullPath($directory).StartsWith([IO.Path]::GetFullPath($outputRoot) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Acceptance move escaped the artifact root.' }
     }

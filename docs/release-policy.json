@@ -1,67 +1,65 @@
 {
   "schemaVersion": 1,
-  "version": "0.3.0-rc.1",
+  "version": "0.4.0-rc.1",
   "featureFreeze": true,
   "platform": "Windows x64",
   "scope": [
-    "Windows x64 离线行为与蓝图创作",
-    "JSON、蓝图资料与领主 ZIP 交换",
-    "工作区保存、恢复和备份",
-    "软件更新与已记录游戏基线"
+    "多作品和多独立文件工作区，分离保存/撤销/恢复归属",
+    "原版与自定义领主共享界面，原版只读浏览，创建头像与城堡预览",
+    "行为与蓝图制作、人口容量、媒体/字幕/表情完整应用与语音清空",
+    "批量命令与原始输入持久撤销、完整备份、存储与发布治理"
   ],
   "inheritedGameBaseline": {
     "gameVersion": "V2.8.2",
     "steamBuild": "24816905",
-    "mode": "已记录的普通游戏制作与使用闭环",
+    "mode": "普通遭遇战历史基线；本机 0.4 原版资料读取与字节级核对",
     "revalidatedByThisRelease": false,
-    "evidence": "docs/rc-preparation-0.3.md"
+    "evidence": "docs/validation-0.4-preview12.md"
   },
   "unverified": [
-    "独立干净 Windows",
-    "独立普通账号与受限安装目录完整流程",
-    "跨显示器与多种 DPI 人工验收",
-    "多人",
-    "Extreme",
-    "当前候选版长局进攻、行为倍率、语音/表情与素材回退"
+    "独立干净 Windows 普通账号完整人工流程",
+    "真实 100%/150%/200% DPI 与跨显示器人工操作",
+    "当前 RC 实际听感、表情视频播放、完整进攻、行为倍率及素材回退",
+    "多人、Extreme",
+    "数小时连续编辑内存平台及此前系统临时目录缓存同时缺失的根因"
   ],
   "previousVersion": {
-    "version": "0.3.0-preview.11",
-    "zipSha256": "D67F7C4334DA4648384EED2896F9AB42A917E4E3A19AA55339C03EA8863E7722",
+    "version": "0.3.0-rc.1",
+    "zipSha256": "6760879D68C497316C5D44257680F68E373ABC6FD58D4873A8378C79E7447023",
     "userValidation": "pending"
   },
   "blockingIssues": [],
   "stableAcceptancePending": [
-    "独立干净 Windows 普通账号完成本轮创作、保存重开、分享与恢复流程，并记录证据",
-    "真实 100%/150%/200% 与跨显示器操作验收，并记录证据",
-    "补齐当前候选版普通游戏的行为倍率实测、完整进攻、代表性语音/表情与素材移除回退证据"
+    "按 docs/manual-environment-acceptance.md 完成独立环境和真实 DPI/跨屏记录",
+    "完成测试领主的语音/字幕/表情、进攻、倍率和素材移除回退，记录版本与对局",
+    "评估持续编辑的历史/内存增长，保留失败证据；不得把短时测量声明为长期无泄漏"
   ],
   "releaseDecision": {
-    "date": "2026-12-07",
+    "date": "2026-12-08",
     "stage": "release candidate; GitHub prerelease only",
-    "authorization": "用户明确要求先推送并发布 0.3 RC，之后规划 0.4；现有体验问题先记录",
-    "deferredAcceptance": "独立环境、剩余 DPI/跨屏和完整游戏验收仍未完成，保留为正式版前验收事项，不标记通过",
-    "previousPreparationPolicy": "docs/release-policy-0.3-preparation.json"
+    "authorization": "用户要求完成 P2 及发布；不能执行的 P2 事项提供具体人工步骤",
+    "deferredAcceptance": "真实环境与对局待用户验收；本次 RC 不标记这些事项通过，正式版待证据",
+    "previousPreparationPolicy": "docs/release-policy-0.3-rc1.json"
   },
   "publicationRequirements": [
     "同一主分支提交的远程 Windows release verification 成功",
-    "干净源码提交、实际 ZIP 启动、自更新、验收包及 SHA-256 校验通过",
-    "版本标签指向远程验证提交，发布资产来自该成功工作流",
-    "仅发布 prerelease，说明已知问题和未验证范围"
+    "锁定依赖、干净提交、实包 20 次鼠标复测、自更新、验收包和 SHA-256 校验通过",
+    "版本标签指向验证提交，发布资产来自该成功工作流",
+    "仅发布 prerelease，公开已知限制和人工验收步骤"
   ],
   "knownIssues": [
-    "创建缺少头像/城堡预览，原版 AI 默认资料与概览展示不完整",
-    "单作品工作区，跨领主及文件/模板双击可能被保存提示打断",
-    "预先选择蓝图或属性栏目后，双击领主仍重置到总览",
-    "主攻城器械列表错误包含塔防用途的射石炮 41 和弩炮 61；本 RC 尚未修正，不静默改写已有值"
+    "保存/恢复端到端性能有环境波动，五文件保存中位数未全面改善，不承诺全面提速",
+    "连续编辑保留撤销历史，20 轮托管内存增长尚未证明平台",
+    "早期系统临时目录测试出现多个隔离缓存同时缺文件，原因未证实；新测量夹具保留失败现场和删除事件"
   ],
-  "preparationCandidate": "0.3.0-preview.12",
   "localCandidateValidation": {
-    "date": "2026-12-06",
-    "sourceCommit": "2f38fef0305ffa707c922c1fbf66e184114049f6",
-    "evidence": "docs/preview0312-local-acceptance.md",
-    "nonElevatedWorkflow": "passed on current development machine",
-    "nativeDpi": "150%; remaining scales and cross-display pending",
-    "gameSmoke": "passed: V2.8.2 Build 24816905, ordinary skirmish, approximately 2m26s",
+    "sourceCommit": "6098e976077ef5e07dde1befc633cbfcbaea3817",
+    "evidence": "docs/validation-0.4-preview12.md",
+    "core": 132,
+    "desktop": 196,
+    "packageScenarios": 15,
+    "native": 12,
+    "compatibility": 6,
     "fullGameAcceptance": "pending"
   }
 }

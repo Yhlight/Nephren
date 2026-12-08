@@ -28,3 +28,16 @@ pwsh -NoProfile -File scripts/Clean-Artifacts.ps1 -KeepVersion '0.3.0-preview.7'
 脚本限定在明确指定的 artifacts 目录内操作，使用原生 PowerShell 删除，并在删除前重新核对绝对路径和链接。不要手动修改清理报告来扩大范围；执行时会重新生成计划。`scripts/Test-ArtifactCleanup.ps1` 使用独立临时夹具测试边界，已接入 Windows CI。
 
 `Build-Release.ps1` 和 `Build-Local.ps1` 成功后回收本轮的重复解压/编译内容；自更新测试成功后回收私有测试安装副本。交付包和验证证据保留，失败现场保留。需要完整现场时使用 `-KeepIntermediates`；单独运行自更新脚本可使用 `-KeepFixture`。
+
+## 0.4：失败构建、日志与运行缓存
+
+失败本地构建默认保留。需要回收旧失败构建时显式添加 `-IncludeFailedLocalBuilds`：仅识别带 `validation/source-files.sha256` 的标准本地构建目录，保留最近两份失败目录的完整内容；较旧目录仅选 `build`、`validation/unpacked` 和 `validation/candidate.zip`，仍受 24 小时、活动进程、链接和执行前重新核验约束。未封包的 `app`、源码清单、日志、截图、用户输入与其他未知内容保留。`-KeepFailedLocalBuilds` 可增加保留数量。
+
+```powershell
+pwsh -NoProfile -File scripts/Clean-Artifacts.ps1 -IncludeFailedLocalBuilds -ReportPath artifacts/cleanup/failed-plan.json
+pwsh -NoProfile -File scripts/Clean-Artifacts.ps1 -IncludeFailedLocalBuilds -Apply -ReportPath artifacts/cleanup/failed-applied.json
+```
+
+如果执行被工具审批拦截，可在本机终端执行同样命令；先读计划，再加 `-Apply`。没有候选内容时应正常返回 0 字节，不报错。近期产物等待时间窗口，不用降低保护来凑清理容量。已公开 ZIP、校验文件和测试证据不自动过期删除；GitHub Actions 工作流产物保留 14 天，正式 Release 资产单独保留。
+
+运行日志每文件最多约 2 MiB，默认保留五份；不因发布删除用户日志。程序内「设置 → 存储空间」分别预览工作副本/历史和独立文档缓存，使用既有租约、续接引用、原始输入及持久撤销保护，只清无引用内容块或符合条件的已保存缓存。未保存草稿、当前标签、续接记录、未来格式、未知和损坏证据保留。配置原始备份和完整作品备份不自动删除。artifacts 清理脚本不操作 `%LOCALAPPDATA%`、游戏目录或用户作品。

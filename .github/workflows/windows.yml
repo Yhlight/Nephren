@@ -25,6 +25,8 @@ jobs:
       - name: Verify artifact cleanup boundaries and preservation
         run: ./scripts/Test-ArtifactCleanup.ps1
       - name: Build, regress, publish and verify extracted package
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./scripts/Build-Release.ps1
       - name: Upload tested release
         uses: actions/upload-artifact@v4
