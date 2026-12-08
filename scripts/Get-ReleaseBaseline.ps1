@@ -3,6 +3,7 @@
 param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $repo=Split-Path $PSScriptRoot -Parent
 $policy=Get-Content -LiteralPath (Join-Path $repo 'docs/release-policy.json') -Raw | ConvertFrom-Json
 $version=[string]$policy.previousVersion.version

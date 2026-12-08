@@ -3,6 +3,7 @@
 param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('nephren-cleanup-test-' + [guid]::NewGuid().ToString('N'))
 $root = Join-Path $fixture 'artifacts'
 $script = Join-Path $PSScriptRoot 'Clean-Artifacts.ps1'

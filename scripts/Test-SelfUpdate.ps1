@@ -3,6 +3,7 @@
 param([Parameter(Mandatory)][string]$PackageDirectory,[Parameter(Mandatory)][string]$EvidenceDirectory,[string]$BaselineDirectory,[switch]$KeepFixture)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $package=(Resolve-Path -LiteralPath $PackageDirectory).Path
 $evidence=[IO.Path]::GetFullPath($EvidenceDirectory)
 [IO.Directory]::CreateDirectory($evidence) | Out-Null

@@ -9,6 +9,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $scriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $PackageDirectory) { $PackageDirectory = Join-Path $scriptDirectory 'application' }
 if (-not $RunnerDirectory) { $RunnerDirectory = Join-Path $scriptDirectory 'runner' }

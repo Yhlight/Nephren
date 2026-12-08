@@ -2,9 +2,11 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][ValidateSet('Prepare','Publish')][string]$Stage)
 $ErrorActionPreference='Stop'
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 Set-StrictMode -Version Latest
 if($Stage -eq 'Prepare') {
     $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
     if ($env:SOURCE_RUN_ID -notmatch '^\d+$') { throw 'Invalid source run ID.' }
     $repo = $env:GITHUB_REPOSITORY
     $json = & gh api "repos/$repo/actions/runs/$env:SOURCE_RUN_ID"

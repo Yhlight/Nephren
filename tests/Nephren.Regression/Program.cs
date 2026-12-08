@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nephren.Core;
 
+Console.OutputEncoding=Encoding.UTF8;
+
 if(args is ["--editor-history-crash",string editorCrashRoot])
 {
     EditorHistoryChecks.CrashWriter(editorCrashRoot);return;

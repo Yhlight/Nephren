@@ -7,6 +7,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 $PSNativeCommandUseErrorActionPreference=$false
 if(-not $IsWindows) { throw 'Release verification requires Windows.' }
 Import-Module (Join-Path $PSScriptRoot 'CI.Process.psm1') -Force
@@ -88,7 +89,7 @@ try {
         $info.validation.steps=@($steps.ToArray())
         $info|ConvertTo-Json -Depth 24|Set-Content -LiteralPath (Join-Path $app 'build-info.json') -Encoding utf8NoBOM
         $hashes=foreach($file in Get-ChildItem -LiteralPath $app -Recurse -File|Sort-Object FullName) {
-            if($file.Name -eq 'SHA256SUMS.txt') { continue }
+            if($file.FullName -eq (Join-Path $app 'SHA256SUMS.txt')) { continue }
             '{0}  {1}' -f (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash,[IO.Path]::GetRelativePath($app,$file.FullName).Replace('\','/')
         }
         $hashes|Set-Content -LiteralPath (Join-Path $app 'SHA256SUMS.txt') -Encoding utf8NoBOM

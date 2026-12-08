@@ -1,6 +1,7 @@
 #Requires -Version 7.2
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Import-Module (Join-Path $PSScriptRoot 'CI.Process.psm1') -Force
 $repo=Split-Path $PSScriptRoot -Parent
 $root=Join-Path $repo ('artifacts/ci-process-tests/'+[guid]::NewGuid().ToString('N'))
@@ -8,10 +9,10 @@ New-Item -ItemType Directory -Path $root -Force|Out-Null
 $pwsh=(Get-Process -Id $PID).Path
 function Assert([bool]$value,[string]$message) { if(-not $value) { throw $message } }
 $exitScript=Join-Path $root 'exit code.ps1'
-@('Write-Output "PASS streamed output"','[Console]::Error.WriteLine("error details retained")','exit 7')|Set-Content -LiteralPath $exitScript -Encoding utf8NoBOM
+@('[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)','Write-Output "PASS streamed output"','Write-Output "中文日志保留"','[Console]::Error.WriteLine("error details retained")','exit 7')|Set-Content -LiteralPath $exitScript -Encoding utf8NoBOM
 $log=Join-Path $root 'exit.log'
 $result=Invoke-CIProcess -FilePath $pwsh -Arguments @('-NoProfile','-File',$exitScript) -LogPath $log -TimeoutSeconds 10
-Assert ($result.exitCode -eq 7 -and $result.passedCases -eq 1 -and (Get-Content $log -Raw).Contains('error details retained')) 'Process logging or exit status was lost.'
+Assert ($result.exitCode -eq 7 -and $result.passedCases -eq 1 -and (Get-Content $log -Raw).Contains('error details retained') -and (Get-Content $log -Raw).Contains('中文日志保留')) 'Process logging or exit status was lost.'
 Write-Output 'PASS CI process captures stdout stderr exit status and paths containing spaces'
 $child=Join-Path $root 'child.ps1';$parent=Join-Path $root 'parent.ps1'
 'Start-Sleep -Seconds 30'|Set-Content -LiteralPath $child -Encoding utf8NoBOM
