@@ -61,7 +61,7 @@ public static class ReadOnlyInteraction
     private static void TextReadOnlyChanged(object? sender, EventArgs e) { if (sender is TextBox text && states.TryGetValue(text, out _) && !text.IsReadOnly) Clamp(text); }
     private static void TextLoaded(object sender, RoutedEventArgs e)
     {
-        var text=(TextBox)sender; TextUnloaded(text,e);
+        var text=(TextBox)sender; if(!states.TryGetValue(text,out _)) return; TextUnloaded(text,e);
         DependencyPropertyDescriptor.FromProperty(TextBoxBase.IsReadOnlyProperty, typeof(TextBox)).AddValueChanged(text, TextReadOnlyChanged);
         Clamp(text);
     }

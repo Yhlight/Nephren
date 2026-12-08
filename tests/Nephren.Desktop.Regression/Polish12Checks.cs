@@ -112,9 +112,15 @@ internal static partial class DesktopRegression
         UiTask(() => workflow.ImportSpeechAsync(imports, null));
         Assert(File.Exists(session.Resolve("media/TAUNT2.wav")), "Retry did not stage imported media.");
         session.Undo(); Assert(!File.Exists(session.Resolve("media/TAUNT1.wav")), "Batch import did not undo in one step.");
+        object stale = Media09Row(Media09Pane(window), "TAUNT1.wav");
         SeedLibrary(session, "Peer"); Call(window, "RefreshLibrary"); OpenLord(window, "Peer"); var peer = Manager(window).Active!;
         UiTask(() => workflow.AssignAsync("TAUNT1.wav", Path.Combine(imports, "TAUNT1.wav"), null));
         Assert(File.Exists(session.Resolve("media/TAUNT1.wav")) && !File.Exists(peer.Workspace.Resolve("media/TAUNT1.wav")), "Inactive command wrote to the active peer.");
+        peer.Workspace.PutFile("media/TAUNT1.wav", Media09Wave());
+        var peerBefore = peer.Workspace.Snapshot;
+        foreach (string command in new[] { "RemoveClick", "RestoreClick", "NormalizeClick", "AssignClick" })
+            Call(Media09Pane(window), command, new Button { DataContext = stale }, new RoutedEventArgs());
+        Assert(ReferenceEquals(peerBefore, peer.Workspace.Snapshot) && File.Exists(peer.Workspace.Resolve("media/TAUNT1.wav")), "Stale media row changed the newly active owner or opened a picker.");
         UiTask(() => workflow.RemoveAsync("TAUNT1.wav")); session.Undo();
         Assert(File.Exists(session.Resolve("media/TAUNT1.wav")), "Remove lost its undo boundary.");
         try { UiTask(() => workflow.AssignAsync("../other.wav", Path.Combine(imports, "TAUNT1.wav"), null)); throw new InvalidOperationException("Invalid slot accepted."); }

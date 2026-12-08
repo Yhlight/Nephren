@@ -72,6 +72,7 @@ public partial class LordMediaEditor : UserControl
     internal event RoutedEventHandler? ConverterSettingsRequested;
     internal event EventHandler? PendingChanged;
     internal bool IsBusy => assigning || workflow?.IsBusy == true;
+    private bool OwnsRow(MediaSlot slot) => rows.Any(row => ReferenceEquals(row, slot)) && source?.Workspace?.Owns(slot.Path) == true;
     internal IEnumerable<LordMediaText> TextSlots => rows.Select(row => row.Subtitle).OfType<LordMediaText>();
     internal void StopPreview() => StopAudio();
 
@@ -159,7 +160,7 @@ public partial class LordMediaEditor : UserControl
     { if(sender is FrameworkElement { DataContext:MediaSlot slot }) Run(()=>ReuseOriginal(slot),slot); }
     private void ReuseOriginal(MediaSlot slot)
     {
-        if(assigning || source?.Workspace is not { } workspace || originals is not { } library || originalPlan is not { } plan) return;
+        if(assigning || !OwnsRow(slot) || source?.Workspace is not { } workspace || originals is not { } library || originalPlan is not { } plan) return;
         var owner=source;
         if(slot is { Installed:true } && WorkspaceMessageBox.Show(Window.GetWindow(this),"用所选原版语音替换“"+slot.Label+"”的自定义录音？可撤销。","替换语音",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
         StopAudio();assigning=true;ApplyOriginalButton.IsEnabled=false;
@@ -362,7 +363,7 @@ public partial class LordMediaEditor : UserControl
 
     private void AssignClick(object sender, RoutedEventArgs e)
     {
-        if (assigning || source is not { } ownerSource || sender is not FrameworkElement { DataContext: MediaSlot slot })
+        if (assigning || source is not { } ownerSource || sender is not FrameworkElement { DataContext: MediaSlot slot } || !OwnsRow(slot))
             return;
         var owner = Window.GetWindow(this);
         string audioFilter = UpdateConverterStatus() is null ? VoiceImport.WaveFilter : VoiceImport.AudioFilter;
@@ -410,7 +411,7 @@ public partial class LordMediaEditor : UserControl
 
     private void RemoveClick(object sender, RoutedEventArgs e) => Run(() =>
     {
-        if (assigning || source?.Workspace is not { } workspace || sender is not FrameworkElement { DataContext: MediaSlot slot }) return;
+        if (assigning || source?.Workspace is not { } workspace || sender is not FrameworkElement { DataContext: MediaSlot slot } || !OwnsRow(slot)) return;
         StopAudio();
         OperationWindow.Run(Window.GetWindow(this), "移除领主素材", _ => workflow!.RemoveAsync(slot.File));
         RefreshFiles();
@@ -420,7 +421,7 @@ public partial class LordMediaEditor : UserControl
 
     private void NormalizeClick(object sender, RoutedEventArgs e) => Run(() =>
     {
-        if (assigning || source?.Workspace is not { } workspace || sender is not FrameworkElement { DataContext: MediaSlot { IsVideo: false } slot }) return;
+        if (assigning || source?.Workspace is not { } workspace || sender is not FrameworkElement { DataContext: MediaSlot { IsVideo: false } slot } || !OwnsRow(slot)) return;
         StopAudio();
         assigning = true;
         try
@@ -434,7 +435,7 @@ public partial class LordMediaEditor : UserControl
 
     private void RestoreClick(object sender, RoutedEventArgs e) => Run(() =>
     {
-        if (assigning || source?.Workspace is not { } workspace || sender is not FrameworkElement { DataContext: MediaSlot slot }) return;
+        if (assigning || source?.Workspace is not { } workspace || sender is not FrameworkElement { DataContext: MediaSlot slot } || !OwnsRow(slot)) return;
         StopAudio();
         bool restored = OperationWindow.Run(Window.GetWindow(this), "恢复领主素材", _ => workflow!.RestoreAsync(slot.File));
         if (!restored) { SetNote("此槽位没有可恢复的已保存版本。"); return; }
