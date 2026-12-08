@@ -71,6 +71,11 @@ public partial class WorkspaceOverview : UserControl
             Completeness.SetResourceReference(TextBlock.ForegroundProperty, context.DefaultBehavior == TemplateLoadState.Failed ? "Warning" : "Muted");
         }
         else Completeness.SetResourceReference(TextBlock.ForegroundProperty, "Warning");
+        if(session.EditorHistoryNotice is { } notice)
+        {
+            Completeness.Text+=(Completeness.Text.Length>0 ? " · " : "")+notice;
+            Completeness.SetResourceReference(TextBlock.ForegroundProperty,"Warning");
+        }
         Completeness.Visibility=Completeness.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         Destination.Text = "保存位置 · " + session.TargetDirectory;
         Portrait.Source = portrait ?? (session.IsCustom ? CastleArtwork.CustomLordPortrait(session.Owner) : null);

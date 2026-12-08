@@ -1166,6 +1166,7 @@ public partial class MainWindow : Window
         { if(new DocumentWorkflow(document).Prepare(new DocumentEditorBridge(this,document))) document.Document.Undo(); return; }
         if (workspace is not null)
         {
+            if(TryEditorHistory(workbench.Active!,redo:false)) return;
             if (!PrepareWorkspaceSnapshot()) return;
             workspace.Undo();
             return;

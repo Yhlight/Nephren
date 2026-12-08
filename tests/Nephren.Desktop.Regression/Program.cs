@@ -66,6 +66,11 @@ internal static partial class DesktopRegression
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
                  { ("Documents06 standalone tabs isolate invalid buffers saves duplicates and closing",Documents06Isolation),
+                   ("P0 editor history whole-media undo redo retains raw subtitles later fields hidden drafts and backup",Editor11Apply),
+                   ("P0 editor history speech clear undo redo survives invalid input and owner switching",Editor11Clear),
+                   ("P0 editor history merges only changed entries and protects unreadable input",Editor11Merge),
+                   ("P0 editor history failed undo retains bound editors and retries once with later input",Editor11Failure),
+                   ("P0 editor history background undo retains inactive owner inputs without changing its peer",Editor11Background),
                    ("Media10 whole-lord apply confirms scope replaces pending subtitles and undoes staged media",Media10Apply),
                    ("Media10 clear speech cancels removes only audio and saves with one undo",Media10Clear),
                    ("Media09 originals audition without copying and apply or reuse one event with undo and explicit save",Media09Reuse),

@@ -245,8 +245,7 @@ public partial class MainWindow
         CaptureProjectView();
         if(e.ReloadPendingState)
         {
-            var draft=JsonSerializer.Deserialize<WorkspaceDraft>(workspace!.PendingState.Length==0 ? "{\"Editors\":{}}" : workspace.PendingState)!;
-            editorDrafts.Clear();foreach(var pair in draft.Editors) editorDrafts[pair.Key]=pair.Value;
+            ReloadProjectInputs(workbench.Active!);
         }
         else if (e.PreserveDrafts) StoreEditorDrafts();
         else editorDrafts.Clear();
@@ -326,6 +325,22 @@ public partial class MainWindow
 
     private bool PrepareWorkspaceSnapshot() => workspace is null || Workflow.Prepare(WorkspaceEditors);
 
+    private bool TryEditorHistory(ProjectEditSession project,bool redo)
+    {
+        if(!(redo ? project.Workspace.CanRedoEditorState : project.Workspace.CanUndoEditorState)) return false;
+        CaptureProjectDrafts(project);
+        if(redo) project.Workspace.RedoWithEditorState(WorkspaceEditorHistory.Merge);
+        else project.Workspace.UndoWithEditorState(WorkspaceEditorHistory.Merge);
+        if(!ReferenceEquals(workbench.Active,project)) ReloadProjectInputs(project);
+        return true;
+    }
+    private static void ReloadProjectInputs(ProjectEditSession project)
+    {
+        var draft=JsonSerializer.Deserialize<WorkspaceDraft>(project.Workspace.PendingState.Length==0 ? "{\"Editors\":{}}" : project.Workspace.PendingState)!;
+        project.Editors.Drafts.Clear();foreach(var pair in draft.Editors) project.Editors.Drafts[pair.Key]=pair.Value;
+        project.Editors.HasPendingInput=false;
+    }
+
     private bool SaveWorkspace()
     {
         if(workbench.ActiveDocument is { } document) return SaveDocumentSession(document);
@@ -352,6 +367,7 @@ public partial class MainWindow
         if (workbench.Active?.IsBusy == true) return;
         if (workspace is not null)
         {
+            if(TryEditorHistory(workbench.Active!,redo:true)) return;
             if (!PrepareWorkspaceSnapshot()) return;
             workspace.Redo();
         }

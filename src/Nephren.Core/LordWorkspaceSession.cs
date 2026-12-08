@@ -251,11 +251,12 @@ public sealed partial class LordWorkspaceSession : IDisposable
     {
         if (restoring || disposed) return;
         RetryStaging();
-        Record(Scan());
+        Record(Scan(),pendingState.Length>0 ? new(pendingState,pendingState) : null);
     }
 
     /// <summary>Records known changes without reading unrelated media. Capture performs an explicit full rescan.</summary>
-    public void CaptureFiles(IEnumerable<string> relativePaths)
+    public void CaptureFiles(IEnumerable<string> relativePaths)=>CaptureFilesCore(relativePaths,false);
+    private void CaptureFilesCore(IEnumerable<string> relativePaths,bool includeEditorState)
     {
         if (restoring || disposed) return;
         RetryStaging();
@@ -266,17 +267,19 @@ public sealed partial class LordWorkspaceSession : IDisposable
             files.Remove(relative);
             if (File.Exists(fullPath)) files[relative] = ScanFile(relative, fullPath);
         }
-        Record(new(Id, Name, IsCustom, files.Values.OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray(), BlobDirectory));
+        Record(new(Id, Name, IsCustom, files.Values.OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray(), BlobDirectory),includeEditorState ? new(pendingState,pendingState) : null);
     }
 
-    private void Record(LordWorkspaceSnapshot next)
+    private void Record(LordWorkspaceSnapshot next,EditorTransition? transition=null)
     {
-        if (history.Count != 0 && next.Name == Current.Name && Equivalent(next.Files, Current.Files)) return;
-        SaveCheckpoint(next);
+        if (history.Count != 0 && next.Name == Current.Name && Equivalent(next.Files, Current.Files) && (transition is null || transition.Before==transition.After)) return;
+        SaveCheckpoint(next,transition);
         history.RemoveRange(revision + 1, Math.Max(0, history.Count - revision - 1));
         history.Add(next);
+        if(transition is not null) editorHistory[next]=transition;
         if (history.Count > 65) history.RemoveAt(0);
         revision = history.Count - 1;
+        PruneEditorHistory();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -395,8 +398,8 @@ public sealed partial class LordWorkspaceSession : IDisposable
             restored[CastleDocument.CompanionPath(original.Path)] = companion is null ? null : Current.Read(companion);
         }
         fileIds[original.Path] = id;
-        ClearDocuments();
         WritePairedSet(restored);
+        ClearDocuments();
         Reloaded?.Invoke(this, new(true));
     }
 
@@ -405,7 +408,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
         RetryStaging();
         if (relative.EndsWith(".lordjson", StringComparison.OrdinalIgnoreCase) || relative.EndsWith(".aivjson", StringComparison.OrdinalIgnoreCase)) GameDocument.CheckJsonSize(bytes.Length, relative);
         WriteWorking(relative, bytes);
-        CaptureFiles([relative]);
+        CaptureFilesCore([relative],includeEditorState:relative.StartsWith("media/",StringComparison.OrdinalIgnoreCase));
         ForgetReplacedDocuments([relative]);
         Reloaded?.Invoke(this, new(true));
     }
@@ -426,7 +429,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
                 WorkspaceStorageService.CheckNoLinks(Resolve(path));
                 if (bytes is null) File.Delete(Resolve(path)); else WriteWorking(path, bytes);
             }
-            CaptureFiles(files.Keys.Reverse());
+            CaptureFilesCore(files.Keys.Reverse(),includeEditorState:true);
         }
         catch
         {
@@ -488,8 +491,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
         {
             foreach (var pair in ids) fileIds[pair.Key] = pair.Value;
             pendingState=nextPending;
-            if(Equivalent(next.Files,Current.Files) && nextPending!=previousPending) SaveCheckpoint();
-            Record(next);
+            Record(next,new(previousPending,nextPending));
         }
         catch (Exception error)
         {
@@ -531,27 +533,44 @@ public sealed partial class LordWorkspaceSession : IDisposable
         var replacement = source with { Id = Id, Name = Name, IsCustom = IsCustom,
             Files = source.Files.Where(file => !file.Path.EndsWith(".data", StringComparison.OrdinalIgnoreCase) &&
                 !file.Path.EndsWith(".ldata", StringComparison.OrdinalIgnoreCase)).ToArray() };
-        ClearDocuments();
-        Apply(replacement);
-        Capture("替换作品内容");
+        var previous=Current;
+        try { Apply(replacement);Record(Scan(),new(pendingState,pendingState));ClearDocuments(); }
+        catch(Exception error)
+        {
+            try { Apply(previous,force:true); }
+            catch(Exception rollback) { throw new IOException("替换作品失败且回滚未完成，请保留工作目录。",new AggregateException(error,rollback)); }
+            throw;
+        }
         Reloaded?.Invoke(this, new(true));
     }
 
-    public void Undo() { RetryStaging(); if (revision > 0) Restore(revision - 1); }
-    public void Redo() { RetryStaging(); if (CanRedo) Restore(revision + 1); }
-    private void Restore(int index)
+    public void Undo()=>UndoWithEditorState();
+    public void Redo()=>RedoWithEditorState();
+    public void UndoWithEditorState(Func<string,string,string,string>? mergeEditorState=null) { RetryStaging(); if (revision > 0) Restore(revision - 1,editorHistory.GetValueOrDefault(Current),true,mergeEditorState); }
+    public void RedoWithEditorState(Func<string,string,string,string>? mergeEditorState=null) { RetryStaging(); if (CanRedo) Restore(revision + 1,editorHistory.GetValueOrDefault(history[revision+1]),false,mergeEditorState); }
+    private void Restore(int index,EditorTransition? transition,bool undo,Func<string,string,string,string>? mergeEditorState)
     {
+        int previousRevision=revision;string previousPending=pendingState;var previous=Current;
+        string nextPending=transition is null ? "" : mergeEditorState?.Invoke(pendingState,undo ? transition.After : transition.Before,undo ? transition.Before : transition.After)
+            ?? (transition.Before==transition.After ? pendingState : undo ? transition.Before : transition.After);
         restoring = true;
         try
         {
             Apply(history[index]);
-            ClearDocuments();
             revision = index;
-            pendingState = "";
+            pendingState = nextPending;
             SaveCheckpoint();
+            ClearDocuments();
+        }
+        catch(Exception error)
+        {
+            revision=previousRevision;pendingState=previousPending;
+            try { Apply(previous,force:true); }
+            catch(Exception rollback) { throw new IOException("撤销/重做失败且文件回滚未完成，请保留工作目录。",new AggregateException(error,rollback)); }
+            throw;
         }
         finally { restoring = false; }
-        Reloaded?.Invoke(this, new(false));
+        Reloaded?.Invoke(this, new(false,transition is not null));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -583,6 +602,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
             IsNew = false;
             pendingState = "";
             history.Clear();
+            editorHistory.Clear();
             history.Add(Scan());
             revision = 0;
             SaveCheckpoint();
@@ -774,13 +794,17 @@ public sealed partial class LordWorkspaceSession : IDisposable
     private static bool Equivalent(IReadOnlyList<WorkspaceFile> left, IReadOnlyList<WorkspaceFile> right) =>
         left.Count == right.Count && left.OrderBy(file => file.Path, StringComparer.Ordinal).SequenceEqual(right.OrderBy(file => file.Path, StringComparer.Ordinal));
 
-    private void SaveCheckpoint(LordWorkspaceSnapshot? next = null)
+    private void SaveCheckpoint(LordWorkspaceSnapshot? next = null,EditorTransition? transition=null)
     {
         using var timing=WorkflowTrace.Step("project-checkpoint",Id);
         if (history.Count == 0) return;
         try
         {
-            AtomicFile.WriteText(System.IO.Path.Combine(CacheDirectory, "workspace.json"), JsonSerializer.Serialize(CreateCheckpoint(next)), overwrite: true);
+            var editor=StageEditorHistory(next,transition);
+            string metadata=JsonSerializer.Serialize(CreateCheckpoint(next) with { Extras=editor.Extras });
+            if(Encoding.UTF8.GetByteCount(metadata)>MaxRecoveryMetadata) throw new InvalidDataException("工作区恢复清单超过 64 MiB，尚未接纳此操作。");
+            AtomicFile.WriteText(System.IO.Path.Combine(CacheDirectory, "workspace.json"), metadata, overwrite: true);
+            AcceptEditorHistory(editor.Extras,editor.Path);
             checkpointPending = false;
         }
         catch (Exception error) when (StagingFailure(error))
@@ -851,6 +875,7 @@ public sealed partial class LordWorkspaceSession : IDisposable
                 }
                 session.history.Add(snapshot);
             }
+            session.LoadEditorHistory();
             session.Apply(snapshot, force: true);
             return session;
         }

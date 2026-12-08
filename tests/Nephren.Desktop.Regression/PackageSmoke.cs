@@ -257,6 +257,9 @@ internal static partial class PackageSmoke
             if(fill?.Current.IsEnabled==true && !fill.Current.IsOffscreen) break;Thread.Sleep(100);
         }
         if(fill?.Current.IsEnabled!=true) throw new IOException("Packaged original speech did not become available.");
+        AutomationElement Subtitle()=>AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new AndCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.NameProperty,"字幕 · 挑衅玩家 1"))) ?? throw new IOException("Packaged subtitle editor is missing.");
+        ((ValuePattern)Subtitle().GetCurrentPattern(ValuePattern.Pattern)).SetValue("P0 original raw subtitle");
         var apply=Task.Run(()=>((InvokePattern)fill.GetCurrentPattern(InvokePattern.Pattern)).Invoke());
         nint confirm=WaitForNamedWindow(process,"应用原版领主");
         if(!PostMessage(confirm,0x0111,6,0)) throw new IOException("Cannot confirm packaged media apply.");
@@ -282,6 +285,18 @@ internal static partial class PackageSmoke
         while(timer.Elapsed<TimeSpan.FromSeconds(15) && Directory.GetFiles(Path.Combine(fixture,"workspaces"),"TAUNT1.wav",SearchOption.AllDirectories).Length!=1) Thread.Sleep(100);
         if(Directory.GetFiles(Path.Combine(fixture,"workspaces"),"TAUNT1.wav",SearchOption.AllDirectories).Length!=1) throw new IOException("Packaged clear undo did not restore speech.");
         activeEvidence?.Stage("whole-media-applied-speech-cleared-and-undone",new{expressions=true,subtitles=true,implicitSave=false});
+        ((InvokePattern)AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"UndoButton")).GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        timer.Restart();bool restoredInput=false;
+        while(timer.Elapsed<TimeSpan.FromSeconds(15))
+        {
+            restoredInput=((ValuePattern)Subtitle().GetCurrentPattern(ValuePattern.Pattern)).Current.Value=="P0 original raw subtitle";
+            if(restoredInput && Directory.GetFiles(Path.Combine(fixture,"workspaces"),"TAUNT1.wav",SearchOption.AllDirectories).Length==0) break;Thread.Sleep(100);
+        }
+        if(!restoredInput || Directory.GetFiles(Path.Combine(fixture,"workspaces"),"TAUNT1.wav",SearchOption.AllDirectories).Length!=0) throw new IOException("Packaged media undo did not restore its raw subtitle and files together.");
+        ((InvokePattern)AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"RedoButton")).GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        timer.Restart();while(timer.Elapsed<TimeSpan.FromSeconds(15) && Directory.GetFiles(Path.Combine(fixture,"workspaces"),"TAUNT1.wav",SearchOption.AllDirectories).Length!=1) Thread.Sleep(100);
+        if(Directory.GetFiles(Path.Combine(fixture,"workspaces"),"TAUNT1.wav",SearchOption.AllDirectories).Length!=1 || ((ValuePattern)Subtitle().GetCurrentPattern(ValuePattern.Pattern)).Current.Value=="P0 original raw subtitle") throw new IOException("Packaged media redo retained the superseded raw subtitle.");
+        activeEvidence?.Stage("p0-media-and-raw-subtitle-undone-and-redone",new{restoredInput=true,implicitSave=false});
     }
     private static void CheckDocumentStorage(Process process,nint window,string expired,string future,string original)
     {

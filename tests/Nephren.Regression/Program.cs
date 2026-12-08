@@ -4,6 +4,11 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nephren.Core;
 
+if(args is ["--editor-history-crash",string editorCrashRoot])
+{
+    EditorHistoryChecks.CrashWriter(editorCrashRoot);return;
+}
+
 if (args is ["--document-crash", string crashPath, string crashPhase])
 {
     BlueprintFileSetChecks.Interrupt(crashPath, int.Parse(crashPhase));
@@ -30,6 +35,11 @@ if (args is ["--acceptance", string output, .. var acceptanceOptions])
 
 var checks = new (string Name, Action<string> Run)[]
 {
+    ("P0 editor-aware undo redo and failed checkpoint restore file and input state atomically",EditorHistoryChecks.Atomic),
+    ("P0 editor history survives restart complete backup maintenance and rejects mismatched timelines",EditorHistoryChecks.Recovery),
+    ("P0 bounded editor history trims redo and retains only the accepted sidecar",EditorHistoryChecks.Bounds),
+    ("P0 input-only operations remain undoable and legacy writers preserve opaque editor history",EditorHistoryChecks.LegacyAndNoOp),
+    ("P0 file import removal and snapshot replacement undo retain raw editor state",EditorHistoryChecks.FileCommands),
     ("Original lord media replaces complete slots and subtitles while preserving titles with apply and clear undo",OriginalMediaChecks.Apply),
     ("Original lord media validation and pending failures leave all files and drafts unchanged",OriginalMediaChecks.Failure),
     ("Unchanged document checkpoints avoid metadata writes while validating changed pending and corrupt blocks",OriginalMediaChecks.Checkpoint),

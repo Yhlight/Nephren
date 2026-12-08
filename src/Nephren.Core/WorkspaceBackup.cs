@@ -203,6 +203,7 @@ public sealed partial class LordWorkspaceSession
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(output)!);
                 File.Copy(System.IO.Path.Combine(session.BlobDirectory,extra.Hash),output,false);
             }
+            session.LoadEditorHistory();
             session.SaveCheckpoint();
             return session;
         }

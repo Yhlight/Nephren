@@ -291,9 +291,9 @@ public partial class MainWindow
                 break;
             case BlueprintCommand.Undo:
                 if (detachedEditor.HasPlacementDraft) { detachedEditor.CancelWorkspaceDraft(); CaptureDetachedDraft(owner); owner.Checkpoint(); }
-                else if (owner.Workflow.Prepare(new EditorBridge(this, owner))) owner.Workspace.Undo();
+                else if (!TryEditorHistory(owner,redo:false) && owner.Workflow.Prepare(new EditorBridge(this, owner))) owner.Workspace.Undo();
                 break;
-            case BlueprintCommand.Redo: if (owner.Workflow.Prepare(new EditorBridge(this, owner))) owner.Workspace.Redo(); break;
+            case BlueprintCommand.Redo: if (!TryEditorHistory(owner,redo:true) && owner.Workflow.Prepare(new EditorBridge(this, owner))) owner.Workspace.Redo(); break;
             case BlueprintCommand.New: ActivateProject(owner, WorkspacePage.Castle); NewCastleClick(this, EventArgs.Empty); break;
             case BlueprintCommand.Check:
             case BlueprintCommand.ShowMain:

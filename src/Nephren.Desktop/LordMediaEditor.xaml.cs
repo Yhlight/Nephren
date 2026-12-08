@@ -133,7 +133,7 @@ public partial class LordMediaEditor : UserControl
     {
         if(assigning || source?.Workspace is not { } workspace || originals is not { } library || originalMediaPlan is not { } plan) return;
         string name=plan.Speech.Lord==0 ? "通用领主" : GameLibrary.Lords[plan.Speech.Lord-1].Name;
-        string message=$"应用“{name}”的原版媒体？\n语音 {plan.Speech.Available}/32 · 字幕 {plan.Locale} {plan.Subtitles.Count}/30 · 表情 {plan.Videos}/4。\n将替换全部对应语音、字幕（含尚未保存的字幕输入）和表情；原版缺失项清空。称号及其他内容保留。可撤销回到应用前的已暂存媒体，保存当前作品后生效。";
+        string message=$"应用“{name}”的原版媒体？\n语音 {plan.Speech.Available}/32 · 字幕 {plan.Locale} {plan.Subtitles.Count}/30 · 表情 {plan.Videos}/4。\n将替换全部对应语音、字幕（含尚未保存的字幕输入）和表情；原版缺失项清空。称号及其他内容保留。一次撤销同时恢复应用前的媒体及相关字幕输入，保存当前作品后生效。";
         if(!(confirm?.Invoke(message) ?? WorkspaceMessageBox.Show(Window.GetWindow(this),message,"应用原版领主",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)) return;
         StopAudio();assigning=true;ApplyOriginalButton.IsEnabled=false;
         try
