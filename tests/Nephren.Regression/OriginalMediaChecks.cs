@@ -67,7 +67,9 @@ internal static class OriginalMediaChecks
         }
         store.Write(document,"new raw");Assert(store.Read().Pending=="new raw" && File.GetLastWriteTimeUtc(path)!=marker,"Changed raw input was skipped.");
         File.WriteAllText(path,"external");store.Write(document,"new raw");Assert(store.Read().Pending=="new raw","Changed external checkpoint was incorrectly skipped.");
-        string blob=Directory.EnumerateFiles(Path.Combine(store.DirectoryPath,"blobs")).First();File.WriteAllBytes(blob,[1]);
+        using var checkpoint=System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        string retainedHash=checkpoint.RootElement.GetProperty("History")[0].GetProperty("Data").GetString()!;
+        string blob=Path.Combine(store.DirectoryPath,"blobs",retainedHash);File.WriteAllBytes(blob,[1]);
         try { store.Write(document,"new raw");throw new InvalidOperationException("Corrupt unchanged content skipped validation."); } catch(InvalidDataException) { }
         byte[] metadata=File.ReadAllBytes(path);
         try { store.Write(document,"different raw");throw new InvalidOperationException("Changed pending input skipped corrupt live-block validation."); } catch(InvalidDataException) { }
