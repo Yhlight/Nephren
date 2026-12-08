@@ -9,6 +9,38 @@ using Nephren.Desktop.Workspaces;
 
 internal static partial class DesktopRegression
 {
+    private static void Polish12Checkpoint(MainWindow window,LordWorkspaceSession session,string root)
+    {
+        string source=LooseLord(root,"Checkpoint owner"),before=File.ReadAllText(source);
+        using var document=new DocumentEditSession(LordDocument.Load(source),source,Path.Combine(root,"checkpoint-documents"));
+        document.Checkpoint();
+        using(var trace=WorkflowTrace.Capture())
+        {
+            for(int i=0;i<20;i++) Call(document,"CheckpointIfChanged");
+            Assert(trace.Records.Count(step=>step.Phase=="document-checkpoint-current")==20 && trace.Records.All(step=>step.Phase!="document-checkpoint"),"Unchanged inactive inputs repeated storage validation.");
+        }
+        string metadata=Path.Combine(document.CacheDirectory,"document.json");
+        document.Editors.Drafts[document.DraftKey]="retained raw input";
+        using(File.Open(metadata,FileMode.Open,FileAccess.Read,FileShare.Read))
+        {
+            try { Call(document,"CheckpointIfChanged");throw new InvalidOperationException("Changed input skipped a failed checkpoint."); }
+            catch(IOException) { }
+        }
+        Assert(document.CheckpointError is not null && document.Editors.Drafts[document.DraftKey]=="retained raw input","Failure lost raw input or accepted the cached checkpoint.");
+        Call(document,"CheckpointIfChanged");Assert(document.CheckpointError is null,"Unchanged failed input did not retry.");
+        using var json=JsonDocument.Parse(File.ReadAllText(metadata));
+        string hash=json.RootElement.GetProperty("History")[0].GetProperty("Data").GetString()!;
+        string block=Path.Combine(document.CacheDirectory,"blobs",hash);byte[] bytes=File.ReadAllBytes(block);File.WriteAllBytes(block,[1]);
+        try
+        {
+            Call(document,"CheckpointIfChanged");
+            try { document.Checkpoint();throw new InvalidOperationException("Forced checkpoint skipped damaged retained content."); }
+            catch(InvalidDataException) { }
+            Assert(File.ReadAllText(source)==before,"Checkpoint validation changed the source file.");
+        }
+        finally { File.WriteAllBytes(block,bytes); }
+        _=window;_=session;
+    }
     private static void Polish12Layout(MainWindow window, LordWorkspaceSession session, string root)
     {
         window.Show();

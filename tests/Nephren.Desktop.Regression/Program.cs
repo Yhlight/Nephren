@@ -69,6 +69,7 @@ internal static partial class DesktopRegression
         int selectedChecks=0;
         foreach (var test in new (string Name, Action<MainWindow, LordWorkspaceSession, string> Run)[]
                  { ("P1 shared headers wrap across pages and scaled windows while readonly text stays selectable",Polish12Layout),
+                   ("P1 unchanged inactive inputs reuse durable checkpoints while changed failed and forced checkpoints verify storage",Polish12Checkpoint),
                    ("P1 library activation reuses scans and portraits and preserves explicit refresh and source conflict checks",Polish12Library),
                    ("P1 media commands isolate owners reject reentry and changed or closed targets and retry atomically",Polish12Media),
                    ("Documents06 standalone tabs isolate invalid buffers saves duplicates and closing",Documents06Isolation),

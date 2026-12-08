@@ -11,6 +11,9 @@ public sealed class DocumentEditSession : IDisposable
 {
     private readonly DocumentSessionStore store;
     private bool disposed;
+    private long checkpointVersion;
+    private sealed record CheckpointState(long Version,string? Path,string Title,string Pending);
+    private CheckpointState? checkpointState;
     internal bool Preparing { get; set; }
     public Guid Id { get; }
     public string SourcePath { get; private set; }
@@ -53,17 +56,30 @@ public sealed class DocumentEditSession : IDisposable
     }
     private void DocumentChanged(object? sender,EventArgs e)
     {
+        checkpointVersion++;
         if(Document.FilePath is { } path) SourcePath=path;
         try { if(!Preparing) Checkpoint(); }
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException) { CheckpointError=error.Message; }
         Changed?.Invoke(this,EventArgs.Empty);
     }
-    public void Checkpoint()
+    private CheckpointState CaptureCheckpoint() => new(checkpointVersion,Document.FilePath,Document.Title,
+        JsonSerializer.Serialize(new DocumentDraft(Editors.Drafts.GetValueOrDefault(DraftKey,""),Editors.Page,
+            Editors.LordViews.GetValueOrDefault(Id),Editors.CastleViews.GetValueOrDefault(Id))));
+    public void Checkpoint() => WriteCheckpoint(CaptureCheckpoint());
+    internal void CheckpointIfChanged()
+    {
+        ObjectDisposedException.ThrowIf(disposed,this);
+        var next=CaptureCheckpoint();
+        if(CheckpointError is null && next==checkpointState)
+        { using var current=WorkflowTrace.Step("document-checkpoint-current",Id);return; }
+        WriteCheckpoint(next);
+    }
+    private void WriteCheckpoint(CheckpointState next)
     {
         try
         {
-            store.Write(Document,JsonSerializer.Serialize(new DocumentDraft(Editors.Drafts.GetValueOrDefault(DraftKey,""),Editors.Page,
-                Editors.LordViews.GetValueOrDefault(Id),Editors.CastleViews.GetValueOrDefault(Id))));
+            store.Write(Document,next.Pending);
+            checkpointState=next;
             CheckpointError=null;
         }
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException) { CheckpointError=error.Message; throw; }

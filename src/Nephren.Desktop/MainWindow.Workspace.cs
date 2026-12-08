@@ -78,14 +78,16 @@ public partial class MainWindow
         }
     }
 
-    internal void CheckpointBeforeOperation()
+    internal void CheckpointBeforeOperation() => CheckpointOperationInputs(forceInactive:true);
+    internal void CheckpointCurrentInputs() => CheckpointOperationInputs(forceInactive:false);
+    private void CheckpointOperationInputs(bool forceInactive)
     {
         draftTimer?.Stop();
         StoreEditorDrafts();
         foreach (var project in workbench.Sessions.Where(project => !ReferenceEquals(project, workbench.Active)))
             CaptureProjectDrafts(project);
         foreach (var document in workbench.Documents.Where(document=>!ReferenceEquals(document,workbench.ActiveDocument)))
-        { CaptureDetachedDocumentDraft(document); document.Checkpoint(); }
+        { CaptureDetachedDocumentDraft(document); if(forceInactive) document.Checkpoint(); else document.CheckpointIfChanged(); }
         PersistWorkbench();
     }
 

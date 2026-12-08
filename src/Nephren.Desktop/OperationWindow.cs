@@ -22,7 +22,7 @@ internal sealed class OperationWindow : EditorDialog
     {
         using var timing=WorkflowTrace.Step("operation-window");
         if (IsBusy) throw new InvalidOperationException("请等待当前操作完成。");
-        foreach (var main in Application.Current.Windows.OfType<MainWindow>()) main.CheckpointBeforeOperation();
+        foreach (var main in Application.Current.Windows.OfType<MainWindow>()) main.CheckpointCurrentInputs();
         using var log = new DiagnosticLog.Scope(title);
         log.Report("开始");
         var dialog = new OperationWindow(title);
